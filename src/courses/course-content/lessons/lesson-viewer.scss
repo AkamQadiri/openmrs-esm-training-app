@@ -1,14 +1,20 @@
 @use '@carbon/layout';
-@use '@carbon/colors';
+@use '@carbon/type';
 
 .lessonContainer {
   display: flex;
   flex-direction: column;
+  gap: layout.$spacing-05;
 }
 
 .lessonHeader {
   display: flex;
-  flex-direction: row;
-  justify-content: flex-end;
-  margin-bottom: layout.$spacing-05;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: layout.$spacing-05;
+
+  h1 {
+    @include type.type-style('heading-04');
+  }
 }

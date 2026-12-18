@@ -4,14 +4,11 @@
 .container {
   display: flex;
   flex-direction: column;
-  margin-left: 16rem;
   padding: layout.$spacing-05;
-  background-color: $ui-background;
-  min-height: calc(100vh - 3rem);
+  background-color: $ui-01;
+  min-height: calc(100vh - var(--omrs-navbar-height));
 }
 
-@media (max-width: 1023px) {
-  .container {
-    margin-left: 0;
-  }
+:global(.omrs-breakpoint-gt-tablet) .container {
+  margin-left: var(--omrs-sidenav-width);
 }

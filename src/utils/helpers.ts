@@ -1,32 +1,127 @@
-import { type LocalizedText } from '../types';
+import { formatDuration } from '@openmrs/esm-framework';
+import { type CourseEnrollment, type CourseModule, type LocalizedText } from '../types';
 
-export function formatDuration(minutes: number): string {
-  if (minutes < 60) {
-    return `${minutes} min`;
+/** Formats a number of minutes, which may have a fraction, in the user's locale, such as "1 hr, 35 min". */
+export function formatMinutes(minutes: number): string {
+  const totalSeconds = Math.round(minutes * 60);
+  if (totalSeconds === 0) {
+    // DurationFormat gives an empty string when every unit is zero.
+    return formatDuration({ minutes: 0 }, { style: 'short', minutesDisplay: 'always' });
   }
-  const hours = Math.floor(minutes / 60);
-  const remainingMinutes = minutes % 60;
-  return remainingMinutes > 0 ? `${hours}h ${remainingMinutes}min` : `${hours}h`;
+  return formatDuration(
+    {
+      hours: Math.floor(totalSeconds / 3600),
+      minutes: Math.floor((totalSeconds % 3600) / 60),
+      seconds: totalSeconds % 60,
+    },
+    { style: 'short' },
+  );
 }
-export const getLocalizedText = (currentLanguage: string, localizedContent: LocalizedText): string => {
-  if (!localizedContent) return '';
 
-  // Try current language
-  if (localizedContent[currentLanguage]) {
-    return localizedContent[currentLanguage];
+/**
+ * Returns the text in the language, such as "fr-CA", or else in its base language, such as "fr", which is the one
+ * the backend grades against, or else in English, or else in any language there is.
+ */
+export function getLocalizedText(language: string, localizedContent: LocalizedText): string {
+  if (!localizedContent) {
+    return '';
   }
 
-  // Fallback to English
-  if (localizedContent['en']) {
-    return localizedContent['en'];
+  const baseLanguage = language?.split(/[-_]/)[0];
+  return (
+    localizedContent[language] ||
+    localizedContent[baseLanguage] ||
+    localizedContent['en'] ||
+    Object.values(localizedContent)[0] ||
+    ''
+  );
+}
+
+export function isValidUUID(value: string): boolean {
+  return /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(value);
+}
+
+interface RestErrorBody {
+  error?: {
+    message?: string;
+    globalErrors?: Array<{ message: string }>;
+    fieldErrors?: Record<string, Array<{ message: string }>>;
+  };
+}
+
+/**
+ * Returns the message of a REST error response, with the reasons a validation error gives, or the
+ * fallback for any other error.
+ */
+export function getErrorMessage(error: unknown, fallback: string): string {
+  const restError = (error as { responseBody?: RestErrorBody })?.responseBody?.error;
+  if (!restError?.message) {
+    return fallback;
   }
+  const reasons = [...(restError.globalErrors ?? []), ...Object.values(restError.fieldErrors ?? {}).flat()].map(
+    (reason) => reason.message,
+  );
+  // Core reports some service errors as a list, such as "[Username admin is already in use.]".
+  return reasons.length > 0 ? reasons.join(' ') : restError.message.replace(/^\[(.*)\]$/s, '$1');
+}
 
-  // Return first available language
-  const firstKey = Object.keys(localizedContent)[0];
-  return firstKey ? localizedContent[firstKey] : '';
-};
+/** Returns the items in a random order other than the given one, so the order they were written in gives nothing away. */
+export function shuffle<T>(items: T[]): T[] {
+  const shuffled = [...items];
+  for (let index = shuffled.length - 1; index > 0; index--) {
+    const otherIndex = Math.floor(Math.random() * (index + 1));
+    [shuffled[index], shuffled[otherIndex]] = [shuffled[otherIndex], shuffled[index]];
+  }
+  if (shuffled.length > 1 && shuffled.every((item, index) => item === items[index])) {
+    shuffled.push(shuffled.shift());
+  }
+  return shuffled;
+}
 
-export const isValidUUID = (value: string): boolean => {
-  const regex = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
-  return regex.test(value);
-};
+export function getModuleUrl(courseUuid: string, module: CourseModule) {
+  const contentUuid = module.moduleType === 'LESSON' ? module.lesson?.uuid : module.exercise?.uuid;
+  return `${window.spaBase}/training/courses/${courseUuid}/${module.moduleType.toLowerCase()}/${contentUuid}`;
+}
+
+/**
+ * The module a student continues a course with: the one they opened last, or, when that has left the course or is
+ * locked again, the first they have not completed. A review of a completed course starts at the first module.
+ */
+export function getResumeModule(
+  modules: CourseModule[],
+  enrollment: Pick<CourseEnrollment, 'lastAccessedModule' | 'completedAt'>,
+  completedModuleUuids: Set<string>,
+  startedModuleUuids: Set<string>,
+) {
+  if (enrollment.completedAt != null) {
+    return modules[0];
+  }
+  const lastIndex = modules.findIndex((module) => module.uuid === enrollment.lastAccessedModule?.uuid);
+  if (lastIndex !== -1 && canOpenModule(modules, lastIndex, completedModuleUuids, startedModuleUuids)) {
+    return modules[lastIndex];
+  }
+  return modules.find((module) => !completedModuleUuids.has(module.uuid)) ?? modules[0];
+}
+
+/**
+ * Tells whether the server opens the module at the index: every required module before it must be completed, and a
+ * started lesson or optional module just before it completes when the student leaves it.
+ */
+export function canOpenModule(
+  modules: CourseModule[],
+  index: number,
+  completedModuleUuids: Set<string>,
+  startedModuleUuids: Set<string>,
+) {
+  const previous = modules[index - 1];
+  const previousCompletesWhenLeft =
+    previous != null &&
+    startedModuleUuids.has(previous.uuid) &&
+    (previous.moduleType === 'LESSON' || !previous.required);
+  return modules
+    .slice(0, index)
+    .every(
+      (module) =>
+        !module.required || completedModuleUuids.has(module.uuid) || (module === previous && previousCompletesWhenLeft),
+    );
+}

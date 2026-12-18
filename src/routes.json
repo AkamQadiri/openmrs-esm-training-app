@@ -1,47 +1,48 @@
 {
   "$schema": "https://json.openmrs.org/routes.schema.json",
   "backendDependencies": {
-    "training": "^1.0.0-SNAPSHOT"
+    "training": ">=1.0.0-0",
+    "webservices.rest": ">=2.44.0"
   },
   "pages": [
     {
       "component": "root",
-      "route": "training",
-      "privilege": "Training - Participate"
+      "route": "training"
     }
   ],
   "extensions": [
     {
       "name": "training-app-menu-item",
       "component": "trainingLink",
-      "slot": "app-menu-slot",
-      "meta": {
-        "label": "Training"
-      }
+      "slot": "app-menu-slot"
     },
     {
       "name": "training-dashboard-left-panel-link",
       "component": "dashboardLeftPanelLink",
       "slot": "training-left-panel-slot",
-      "order": 0
+      "order": 0,
+      "privileges": "Take Training Courses"
     },
     {
       "name": "training-courses-left-panel-link",
       "component": "coursesLeftPanelLink",
       "slot": "training-left-panel-slot",
-      "order": 1
+      "order": 1,
+      "privileges": "Take Training Courses"
     },
     {
       "name": "training-analytics-left-panel-link",
       "component": "analyticsLeftPanelLink",
       "slot": "training-left-panel-slot",
-      "order": 2
+      "order": 2,
+      "privileges": "View Training Analytics"
     },
     {
       "name": "training-bulk-create-students-left-panel-link",
       "component": "bulkCreateStudentsLeftPanelLink",
       "slot": "training-left-panel-slot",
-      "order": 3
+      "order": 3,
+      "privileges": "Manage Training Courses"
     }
   ]
 }

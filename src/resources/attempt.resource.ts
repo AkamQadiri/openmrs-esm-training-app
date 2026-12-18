@@ -1,34 +1,34 @@
-import { openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
+import { openmrsFetch, restBaseUrl, useOpenmrsFetchAll } from '@openmrs/esm-framework';
 import { type ExerciseAttempt } from '../types';
 
-export async function startExerciseAttempt(enrollmentUuid: string, exerciseUuid: string) {
-  const url = `${restBaseUrl}/training/attempt/start`;
+const attemptRepresentation = 'custom:(uuid,exercise:(uuid),status,correct,feedback,allowRetry,response)';
 
-  return openmrsFetch<ExerciseAttempt>(url, {
+function attemptUrl(enrollmentUuid: string) {
+  return `${restBaseUrl}/training/enrollment/${enrollmentUuid}/attempt`;
+}
+
+/** Starts an attempt, or returns the one the student has open. */
+export function startExerciseAttempt(enrollmentUuid: string, exerciseUuid: string) {
+  return openmrsFetch<ExerciseAttempt>(attemptUrl(enrollmentUuid), {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ enrollmentUuid, exerciseUuid }),
+    headers: { 'Content-Type': 'application/json' },
+    body: { exercise: exerciseUuid },
   });
 }
 
-export async function submitExerciseAttempt(exerciseUuid: string, enrollmentUuid: string, response: string) {
-  const url = exerciseUuid ? `${restBaseUrl}/training/attempt/${exerciseUuid}/submit` : null;
-
-  const data = await openmrsFetch<ExerciseAttempt>(url, {
+export function submitExerciseAttempt(enrollmentUuid: string, attemptUuid: string, response: unknown) {
+  return openmrsFetch<ExerciseAttempt>(`${attemptUrl(enrollmentUuid)}/${attemptUuid}`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ enrollmentUuid, response }),
+    headers: { 'Content-Type': 'application/json' },
+    body: { response },
   });
+}
 
-  const error = data?.data['stackTrace'];
+/** Fetches the student's attempts at the exercise in this enrollment, latest first. */
+export function useExerciseAttempts(enrollmentUuid: string, exerciseUuid: string) {
+  const url = enrollmentUuid ? `${attemptUrl(enrollmentUuid)}?v=${attemptRepresentation}` : null;
 
-  if (error) {
-    throw new Error(data?.data['localizedMessage']);
-  }
+  const { data, ...rest } = useOpenmrsFetchAll<ExerciseAttempt>(url);
 
-  return data;
+  return { attempts: data?.filter((attempt) => attempt.exercise.uuid === exerciseUuid) ?? [], ...rest };
 }

@@ -1,146 +1,119 @@
-import { Button, ButtonSet } from '@carbon/react';
-import { ArrowLeft, ArrowRight, List } from '@carbon/react/icons';
-import React, { useCallback, useMemo } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type CourseEnrollment, ModuleType, type CourseModule, type CourseStructure } from '../../types';
+import { Button } from '@carbon/react';
+import { ArrowRightIcon, navigate, showSnackbar } from '@openmrs/esm-framework';
 import { completeModule } from '../../resources/enrollment.resource';
+import { type CourseEnrollment, type CourseModule, type CourseStructure } from '../../types';
+import { getErrorMessage, getModuleUrl } from '../../utils/helpers';
 import styles from './course-navigation.scss';
-import { navigate } from '@openmrs/esm-framework';
 
 interface CourseNavigationProps {
   courseUuid: string;
-  contentUuid: string;
-  contentType: string;
+  currentModule: CourseModule | undefined;
   courseStructure: CourseStructure;
   enrollment: CourseEnrollment;
+  completedModuleUuids: Set<string>;
+  mutateEnrollment: () => Promise<unknown>;
 }
 
 const CourseNavigation: React.FC<CourseNavigationProps> = ({
   courseUuid,
-  contentUuid,
-  contentType,
+  currentModule,
   courseStructure,
   enrollment,
+  completedModuleUuids,
+  mutateEnrollment,
 }) => {
   const { t } = useTranslation();
+  const [isCompleting, setIsCompleting] = useState(false);
 
-  const currentModuleIndex = useMemo(() => {
-    if (!courseStructure?.modules) return -1;
+  const modules = courseStructure?.modules ?? [];
+  const currentIndex = currentModule ? modules.indexOf(currentModule) : -1;
+  const previousModule = currentIndex > 0 ? modules[currentIndex - 1] : null;
+  const nextModule = currentIndex !== -1 ? modules[currentIndex + 1] : null;
+  const isLastModule = currentIndex !== -1 && currentIndex === modules.length - 1;
 
-    return courseStructure.modules.findIndex((module) => {
-      if (contentType.toUpperCase() === ModuleType.LESSON) {
-        return module.lesson?.uuid === contentUuid;
-      }
-
-      return module.exercise?.uuid === contentUuid;
-    });
-  }, [courseStructure?.modules, contentUuid, contentType]);
-
-  const currentModule = useMemo(() => {
-    if (!courseStructure?.modules || currentModuleIndex === -1) return null;
-    return courseStructure.modules[currentModuleIndex];
-  }, [courseStructure?.modules, currentModuleIndex]);
-
-  const previousModule = useMemo(() => {
-    if (!courseStructure?.modules || currentModuleIndex <= 0) return null;
-    return courseStructure.modules[currentModuleIndex - 1];
-  }, [courseStructure?.modules, currentModuleIndex]);
-
-  const nextModule = useMemo(() => {
-    if (!courseStructure?.modules || currentModuleIndex === -1) return null;
-    if (currentModuleIndex >= courseStructure.modules.length - 1) return null;
-    return courseStructure.modules[currentModuleIndex + 1];
-  }, [courseStructure?.modules, currentModuleIndex]);
-
-  const isLastModule = useMemo(() => {
-    return currentModuleIndex === courseStructure?.modules?.length - 1;
-  }, [currentModuleIndex, courseStructure?.modules]);
-
-  const isCurrentModuleCompleted = useMemo(() => {
-    if (currentModuleIndex === -1 || !courseStructure?.modules) return false;
-    if (!enrollment?.nextModule) return true;
-
-    const enrollmentNextModuleIndex = courseStructure.modules.findIndex(
-      (module) => module.uuid === enrollment.nextModule.uuid,
-    );
-    return enrollmentNextModuleIndex > currentModuleIndex;
-  }, [enrollment?.nextModule, currentModuleIndex, courseStructure?.modules]);
-
-  const canAccessNext = useMemo(() => {
-    if (!nextModule) return false;
-    if (currentModule?.moduleType === ModuleType.LESSON || !currentModule?.required) return true;
-    return isCurrentModuleCompleted;
-  }, [nextModule, currentModule, isCurrentModuleCompleted]);
-
-  const canComplete = useMemo(() => {
-    if (!isLastModule || !enrollment) return false;
-    if (currentModule?.moduleType === ModuleType.LESSON || !currentModule?.required) return true;
-    return isCurrentModuleCompleted;
-  }, [isLastModule, enrollment, currentModule, isCurrentModuleCompleted]);
-
-  const handleNavigation = useCallback(
-    (targetModule: CourseModule) => {
-      const moduleType = targetModule.moduleType.toLowerCase();
-      const moduleUuid =
-        targetModule.moduleType === ModuleType.LESSON ? targetModule.lesson?.uuid : targetModule.exercise?.uuid;
-
-      if (moduleUuid) {
-        navigate({ to: `${window.spaBase}/training/courses/${courseUuid}/${moduleType}/${moduleUuid}` });
-      }
-    },
-    [courseUuid],
+  const mustCompleteFirst =
+    currentModule?.moduleType === 'EXERCISE' && currentModule.required && !completedModuleUuids.has(currentModule.uuid);
+  // As on the server, a course completes with its required modules, or with all of them when none is required.
+  const countedModules = modules.some((module) => module.required)
+    ? modules.filter((module) => module.required)
+    : modules;
+  const incompleteCountedModules = countedModules.filter(
+    (module) => module !== currentModule && !completedModuleUuids.has(module.uuid),
   );
 
-  const handlePrevious = useCallback(() => {
-    if (previousModule) {
-      handleNavigation(previousModule);
+  const handleCompleteCourse = async () => {
+    if (incompleteCountedModules.length > 0) {
+      showSnackbar({
+        title: t('courseNotComplete', 'Complete the remaining modules to finish the course'),
+        subtitle: t('incompleteModules', 'Not completed: {{modules}}', {
+          modules: incompleteCountedModules.map((module) => module.display).join(', '),
+        }),
+        kind: 'warning',
+      });
+      return;
     }
-  }, [previousModule, handleNavigation]);
 
-  const handleNext = useCallback(() => {
-    if (nextModule && canAccessNext) {
-      handleNavigation(nextModule);
+    setIsCompleting(true);
+    try {
+      await completeModule(enrollment.uuid, currentModule.uuid);
+      await mutateEnrollment();
+      navigate({ to: `${window.spaBase}/training/courses/${courseUuid}/feedback` });
+    } catch (error) {
+      showSnackbar({
+        title: t('failedToCompleteCourse', 'Failed to complete the course'),
+        subtitle: getErrorMessage(error, ''),
+        kind: 'error',
+      });
+    } finally {
+      setIsCompleting(false);
     }
-  }, [nextModule, canAccessNext, handleNavigation]);
-
-  const handleBackToCourse = useCallback(() => {
-    navigate({ to: `${window.spaBase}/training/courses/${courseUuid}` });
-  }, [courseUuid]);
-
-  const handleCompleteCourse = useCallback(() => {
-    completeModule(enrollment.uuid, currentModule.uuid);
-    navigate({ to: `${window.spaBase}/training/courses/${courseUuid}/feedback` });
-  }, [enrollment.uuid, currentModule.uuid, courseUuid]);
+  };
 
   return (
-    <nav className={styles.navigationContainer}>
-      <div className={styles.progressInfo}>
-        {currentModule && (
-          <span>
-            {t('module')} {currentModuleIndex + 1} {t('of')} {courseStructure.modules.length}
-          </span>
-        )}
-      </div>
+    <nav className={styles.navigationContainer} aria-label={t('moduleNavigation', 'Module navigation')}>
+      <Button
+        kind="secondary"
+        size="md"
+        className={styles.previous}
+        onClick={() => navigate({ to: getModuleUrl(courseUuid, previousModule) })}
+        disabled={!previousModule}
+      >
+        {t('previousModule', 'Previous module')}
+      </Button>
 
-      <ButtonSet className={styles.navigationButtons}>
-        <Button kind="secondary" size="md" onClick={handlePrevious} disabled={!previousModule}>
-          {t('previousModule')}
+      {currentModule && (
+        <p className={styles.position}>
+          {t('moduleOfTotal', 'Module {{current}} of {{total}}', {
+            current: currentIndex + 1,
+            total: modules.length,
+          })}
+        </p>
+      )}
+
+      {isLastModule ? (
+        <Button
+          kind="primary"
+          size="md"
+          className={styles.next}
+          onClick={handleCompleteCourse}
+          disabled={mustCompleteFirst || isCompleting}
+        >
+          {t('completeCourse', 'Complete course')}
         </Button>
-
-        <Button kind="tertiary" size="md" renderIcon={List} onClick={handleBackToCourse}>
-          {t('backToCourse')}
+      ) : (
+        <Button
+          kind="primary"
+          size="md"
+          className={styles.next}
+          renderIcon={(props) => <ArrowRightIcon size={16} {...props} />}
+          onClick={() => navigate({ to: getModuleUrl(courseUuid, nextModule) })}
+          disabled={!nextModule || mustCompleteFirst}
+        >
+          {t('nextModule', 'Next module')}
         </Button>
-
-        {isLastModule ? (
-          <Button kind="primary" size="md" onClick={handleCompleteCourse} disabled={!canComplete}>
-            {t('completeCourse')}
-          </Button>
-        ) : (
-          <Button kind="primary" size="md" renderIcon={ArrowRight} onClick={handleNext} disabled={!canAccessNext}>
-            {t('nextModule')}
-          </Button>
-        )}
-      </ButtonSet>
+      )}
     </nav>
   );
 };

@@ -1,48 +1,51 @@
-import { RadioButton, RadioButtonGroup } from '@carbon/react';
-import React, { useState, useCallback } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type Exercise, type MultipleChoiceContent } from '../../../types';
+import { RadioButton, RadioButtonGroup } from '@carbon/react';
+import { type MultipleChoiceContent, type MultipleChoiceResponse } from '../../../types';
 import { getLocalizedText } from '../../../utils/helpers';
 
 interface MultipleChoiceProps {
-  exercise: Exercise;
-  onChoiceChanged: (response: { selectedOption: string } | null) => void;
-  disabled?: boolean;
+  content: MultipleChoiceContent;
+  onResponseChange: (response: MultipleChoiceResponse) => void;
+  /** The answer the student submitted, shown once the exercise is finished. */
+  submittedResponse?: MultipleChoiceResponse;
+  readOnly?: boolean;
 }
 
-const MultipleChoice: React.FC<MultipleChoiceProps> = ({ exercise, onChoiceChanged, disabled = false }) => {
+const MultipleChoice: React.FC<MultipleChoiceProps> = ({
+  content,
+  onResponseChange,
+  submittedResponse,
+  readOnly = false,
+}) => {
   const { t, i18n } = useTranslation();
-  const [selectedOption, setSelectedOption] = useState<string>('');
+  const [selectedOption, setSelectedOption] = useState(submittedResponse?.selectedOption ?? '');
 
-  const content = exercise.content as MultipleChoiceContent;
-
-  const handleSelectionChange = useCallback(
-    (value: string) => {
-      if (disabled) return;
-      setSelectedOption(value);
-      onChoiceChanged({ selectedOption: value });
-    },
-    [onChoiceChanged, disabled],
-  );
-
-  const question = getLocalizedText(i18n.language, content.question);
+  const handleChange = (value: string) => {
+    setSelectedOption(value);
+    onResponseChange({ selectedOption: value });
+  };
 
   return (
     <>
-      <h2>{question}</h2>
+      <h2>{getLocalizedText(i18n.language, content.question)}</h2>
 
       <RadioButtonGroup
-        legendText={t('selectAnAnswer')}
+        legendText={t('selectAnAnswer', 'Select an answer')}
         name="multiple-choice-options"
         valueSelected={selectedOption}
-        onChange={handleSelectionChange}
+        onChange={handleChange}
         orientation="vertical"
-        disabled={disabled}
+        readOnly={readOnly}
       >
-        {content.options.map((option) => {
-          const optionText = getLocalizedText(i18n.language, option.text);
-          return <RadioButton key={option.id} id={`option-${option.id}`} labelText={optionText} value={option.id} />;
-        })}
+        {content.options.map((option) => (
+          <RadioButton
+            key={option.id}
+            id={`option-${option.id}`}
+            labelText={getLocalizedText(i18n.language, option.text)}
+            value={option.id}
+          />
+        ))}
       </RadioButtonGroup>
     </>
   );

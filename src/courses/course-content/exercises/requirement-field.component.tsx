@@ -1,0 +1,36 @@
+import React from 'react';
+import classNames from 'classnames';
+import { useTranslation } from 'react-i18next';
+import { CopyButton } from '@carbon/react';
+import styles from './requirement-field.scss';
+
+interface RequirementFieldProps {
+  label: string;
+  value: string | number;
+  /** Whether to offer a button that copies the value, for values the student types into OpenMRS. */
+  copyable?: boolean;
+  className?: string;
+}
+
+/** A label and value in a list of the things the student must create. */
+const RequirementField: React.FC<RequirementFieldProps> = ({ label, value, copyable = true, className }) => {
+  const { t } = useTranslation();
+
+  return (
+    <div className={classNames(styles.requirementField, className)}>
+      <dt>{label}</dt>
+      <dd>
+        {value}
+        {copyable && (
+          <CopyButton
+            iconDescription={t('copyToClipboard', 'Copy to clipboard')}
+            feedback={t('copied', 'Copied to clipboard')}
+            onClick={() => navigator.clipboard.writeText(String(value))}
+          />
+        )}
+      </dd>
+    </div>
+  );
+};
+
+export default RequirementField;

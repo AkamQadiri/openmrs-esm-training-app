@@ -1,11 +1,24 @@
 @use '@carbon/layout';
-@use '@carbon/colors';
+@use '@carbon/type';
+@use '@openmrs/esm-styleguide/src/vars' as *;
 
+// As wide as a lesson or an exercise without the course outline, on the same card.
 .feedbackContainer {
   display: flex;
   flex-direction: column;
+  gap: layout.$spacing-05;
+  max-width: 56.25rem;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.feedbackCard {
+  display: flex;
+  flex-direction: column;
   gap: layout.$spacing-06;
-  align-self: center;
+  padding: layout.$spacing-07 layout.$spacing-06;
+  background-color: $ui-02;
+  border: 1px solid $ui-03;
 }
 
 .feedbackHeader {
@@ -13,9 +26,8 @@
   flex-direction: column;
   gap: layout.$spacing-03;
 
-  h2 {
-    color: colors.$gray-70;
-    font-weight: 400;
+  h1 {
+    @include type.type-style('heading-04');
   }
 }
 
@@ -25,8 +37,26 @@
   gap: layout.$spacing-06;
 }
 
-.feedbackScale {
-  font-size: 0.75rem;
-  color: colors.$gray-70;
-  margin-top: layout.$spacing-02;
+.courseLink {
+  @include type.type-style('body-compact-02');
+  align-self: flex-start;
+  color: $interactive-01;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus {
+    outline: 2px solid $interactive-01;
+  }
+}
+
+:global(.omrs-breakpoint-lt-tablet) .feedbackCard {
+  padding: layout.$spacing-05;
+}
+
+// Carbon caps a notification's width; on the card it lines up with the content around it.
+.feedbackCard :global(.cds--inline-notification) {
+  max-inline-size: none;
 }

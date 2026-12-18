@@ -1,58 +1,122 @@
-import { Search, Grid, Column } from '@carbon/react';
-import { useDebounce, useOnVisible } from '@openmrs/esm-framework';
 import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCourses } from '../../resources/course.resource';
+import { ContentSwitcher, InlineLoading, Layer, Search, Switch } from '@carbon/react';
+import { ErrorState, PageHeader, useDebounce, useOnVisible } from '@openmrs/esm-framework';
+import { CoursesPictogram } from '../../components';
+import { usePublishedCourses } from '../../resources/course.resource';
 import { useEnrollments } from '../../resources/enrollment.resource';
+import { type CourseEnrollment } from '../../types';
 import CourseCard from './course-card.component';
-import { AsyncContent } from '../../components';
 import styles from './course-catalog.scss';
+
+const progressFilters = ['all', 'inProgress', 'completed', 'notStarted'] as const;
+type ProgressFilter = (typeof progressFilters)[number];
+
+function getProgress(enrollment: CourseEnrollment | undefined): ProgressFilter {
+  if (!enrollment) {
+    return 'notStarted';
+  }
+  return enrollment.completedAt != null ? 'completed' : 'inProgress';
+}
 
 const CourseCatalog: React.FC = () => {
   const { t } = useTranslation();
   const [courseFilter, setCourseFilter] = useState('');
+  const [progressFilter, setProgressFilter] = useState<ProgressFilter>('all');
   const debouncedCourseFilter = useDebounce(courseFilter, 500);
-  const { courses, isLoading: isCoursesLoading, hasMore, loadMore } = useCourses(debouncedCourseFilter, false, true);
-  const { enrollments, isLoading: isEnrollmentsLoading } = useEnrollments();
+  const {
+    courses,
+    isLoading: isLoadingCourses,
+    error: coursesError,
+    hasMore,
+    loadMore,
+    isValidating,
+  } = usePublishedCourses(debouncedCourseFilter);
+  const { enrollments, isLoading: isLoadingEnrollments, error: enrollmentsError } = useEnrollments();
+  const title = t('courses', 'Courses');
+  const error = coursesError ?? enrollmentsError;
+  const findEnrollment = (courseUuid: string) =>
+    enrollments.find((enrollment) => enrollment.course.uuid === courseUuid);
+  const shownCourses = courses.filter(
+    (course) => progressFilter === 'all' || getProgress(findEnrollment(course.uuid)) === progressFilter,
+  );
 
-  const isLoading = isCoursesLoading || isEnrollmentsLoading;
-
+  // The observer reports a visible end again on every render, so a page already loading is not asked for again.
   const onScrollToEnd = useCallback(() => {
-    if (hasMore) {
+    if (hasMore && !isValidating) {
       loadMore();
     }
-  }, [hasMore, loadMore]);
+  }, [hasMore, isValidating, loadMore]);
   const ref = useOnVisible(onScrollToEnd);
+
+  const courseCount = t('coursesShown', '{{count}} courses', {
+    count: shownCourses.length,
+    defaultValue_one: '{{count}} course',
+  });
+  const isSettled = !isLoadingCourses && !isLoadingEnrollments && !error && (shownCourses.length > 0 || !hasMore);
+
+  let content: React.ReactNode;
+  if (isLoadingCourses || isLoadingEnrollments) {
+    content = <InlineLoading description={t('loading', 'Loading...')} />;
+  } else if (error) {
+    content = <ErrorState headerTitle={title} error={error} />;
+  } else if (shownCourses.length === 0) {
+    // A filter may match nothing on the pages loaded so far, but something on a later one.
+    content = hasMore ? (
+      <InlineLoading description={t('loading', 'Loading...')} />
+    ) : (
+      <p>{t('noCoursesFound', 'No courses found')}</p>
+    );
+  } else {
+    content = (
+      <section>
+        <ul className={styles.coursesGrid}>
+          {shownCourses.map((course) => (
+            <li key={course.uuid}>
+              <CourseCard course={course} enrollment={findEnrollment(course.uuid)} />
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
 
   return (
     <article className={styles.catalogContainer}>
-      <header>
-        <h1>{t('courses')}</h1>
-      </header>
+      <PageHeader title={title} illustration={<CoursesPictogram />} />
 
-      <section className={styles.searchSection}>
-        <Search
+      <div className={styles.toolbar}>
+        {/* The layer gives the field the white background it needs on the gray page. */}
+        <Layer className={styles.search}>
+          <Search
+            size="lg"
+            labelText={t('searchCourses', 'Search courses')}
+            placeholder={t('searchCourses', 'Search courses')}
+            value={courseFilter}
+            onChange={(event) => setCourseFilter(event.target.value)}
+            onClear={() => setCourseFilter('')}
+          />
+        </Layer>
+        <ContentSwitcher
+          className={styles.progressFilter}
+          aria-label={t('filterCoursesByProgress', 'Filter courses by progress')}
           size="lg"
-          labelText={t('searchCourses')}
-          placeholder={t('searchCourses')}
-          value={courseFilter}
-          onChange={(e) => setCourseFilter(e.target.value)}
-          onClear={() => setCourseFilter('')}
-        />
-      </section>
+          selectedIndex={progressFilters.indexOf(progressFilter)}
+          onChange={({ name }) => setProgressFilter(name as ProgressFilter)}
+        >
+          <Switch name="all" text={t('all', 'All')} />
+          <Switch name="inProgress" text={t('inProgress', 'In progress')} />
+          <Switch name="completed" text={t('completed', 'Completed')} />
+          <Switch name="notStarted" text={t('notStarted', 'Not started')} />
+        </ContentSwitcher>
+      </div>
 
-      <AsyncContent isLoading={isLoading} isEmpty={courses.length === 0} emptyMessage={t('noCoursesFound')}>
-        <section className={styles.coursesGrid}>
-          <Grid>
-            {courses.map((course) => (
-              <Column key={course.uuid} className={styles.gridColumn} sm={4} md={4} lg={5}>
-                <CourseCard course={course} enrollment={enrollments.find((e) => e.course.uuid === course.uuid)} />
-              </Column>
-            ))}
-          </Grid>
-          {hasMore && <span ref={ref} />}
-        </section>
-      </AsyncContent>
+      {/* Says how many courses a search or a filter left, for those who cannot see the cards change. */}
+      <p role="status" className="cds--visually-hidden">
+        {isSettled && courseCount}
+      </p>
+      {content}
+      {!isLoadingCourses && !isLoadingEnrollments && !error && hasMore && <span ref={ref} />}
     </article>
   );
 };

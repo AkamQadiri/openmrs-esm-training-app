@@ -1,3 +1,3 @@
-export const PRIVILEGE_PARTICIPATE_TRAINING = 'Training - Participate';
-export const PRIVILEGE_MANAGE_TRAINING = 'Training - Manage';
-export const PRIVILEGE_VIEW_TRAINING_ANALYTICS = 'Training - View Analytics';
+export const PRIVILEGE_TAKE_COURSES = 'Take Training Courses';
+export const PRIVILEGE_MANAGE_COURSES = 'Manage Training Courses';
+export const PRIVILEGE_VIEW_ANALYTICS = 'View Training Analytics';

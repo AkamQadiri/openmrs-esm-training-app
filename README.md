@@ -15,8 +15,8 @@ The Training App is a learning module for OpenMRS, featuring:
 
 ### Prerequisites
 
-* Node.js (version 18 or later recommended)
-* yarn
+* Node.js 24 or later
+* Yarn: any version works, because `.yarnrc.yml` hands every command to the release in `.yarn/releases`. Node 24 ships it through `corepack enable`; on Node 25 and later, install corepack first with `npm install -g corepack`.
 
 ### Installation
 
@@ -39,18 +39,19 @@ http://localhost:8080/openmrs/spa/training
 ### Running Tests
 
 ```bash
-# Run all tests
+# Run all tests once
 yarn test
 
-# Run tests for a specific module
-yarn turbo test --filter="@openmrs/esm-training-app"
+# Rerun tests as files change
+yarn test:watch
 
-# Run tests in watch mode
-yarn test --watch
-
-# Run tests without cache
-yarn turbo test --force
+# Run lint, type checks and tests with coverage
+yarn verify
 ```
+
+## Compatibility
+
+The app runs in app shell 8.x to 11.x and is verified on O3 3.5 (app shell 8.0.0) and O3 3.8 (app shell 11.0.0). The OpenMRS build tooling (`openmrs`, `@openmrs/esm-framework` and `@openmrs/esm-styleguide`) is pinned to 10.0.0, because apps built with version 11 of the tooling only load in app shell 11 (O3 3.8) and later. Moving it to a newer version drops support for O3 3.5 to 3.7.
 
 ## Configuration
 
@@ -59,22 +60,20 @@ The app supports the following configuration options:
 ```json
 {
   "@openmrs/esm-training-app": {
-    "defaultStudentPassword": "Temp123!",
-    "defaultStudentLocation": "Site 1",
-    "maxFileUploadSizeMB": 50,
-    "supportedMediaTypes": [
-      "image/jpeg",
-      "image/png",
-      "video/mp4",
-      "application/pdf"
-    ]
+    "defaultStudentPassword": "",
+    "defaultStudentLocationUuid": "44c3efb0-2583-4c80-a79e-1f756a03c0a1"
   }
 }
 ```
 
+- `defaultStudentPassword`: the password for bulk created students whose CSV row has none. It is empty by default, so every row needs a password until you set one.
+- `defaultStudentLocationUuid`: the uuid of the location set as the default location of bulk created students, such as Outpatient Clinic in the reference application's demo data. Optional; leave it out to set none.
+
+The backend module sets the size and types of media uploads, through the `training.media.maxFileSize` and `training.media.allowedMimeTypes` global properties.
+
 ## Backend Dependencies
 
-Requires the OpenMRS Training backend module (version 1.0.0 or later):
+Requires the OpenMRS Training backend module (version 1.0.0 or later) and the REST Web Services module (version 2.44.0 or later):
 
 ```
 https://github.com/akamqadiri/openmrs-module-training
@@ -92,7 +91,7 @@ See the [deployment guide](https://o3-docs.openmrs.org/) for information on depl
 
 * [OpenMRS 3.0 Frontend Documentation](https://o3-docs.openmrs.org/)
 * [OpenMRS Forum](https://talk.openmrs.org/)
-* [Contributing Guide](https://o3-dev.docs.openmrs.org/docs/frontend-modules/contributing)
+* [Contributing Guide](https://o3-docs.openmrs.org/en-US/docs/frontend-modules/contributing)
 
 ## License
 

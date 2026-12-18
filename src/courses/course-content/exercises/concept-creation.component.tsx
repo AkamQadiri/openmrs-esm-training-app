@@ -1,197 +1,225 @@
-import { Accordion, AccordionItem, TextInput } from '@carbon/react';
-import { Copy } from '@carbon/react/icons';
-import { showSnackbar, useSession } from '@openmrs/esm-framework';
-import React, { useState, useCallback } from 'react';
-import { useTranslation } from 'react-i18next';
-import { type Exercise, type ConceptCreationContent } from '../../../types';
-import { getLocalizedText, isValidUUID } from '../../../utils/helpers';
+import React from 'react';
+import { Trans, useTranslation } from 'react-i18next';
+import { Accordion, AccordionItem, Link } from '@carbon/react';
+import { useSession } from '@openmrs/esm-framework';
+import { type ConceptCreationContent, type ConceptCreationResponse, type LocalizedText } from '../../../types';
+import { getLocalizedText } from '../../../utils/helpers';
+import RequirementField from './requirement-field.component';
+import UuidInput from './uuid-input.component';
 import styles from './concept-creation.scss';
 
 interface ConceptCreationProps {
-  exercise: Exercise;
-  onChoiceChanged: (response: { conceptUuid: string } | null) => void;
-  disabled?: boolean;
+  content: ConceptCreationContent;
+  onResponseChange: (response: ConceptCreationResponse | null) => void;
+  /** The answer the student submitted, shown once the exercise is finished. */
+  submittedResponse?: ConceptCreationResponse;
+  readOnly?: boolean;
 }
 
-const ConceptCreation: React.FC<ConceptCreationProps> = ({ exercise, onChoiceChanged, disabled = false }) => {
+/* Lists in the requirements have no ids and do not change while shown, so they are keyed by index. */
+const ConceptCreation: React.FC<ConceptCreationProps> = ({
+  content,
+  onResponseChange,
+  submittedResponse,
+  readOnly = false,
+}) => {
   const { t, i18n } = useTranslation();
   const session = useSession();
-  const [conceptUuid, setConceptUuid] = useState<string>('');
-  const [isInvalid, setIsInvalid] = useState<boolean>(false);
-
-  const content = exercise.content as ConceptCreationContent;
-  const requirements = content.requirements;
-
-  const handleUuidChange = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      if (disabled) return;
-      const value = e.target.value.trim();
-      setConceptUuid(value);
-
-      if (value === '') {
-        setIsInvalid(false);
-        onChoiceChanged(null);
-        return;
-      }
-
-      const valid = isValidUUID(value);
-      setIsInvalid(!valid);
-      onChoiceChanged(valid ? { conceptUuid: value } : null);
-    },
-    [onChoiceChanged, disabled],
-  );
-
-  const copyToClipboard = useCallback(
-    (text: string) => {
-      navigator.clipboard.writeText(text);
-      showSnackbar({ title: t('copied'), kind: 'success', isLowContrast: true });
-    },
-    [t],
-  );
-
-  const renderField = (label: string, value: string | number, copyable: boolean = true) => (
-    <div className={styles.requirementField}>
-      <dt>{label}:</dt>
-      <dd>
-        {value}
-        {copyable && <Copy size={16} onClick={() => copyToClipboard(String(value))} className={styles.copyIcon} />}
-      </dd>
-    </div>
-  );
+  const { requirements } = content;
+  const numericProperties = requirements.numericProperties;
+  const localize = (text: LocalizedText) => getLocalizedText(i18n.language, text);
+  const yesOrNo = (value: boolean) => (value ? t('yes', 'Yes') : t('no', 'No'));
 
   return (
     <>
-      <header>
-        <h2>{t('requirements')}</h2>
-      </header>
+      <h2>{t('requirements', 'Requirements')}</h2>
 
       <dl className={styles.requirementsList}>
-        {requirements.name?.primary &&
-          renderField(
-            t('fullySpecifiedName'),
-            getLocalizedText(i18n.language, requirements.name.primary) + ' - ' + session?.user.username,
-          )}
-
-        {requirements.name?.synonyms?.map((synonym, index) =>
-          renderField(`${t('synonym')} ${index + 1}`, getLocalizedText(i18n.language, synonym)),
+        {requirements.name?.primary && (
+          // The username keeps each student's concept name unique.
+          <RequirementField
+            label={t('fullySpecifiedName', 'Fully specified name')}
+            value={`${localize(requirements.name.primary)} - ${session?.user.username}`}
+          />
         )}
 
-        {requirements.name?.searchTerms?.map((term, index) =>
-          renderField(`${t('searchTerm')} ${index + 1}`, getLocalizedText(i18n.language, term)),
+        {requirements.name?.synonyms?.map((synonym, index) => (
+          <RequirementField
+            key={index}
+            label={t('synonym', 'Synonym {{number}}', { number: index + 1 })}
+            value={localize(synonym)}
+          />
+        ))}
+
+        {requirements.name?.searchTerms?.map((term, index) => (
+          <RequirementField
+            key={index}
+            label={t('searchTerm', 'Search term {{number}}', { number: index + 1 })}
+            value={localize(term)}
+          />
+        ))}
+
+        {requirements.name?.shortName && (
+          <RequirementField label={t('shortName', 'Short name')} value={localize(requirements.name.shortName)} />
         )}
 
-        {requirements.name?.shortName &&
-          renderField(t('shortName'), getLocalizedText(i18n.language, requirements.name.shortName))}
-
-        {requirements.description &&
-          renderField(t('description'), getLocalizedText(i18n.language, requirements.description))}
-
-        {requirements.class && renderField(t('class'), requirements.class, false)}
-
-        {requirements.isSet !== undefined && renderField(t('isSet'), requirements.isSet ? t('yes') : t('no'), false)}
-
-        {requirements.setMembers?.map((member, index) =>
-          renderField(`${t('setMember')} ${index + 1}`, getLocalizedText(i18n.language, member.conceptName)),
+        {requirements.description && (
+          <RequirementField label={t('description', 'Description')} value={localize(requirements.description)} />
         )}
 
-        {requirements.datatype && renderField(t('datatype'), requirements.datatype, false)}
+        {requirements.class && (
+          <RequirementField label={t('class', 'Class')} value={requirements.class} copyable={false} />
+        )}
 
-        {requirements.numericProperties && (
+        {requirements.isSet !== undefined && (
+          <RequirementField label={t('isSet', 'Is set')} value={yesOrNo(requirements.isSet)} copyable={false} />
+        )}
+
+        {requirements.setMembers?.map((member, index) => (
+          <RequirementField
+            key={index}
+            label={t('setMember', 'Set member {{number}}', { number: index + 1 })}
+            value={localize(member.conceptName)}
+          />
+        ))}
+
+        {requirements.datatype && (
+          <RequirementField label={t('datatype', 'Datatype')} value={requirements.datatype} copyable={false} />
+        )}
+
+        {numericProperties && (
           <>
-            {requirements.numericProperties.hiAbsolute !== undefined &&
-              renderField(t('absoluteHigh'), requirements.numericProperties.hiAbsolute)}
-            {requirements.numericProperties.hiCritical !== undefined &&
-              renderField(t('criticalHigh'), requirements.numericProperties.hiCritical)}
-            {requirements.numericProperties.hiNormal !== undefined &&
-              renderField(t('normalHigh'), requirements.numericProperties.hiNormal)}
-            {requirements.numericProperties.lowNormal !== undefined &&
-              renderField(t('normalLow'), requirements.numericProperties.lowNormal)}
-            {requirements.numericProperties.lowCritical !== undefined &&
-              renderField(t('criticalLow'), requirements.numericProperties.lowCritical)}
-            {requirements.numericProperties.lowAbsolute !== undefined &&
-              renderField(t('absoluteLow'), requirements.numericProperties.lowAbsolute)}
-            {requirements.numericProperties.units && renderField(t('units'), requirements.numericProperties.units)}
-            {requirements.numericProperties.allowDecimal !== undefined &&
-              renderField(t('allowDecimal'), requirements.numericProperties.allowDecimal ? t('yes') : t('no'), false)}
-            {requirements.numericProperties.displayPrecision !== undefined &&
-              renderField(t('displayPrecision'), requirements.numericProperties.displayPrecision)}
+            {numericProperties.hiAbsolute !== undefined && (
+              <RequirementField label={t('absoluteHigh', 'Absolute high')} value={numericProperties.hiAbsolute} />
+            )}
+            {numericProperties.hiCritical !== undefined && (
+              <RequirementField label={t('criticalHigh', 'Critical high')} value={numericProperties.hiCritical} />
+            )}
+            {numericProperties.hiNormal !== undefined && (
+              <RequirementField label={t('normalHigh', 'Normal high')} value={numericProperties.hiNormal} />
+            )}
+            {numericProperties.lowNormal !== undefined && (
+              <RequirementField label={t('normalLow', 'Normal low')} value={numericProperties.lowNormal} />
+            )}
+            {numericProperties.lowCritical !== undefined && (
+              <RequirementField label={t('criticalLow', 'Critical low')} value={numericProperties.lowCritical} />
+            )}
+            {numericProperties.lowAbsolute !== undefined && (
+              <RequirementField label={t('absoluteLow', 'Absolute low')} value={numericProperties.lowAbsolute} />
+            )}
+            {numericProperties.units && (
+              <RequirementField label={t('units', 'Units')} value={numericProperties.units} />
+            )}
+            {numericProperties.allowDecimal !== undefined && (
+              <RequirementField
+                label={t('allowDecimal', 'Allow decimal')}
+                value={yesOrNo(numericProperties.allowDecimal)}
+                copyable={false}
+              />
+            )}
+            {numericProperties.displayPrecision !== undefined && (
+              <RequirementField
+                label={t('displayPrecision', 'Display precision')}
+                value={numericProperties.displayPrecision}
+              />
+            )}
           </>
         )}
 
-        {requirements.codedProperties?.map((coded, index) =>
-          renderField(`${t('answer')} ${index + 1}`, getLocalizedText(i18n.language, coded.conceptName)),
-        )}
+        {requirements.codedProperties?.map((coded, index) => (
+          <RequirementField
+            key={index}
+            label={t('answer', 'Answer {{number}}', { number: index + 1 })}
+            value={localize(coded.conceptName)}
+          />
+        ))}
 
-        {requirements.mappings?.map((mapping, index) =>
-          renderField(
-            `${t('mapping')} ${index + 1}`,
-            `${mapping.relationship} | ${mapping.source} | ${mapping.code}`,
-            false,
-          ),
-        )}
+        {requirements.mappings?.map((mapping, index) => (
+          <RequirementField
+            key={index}
+            label={t('mapping', 'Mapping {{number}}', { number: index + 1 })}
+            value={`${mapping.relationship} | ${mapping.source} | ${mapping.code}`}
+            copyable={false}
+          />
+        ))}
 
-        {requirements.version && renderField(t('version'), requirements.version)}
+        {requirements.version && <RequirementField label={t('version', 'Version')} value={requirements.version} />}
       </dl>
 
-      <aside className={styles.helpSection}>
-        <Accordion>
-          <AccordionItem title={t('help')}>
-            <article>
-              <h3>{t('howToNavigateConceptCreation')}</h3>
-              <ol>
-                <li>{t('conceptNavigateStep1')}</li>
-                <li>{t('conceptNavigateStep2')}</li>
-                <li>{t('conceptNavigateStep3')}</li>
-                <li>{t('conceptNavigateStep4')}</li>
-                <li>{t('conceptNavigateStep5')}</li>
-              </ol>
+      <Accordion className={styles.helpSection}>
+        <AccordionItem title={t('help', 'Help')}>
+          <h3>{t('howToNavigateConceptCreation', 'How to navigate to the concept creation page')}</h3>
+          <ol>
+            <li>{t('conceptNavigateStep1', 'Click the top right app menu')}</li>
+            <li>
+              {t(
+                'conceptNavigateStep2',
+                "Right-click System Administration and select 'Open in new tab' or 'Open in new window' (opening in a new window allows you to work side-by-side for easier reference)",
+              )}
+            </li>
+            <li>{t('conceptNavigateStep3', 'In the new tab, click Legacy Admin')}</li>
+            <li>{t('conceptNavigateStep4', 'On the navigation bar, click Dictionary')}</li>
+            <li>{t('conceptNavigateStep5', 'Click Add new concept')}</li>
+          </ol>
 
-              <h3>{t('howToCreateBasicConcept')}</h3>
-              <ol>
-                <li>{t('conceptCreateStep1')}</li>
-                <li>{t('conceptCreateStep2')}</li>
-                <li>{t('conceptCreateStep3')}</li>
-              </ol>
+          <h3>{t('howToCreateBasicConcept', 'How to create a basic concept')}</h3>
+          <ol>
+            <li>{t('conceptCreateStep1', 'Fill in the required fields (name, class, datatype)')}</li>
+            <li>{t('conceptCreateStep2', 'Add descriptions, mappings, and answers (for coded concepts) as needed')}</li>
+            <li>{t('conceptCreateStep3', 'Click Save')}</li>
+          </ol>
 
-              <h3>{t('importantNotes')}</h3>
-              <p>{t('conceptAnswersNote')}</p>
+          <h3>{t('importantNotes', 'Important notes')}</h3>
+          <p>
+            {t(
+              'conceptAnswersNote',
+              'When adding answers to coded concepts: Direct copy-paste of concept names does not work. Either type the concept name manually or paste it and delete one character to trigger the search.',
+            )}
+          </p>
 
-              <h3>{t('howToEditConcept')}</h3>
-              <p>{t('conceptEditDescription')}</p>
+          <h3>{t('howToEditConcept', 'How to edit a concept if something is wrong')}</h3>
+          <p>
+            {t(
+              'conceptEditDescription',
+              'If you made a mistake or need to modify the concept, you can edit it by navigating to the concept details page and clicking the Edit button. This allows you to correct any fields and resubmit the concept.',
+            )}
+          </p>
 
-              <h3>{t('howToGetConceptUuid')}</h3>
-              <p>{t('conceptUuidDescription')}</p>
+          <h3>{t('howToGetConceptUuid', 'How to get the UUID of the concept')}</h3>
+          <p>
+            {t(
+              'conceptUuidDescription',
+              'After clicking Save, you will automatically be redirected to the concept details page. The UUID is displayed in the URL or in the concept details section.',
+            )}
+          </p>
 
-              <h3>{t('additionalResources')}</h3>
-              <p>
-                {t('conceptAdditionalResourcesDescription')}{' '}
-                <a
-                  href="https://guide.openmrs.org/configuration/managing-concepts-and-metadata/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={styles.externalLink}
-                >
-                  {t('conceptManagementGuide')}
-                </a>
-              </p>
-            </article>
-          </AccordionItem>
-        </Accordion>
-      </aside>
+          <h3>{t('additionalResources', 'Additional resources')}</h3>
+          <p>
+            <Trans
+              i18nKey="conceptAdditionalResources"
+              defaults="For more detailed information on creating concepts, see the <link>OpenMRS concept management guide</link>."
+              components={{
+                link: (
+                  <Link
+                    href="https://guide.openmrs.org/configuration/managing-concepts-and-metadata/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  />
+                ),
+              }}
+            />
+          </p>
+        </AccordionItem>
+      </Accordion>
 
-      <footer className={styles.submissionSection}>
-        <TextInput
-          id="concept-uuid-input"
-          labelText={t('conceptUuid')}
-          placeholder={t('enterConceptUuid')}
-          value={conceptUuid}
-          onChange={handleUuidChange}
-          helperText={t('uuidFormat')}
-          disabled={disabled}
-          invalid={isInvalid}
-          invalidText={t('invalidUuidFormat')}
-        />
-      </footer>
+      <UuidInput
+        id="concept-uuid-input"
+        labelText={t('conceptUuid', 'Concept UUID')}
+        placeholder={t('enterConceptUuid', 'Enter concept UUID')}
+        initialValue={submittedResponse?.conceptUuid}
+        onChange={(uuid) => onResponseChange(uuid ? { conceptUuid: uuid } : null)}
+        readOnly={readOnly}
+      />
     </>
   );
 };

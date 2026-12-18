@@ -1,47 +1,40 @@
-import { RadioButton, RadioButtonGroup } from '@carbon/react';
-import React, { useState, useCallback } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type Exercise, type TrueFalseContent } from '../../../types';
+import { RadioButton, RadioButtonGroup } from '@carbon/react';
+import { type TrueFalseContent, type TrueFalseResponse } from '../../../types';
 import { getLocalizedText } from '../../../utils/helpers';
 
 interface TrueFalseProps {
-  exercise: Exercise;
-  onChoiceChanged: (response: { answer: boolean } | null) => void;
-  disabled?: boolean;
+  content: TrueFalseContent;
+  onResponseChange: (response: TrueFalseResponse) => void;
+  /** The answer the student submitted, shown once the exercise is finished. */
+  submittedResponse?: TrueFalseResponse;
+  readOnly?: boolean;
 }
 
-const TrueFalse: React.FC<TrueFalseProps> = ({ exercise, onChoiceChanged, disabled = false }) => {
+const TrueFalse: React.FC<TrueFalseProps> = ({ content, onResponseChange, submittedResponse, readOnly = false }) => {
   const { t, i18n } = useTranslation();
-  const [selectedAnswer, setSelectedAnswer] = useState<string>('');
+  const [selectedAnswer, setSelectedAnswer] = useState(submittedResponse ? String(submittedResponse.answer) : '');
 
-  const content = exercise.content as TrueFalseContent;
-
-  const handleSelectionChange = useCallback(
-    (value: string) => {
-      if (disabled) return;
-      setSelectedAnswer(value);
-      const answer = value === 'true';
-      onChoiceChanged({ answer });
-    },
-    [onChoiceChanged, disabled],
-  );
-
-  const statement = getLocalizedText(i18n.language, content.statement);
+  const handleChange = (value: string) => {
+    setSelectedAnswer(value);
+    onResponseChange({ answer: value === 'true' });
+  };
 
   return (
     <>
-      <h2>{statement}</h2>
+      <h2>{getLocalizedText(i18n.language, content.statement)}</h2>
 
       <RadioButtonGroup
-        legendText={t('selectAnAnswer')}
+        legendText={t('selectAnAnswer', 'Select an answer')}
         name="true-false-options"
         valueSelected={selectedAnswer}
-        onChange={handleSelectionChange}
+        onChange={handleChange}
         orientation="vertical"
-        disabled={disabled}
+        readOnly={readOnly}
       >
-        <RadioButton id="option-true" labelText={t('true')} value="true" />
-        <RadioButton id="option-false" labelText={t('false')} value="false" />
+        <RadioButton id="option-true" labelText={t('true', 'True')} value="true" />
+        <RadioButton id="option-false" labelText={t('false', 'False')} value="false" />
       </RadioButtonGroup>
     </>
   );

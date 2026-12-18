@@ -1,0 +1,28 @@
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+.requirementField {
+  display: grid;
+  // The labels share one column, so the values line up below each other.
+  grid-template-columns: minmax(6rem, 10rem) minmax(0, 1fr);
+  gap: layout.$spacing-05;
+  align-items: center;
+  padding: layout.$spacing-03 0;
+  border-bottom: 1px solid $ui-03;
+
+  dt {
+    @include type.type-style('heading-compact-01');
+    color: $text-02;
+  }
+
+  // As tall as the copy button, so rows with and without one match.
+  dd {
+    display: flex;
+    align-items: center;
+    gap: layout.$spacing-03;
+    min-height: layout.$spacing-07;
+    overflow-wrap: anywhere;
+    color: $ui-05;
+  }
+}

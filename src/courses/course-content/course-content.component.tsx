@@ -1,73 +1,136 @@
-import React, { useEffect, useMemo } from 'react';
-import { useParams } from 'react-router-dom';
-import { accessModule, useEnrollment } from '../../resources/enrollment.resource';
+import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Navigate, useParams } from 'react-router-dom';
+import { InlineNotification, SkeletonText } from '@carbon/react';
+import { ConfigurableLink, ErrorState } from '@openmrs/esm-framework';
+import { ModuleTypeTag } from '../../components';
+import { useCourseStructure } from '../../resources/course.resource';
+import { startModule, useEnrollment } from '../../resources/enrollment.resource';
+import { getErrorMessage } from '../../utils/helpers';
+import CourseNavigation from './course-navigation.component';
+import CourseOutline from './course-outline.component';
 import ExerciseViewer from './exercises/exercise-viewer.component';
 import LessonViewer from './lessons/lesson-viewer.component';
-import CourseNavigation from './course-navigation.component';
-import { ModuleType } from '../../types';
-import { useCourseStructure } from '../../resources/course.resource';
-import { AsyncContent } from '../../components';
 import styles from './course-content.scss';
-import { navigate } from '@openmrs/esm-framework';
 
 const CourseContent: React.FC = () => {
+  const { t } = useTranslation();
   const { courseUuid, contentUuid, contentType } = useParams<{
     courseUuid: string;
     contentUuid: string;
     contentType: string;
   }>();
-  const { courseStructure, isLoading: isCourseStructureLoading } = useCourseStructure(courseUuid);
-  const { enrollment, mutate: mutateEnrollment, isLoading: isEnrollmentLoading } = useEnrollment(courseUuid);
+  const { courseStructure, isLoading: isLoadingCourse, error: courseError } = useCourseStructure(courseUuid);
+  const {
+    enrollment,
+    completedModuleUuids,
+    startedModuleUuids,
+    mutate: mutateEnrollment,
+    isLoading: isLoadingEnrollment,
+    error: enrollmentError,
+  } = useEnrollment(courseUuid);
+  const isLoading = isLoadingCourse || isLoadingEnrollment;
+  const error = courseError ?? enrollmentError;
+  const isLesson = contentType.toUpperCase() === 'LESSON';
+  // Why the server refused to open a module, such as a required module before it being incomplete.
+  const [refusal, setRefusal] = useState<{ moduleUuid: string; message: string } | null>(null);
 
-  const currentModule = useMemo(() => {
-    if (!courseStructure?.modules) return null;
-
-    return courseStructure.modules.find((module) => {
-      if (contentType.toUpperCase() === ModuleType.LESSON) {
-        return module.lesson?.uuid === contentUuid;
-      }
-      return module.exercise?.uuid === contentUuid;
-    });
-  }, [courseStructure?.modules, contentUuid, contentType]);
+  const currentModule = courseStructure?.modules.find((module) =>
+    isLesson ? module.lesson?.uuid === contentUuid : module.exercise?.uuid === contentUuid,
+  );
 
   useEffect(() => {
-    if (!enrollment?.uuid || !currentModule?.uuid) return;
+    if (!enrollment?.uuid || !currentModule?.uuid) {
+      return;
+    }
 
-    accessModule(enrollment.uuid, currentModule.uuid);
+    const moduleUuid = currentModule.uuid;
+    // A late reply for a module the student already left must not change what the current one shows.
+    let isCurrent = true;
+    startModule(enrollment.uuid, moduleUuid).then(
+      () => {
+        if (isCurrent) {
+          setRefusal(null);
+        }
+        mutateEnrollment();
+      },
+      (error) => {
+        if (isCurrent) {
+          setRefusal({ moduleUuid, message: getErrorMessage(error, '') });
+        }
+      },
+    );
+    return () => {
+      isCurrent = false;
+    };
+    // Only a new module is a new visit; refreshing the enrollment must not record another.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enrollment?.uuid, currentModule?.uuid]);
 
-  const isLoading = isCourseStructureLoading || isEnrollmentLoading;
+  if (isLoading) {
+    return <SkeletonText paragraph lineCount={4} />;
+  }
 
-  useEffect(() => {
-    if (!isLoading && !enrollment) {
-      navigate({ to: `${window.spaBase}/training/courses/${courseUuid}` });
-    }
-  }, [isLoading, enrollment, courseUuid]);
+  if (error) {
+    return <ErrorState headerTitle={t('course', 'Course')} error={error} />;
+  }
 
-  if (!isLoading && !enrollment) {
-    return null;
+  if (!enrollment) {
+    return <Navigate to={`/courses/${courseUuid}`} replace />;
   }
 
   return (
-    <AsyncContent isLoading={isLoading}>
-      <article className={styles.contentContainer}>
-        <section className={styles.viewerSection}>
-          {contentType.toUpperCase() === ModuleType.LESSON ? (
-            <LessonViewer lessonUuid={contentUuid} />
-          ) : (
-            <ExerciseViewer exerciseUuid={contentUuid} enrollment={enrollment} mutateEnrollment={mutateEnrollment} />
-          )}
-        </section>
+    <div className={styles.coursePageContainer}>
+      <div className={styles.coursePage}>
+        <article className={styles.contentColumn}>
+          <section className={styles.viewerSection}>
+            <div className={styles.courseContext}>
+              <ModuleTypeTag moduleType={isLesson ? 'LESSON' : 'EXERCISE'} />
+              <ConfigurableLink to={`${window.spaBase}/training/courses/${courseUuid}`} className={styles.courseLink}>
+                {courseStructure.name}
+              </ConfigurableLink>
+            </div>
+            {refusal?.moduleUuid === currentModule?.uuid ? (
+              <InlineNotification
+                kind="error"
+                title={t('moduleNotOpened', 'This module could not be opened')}
+                subtitle={refusal.message}
+                lowContrast
+                hideCloseButton
+              />
+            ) : isLesson ? (
+              <LessonViewer lessonUuid={contentUuid} />
+            ) : (
+              <ExerciseViewer
+                key={contentUuid}
+                exerciseUuid={contentUuid}
+                enrollment={enrollment}
+                mutateEnrollment={mutateEnrollment}
+              />
+            )}
+          </section>
 
-        <CourseNavigation
+          <CourseNavigation
+            courseUuid={courseUuid}
+            currentModule={currentModule}
+            courseStructure={courseStructure}
+            enrollment={enrollment}
+            completedModuleUuids={completedModuleUuids}
+            mutateEnrollment={mutateEnrollment}
+          />
+        </article>
+
+        <CourseOutline
+          className={styles.outline}
           courseUuid={courseUuid}
-          contentUuid={contentUuid}
-          contentType={contentType}
-          courseStructure={courseStructure}
+          modules={courseStructure.modules}
+          currentModuleUuid={currentModule?.uuid}
           enrollment={enrollment}
+          completedModuleUuids={completedModuleUuids}
+          startedModuleUuids={startedModuleUuids}
         />
-      </article>
-    </AsyncContent>
+      </div>
+    </div>
   );
 };
 

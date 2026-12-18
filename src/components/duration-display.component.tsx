@@ -1,38 +1,24 @@
 import React from 'react';
-import { Time } from '@carbon/react/icons';
-import { formatDuration } from '../utils/helpers';
 import { useTranslation } from 'react-i18next';
+import { TimeIcon } from '@openmrs/esm-framework';
+import { formatMinutes } from '../utils/helpers';
 import styles from './duration-display.scss';
 
 interface DurationDisplayProps {
   minutes: number;
-  iconSize?: 16 | 20;
-  showLabel?: boolean;
-  label?: string;
 }
 
-const DurationDisplay: React.FC<DurationDisplayProps> = ({ minutes, iconSize = 16, showLabel = false, label }) => {
+const DurationDisplay: React.FC<DurationDisplayProps> = ({ minutes }) => {
   const { t } = useTranslation();
-
-  if (showLabel) {
-    if (!label) {
-      label = t('estimatedTime');
-    }
-
-    return (
-      <aside className={styles.labelDisplay}>
-        <span>
-          {label}: {minutes} min
-        </span>
-      </aside>
-    );
-  }
+  const duration = formatMinutes(minutes);
 
   return (
-    <aside className={styles.iconDisplay}>
-      <Time size={iconSize} />
-      <time>{formatDuration(minutes)}</time>
-    </aside>
+    <p className={styles.duration}>
+      <TimeIcon size={16} />
+      {/* The clock icon has no accessible name. */}
+      <span className="cds--visually-hidden">{t('estimatedTime', 'Estimated time')}</span>
+      <time dateTime={`PT${minutes}M`}>{duration}</time>
+    </p>
   );
 };
 

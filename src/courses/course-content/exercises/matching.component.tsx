@@ -1,13 +1,17 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
+import classNames from 'classnames';
 import { useTranslation } from 'react-i18next';
-import { type Exercise, type MatchingContent } from '../../../types';
-import { getLocalizedText } from '../../../utils/helpers';
+import { type MatchingContent, type MatchingResponse } from '../../../types';
+import { getLocalizedText, shuffle } from '../../../utils/helpers';
 import styles from './matching.scss';
 
 interface MatchingProps {
-  exercise: Exercise;
-  onChoiceChanged: (response: Record<string, string> | null) => void;
-  disabled?: boolean;
+  content: MatchingContent;
+  /** Receives the right item id matched to each left item id, or null until every left item is matched. */
+  onResponseChange: (response: MatchingResponse | null) => void;
+  /** The answer the student submitted, shown once the exercise is finished. */
+  submittedResponse?: MatchingResponse;
+  readOnly?: boolean;
 }
 
 interface Position {
@@ -15,9 +19,19 @@ interface Position {
   y: number;
 }
 
-const Matching: React.FC<MatchingProps> = ({ exercise, onChoiceChanged, disabled = false }) => {
-  const { i18n } = useTranslation();
-  const [matches, setMatches] = useState<Record<string, string>>({});
+const Matching: React.FC<MatchingProps> = ({ content, onResponseChange, submittedResponse, readOnly = false }) => {
+  const { t, i18n } = useTranslation();
+  const [matches, setMatches] = useState<MatchingResponse>(() =>
+    // Matches with items removed from the exercise since the answer was submitted are left out.
+    Object.fromEntries(
+      Object.entries(submittedResponse ?? {}).filter(
+        ([leftId, rightId]) =>
+          content.leftItems.some((item) => item.id === leftId) &&
+          content.rightItems.some((item) => item.id === rightId),
+      ),
+    ),
+  );
+  const [rightItems] = useState(() => shuffle(content.rightItems));
   const [selectedLeft, setSelectedLeft] = useState<string | null>(null);
   const [itemPositions, setItemPositions] = useState<Record<string, Position>>({});
 
@@ -25,8 +39,7 @@ const Matching: React.FC<MatchingProps> = ({ exercise, onChoiceChanged, disabled
   const rightRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const containerRef = useRef<HTMLDivElement | null>(null);
 
-  const content = exercise.content as MatchingContent;
-
+  // The lines between matched items are drawn from the buttons' positions, which change with the layout.
   const updatePositions = useCallback(() => {
     if (!containerRef.current) return;
 
@@ -64,66 +77,63 @@ const Matching: React.FC<MatchingProps> = ({ exercise, onChoiceChanged, disabled
     return () => window.removeEventListener('resize', updatePositions);
   }, [updatePositions]);
 
-  const handleLeftClick = useCallback(
-    (itemId: string) => {
-      if (disabled) return;
+  const updateMatches = (newMatches: MatchingResponse) => {
+    setMatches(newMatches);
+    setSelectedLeft(null);
+    const isComplete = Object.keys(newMatches).length === content.leftItems.length;
+    onResponseChange(isComplete ? newMatches : null);
+  };
 
-      if (matches[itemId]) {
-        const updatedMatches = { ...matches };
-        delete updatedMatches[itemId];
-        setMatches(updatedMatches);
-        const allMatched = Object.keys(updatedMatches).length === content.leftItems.length;
-        onChoiceChanged(allMatched ? updatedMatches : null);
-        setSelectedLeft(null);
-        return;
-      }
-
+  const handleLeftClick = (itemId: string) => {
+    if (matches[itemId]) {
+      const remainingMatches = { ...matches };
+      delete remainingMatches[itemId];
+      updateMatches(remainingMatches);
+    } else {
       setSelectedLeft(selectedLeft === itemId ? null : itemId);
-    },
-    [matches, selectedLeft, onChoiceChanged, content.leftItems.length, disabled],
-  );
+    }
+  };
 
-  const handleRightClick = useCallback(
-    (itemId: string) => {
-      if (disabled || !selectedLeft) return;
-
-      const updatedMatches = { ...matches, [selectedLeft]: itemId };
-      setMatches(updatedMatches);
-      const allMatched = Object.keys(updatedMatches).length === content.leftItems.length;
-      onChoiceChanged(allMatched ? updatedMatches : null);
-      setSelectedLeft(null);
-    },
-    [selectedLeft, matches, onChoiceChanged, content.leftItems.length, disabled],
-  );
-
-  const isLeftMatched = (itemId: string) => !!matches[itemId];
-  const isRightMatched = (itemId: string) => Object.values(matches).includes(itemId);
+  const handleRightClick = (itemId: string) => {
+    updateMatches({ ...matches, [selectedLeft]: itemId });
+  };
 
   return (
     <div ref={containerRef} className={styles.matchingContainer}>
       <ul className={styles.leftColumn}>
         {content.leftItems.map((item) => {
-          const text = getLocalizedText(i18n.language, item.text);
-          const matched = isLeftMatched(item.id);
-          const selected = selectedLeft === item.id;
+          const matchedRightId = matches[item.id];
+          const matchedRightItem = content.rightItems.find((rightItem) => rightItem.id === matchedRightId);
 
           return (
             <li key={item.id}>
               <button
-                ref={(el) => (leftRefs.current[item.id] = el)}
+                ref={(element) => (leftRefs.current[item.id] = element)}
                 onClick={() => handleLeftClick(item.id)}
                 type="button"
-                disabled={disabled}
-                className={`${styles.matchButton} ${matched ? styles.matched : ''} ${selected ? styles.selected : ''} ${disabled ? styles.disabled : ''}`}
+                disabled={readOnly}
+                aria-pressed={selectedLeft === item.id}
+                className={classNames(styles.matchButton, {
+                  [styles.matched]: matchedRightId,
+                  [styles.selected]: selectedLeft === item.id,
+                })}
               >
-                {text}
+                {getLocalizedText(i18n.language, item.text)}
+                {matchedRightId && (
+                  <span className="cds--visually-hidden">
+                    {t('matchedWith', 'Matched with {{item}}', {
+                      item: getLocalizedText(i18n.language, matchedRightItem?.text),
+                      interpolation: { escapeValue: false },
+                    })}
+                  </span>
+                )}
               </button>
             </li>
           );
         })}
       </ul>
 
-      <svg className={styles.connectionsSvg}>
+      <svg className={styles.connectionsSvg} aria-hidden="true">
         {Object.entries(matches).map(([leftId, rightId]) => {
           const start = itemPositions[`left-${leftId}`];
           const end = itemPositions[`right-${rightId}`];
@@ -144,21 +154,19 @@ const Matching: React.FC<MatchingProps> = ({ exercise, onChoiceChanged, disabled
       </svg>
 
       <ul className={styles.rightColumn}>
-        {content.rightItems.map((item) => {
-          const text = getLocalizedText(i18n.language, item.text);
-          const matched = isRightMatched(item.id);
-          const buttonDisabled = disabled || !selectedLeft || matched;
+        {rightItems.map((item) => {
+          const isMatched = Object.values(matches).includes(item.id);
 
           return (
             <li key={item.id}>
               <button
-                ref={(el) => (rightRefs.current[item.id] = el)}
+                ref={(element) => (rightRefs.current[item.id] = element)}
                 onClick={() => handleRightClick(item.id)}
-                disabled={buttonDisabled}
+                disabled={readOnly || !selectedLeft || isMatched}
                 type="button"
-                className={`${styles.matchButton} ${matched ? styles.matched : ''} ${buttonDisabled ? styles.disabled : ''}`}
+                className={classNames(styles.matchButton, { [styles.matched]: isMatched })}
               >
-                {text}
+                {getLocalizedText(i18n.language, item.text)}
               </button>
             </li>
           );

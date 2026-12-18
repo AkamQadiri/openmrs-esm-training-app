@@ -1,5 +1,6 @@
 @use '@carbon/layout';
-@use '@carbon/colors';
+@use '@carbon/type';
+@use '@openmrs/esm-styleguide/src/vars' as *;
 
 .card {
   height: 100%;
@@ -9,30 +10,39 @@
 .tile {
   display: flex;
   flex-direction: column;
+  gap: layout.$spacing-03;
   height: 100%;
   width: 100%;
-  border: 1px solid colors.$gray-20;
+  background-color: $ui-02;
+  border: 1px solid $ui-03;
 }
 
-.cardHeader {
-  display: flex;
-  flex-direction: column;
-  gap: layout.$spacing-03;
-  padding-bottom: layout.$spacing-04;
+.title {
+  @include type.type-style('heading-03');
 }
 
-.cardContent {
-  display: flex;
-  flex-direction: column;
-  gap: layout.$spacing-04;
-  flex-grow: 1;
-
-  p {
-    color: colors.$gray-70;
-    margin-bottom: auto;
-  }
+.description {
+  @include type.type-style('body-01');
+  color: $text-02;
 }
 
 .cardFooter {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-04;
+  margin-top: auto;
   padding-top: layout.$spacing-05;
+}
+
+// The rows keep their height when empty, so the rows below them line up across cards.
+.details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: layout.$spacing-03;
+  min-height: layout.$spacing-06;
+}
+
+.progress {
+  min-height: layout.$spacing-07;
 }

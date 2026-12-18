@@ -1,69 +1,191 @@
 @use '@carbon/layout';
-@use '@carbon/colors';
+@use '@carbon/type';
+@use '@openmrs/esm-styleguide/src/vars' as *;
 
 .overviewContainer {
   display: flex;
   flex-direction: column;
-  gap: layout.$spacing-07;
+  gap: layout.$spacing-05;
+  // The header splits in two only where the page has room for it, which the left navigation takes part of.
+  container-type: inline-size;
 }
 
 .overviewHeader {
-  display: flex;
-  flex-direction: column;
-  gap: layout.$spacing-04;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: layout.$spacing-06;
+  padding: layout.$spacing-06 layout.$spacing-05;
+  background-color: $ui-02;
+  border: 1px solid $ui-03;
 
-  p {
-    color: colors.$gray-70;
+  h1 {
+    @include type.type-style('heading-04');
   }
 }
 
-.contentSection {
+.description {
+  @include type.type-style('body-01');
+  color: $text-02;
+}
+
+.details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: layout.$spacing-03;
+  padding-top: layout.$spacing-02;
+
+  // A student sees no tags, and a course may have no duration.
+  &:empty {
+    display: none;
+  }
+}
+
+.headerText {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-03;
+}
+
+.headerAction {
   display: flex;
   flex-direction: column;
   gap: layout.$spacing-05;
+
+  :global(.cds--btn) {
+    width: 100%;
+    max-inline-size: none;
+  }
 }
 
-.courseAccordion {
-  border-left: 1px solid colors.$gray-20;
-  border-right: 1px solid colors.$gray-20;
-  border-radius: 4px;
+// The course on the left; progress and what to do next on the right, as wide as the outline beside a module.
+@container (min-width: 40rem) {
+  .overviewHeader {
+    grid-template-columns: minmax(0, 1fr) 18rem;
+    align-items: end;
+    gap: layout.$spacing-07;
+  }
 }
 
-.moduleTitle {
-  display: flex;
-  align-items: center;
-  gap: layout.$spacing-04;
-  flex-wrap: wrap;
-  width: 100%;
+.lockedNote {
+  @include type.type-style('body-compact-01');
+  color: $text-02;
+  padding: 0 layout.$spacing-05 layout.$spacing-04;
+}
+
+// The rows share the list's columns, so numbers, durations and status icons line up from row to row. The outer
+// columns fit their content, as a row's padding is taken out of them.
+.moduleList {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content max-content;
+  column-gap: layout.$spacing-05;
+}
+
+.module {
+  position: relative;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: start;
+  padding: layout.$spacing-05;
+  border-top: 1px solid $ui-03;
+
+  &:has(.moduleLink):hover {
+    background-color: $ui-01;
+  }
 }
 
 .moduleNumber {
-  font-weight: 600;
+  @include type.type-style('heading-compact-01');
+  color: $text-02;
 }
 
-.moduleType {
-  padding: layout.$spacing-02 layout.$spacing-03;
-  background-color: colors.$gray-20;
-  border-radius: 4px;
-  text-transform: uppercase;
-  min-width: 82px;
-  text-align: center;
-}
-
-.moduleName {
-  flex: 1;
-}
-
-.checkmark {
-  color: colors.$green-60;
-}
-
-.moduleContent {
+.moduleBody {
   display: flex;
   flex-direction: column;
-  gap: layout.$spacing-05;
+  gap: layout.$spacing-02;
+}
 
-  p {
-    color: colors.$gray-70;
+.moduleLink,
+.moduleName {
+  @include type.type-style('heading-compact-01');
+  color: $ui-05;
+}
+
+.moduleLink {
+  text-decoration: none;
+
+  // Stretches the link over the whole row, so the row is the click target.
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
   }
+
+  &:focus {
+    outline: none;
+  }
+
+  &:focus::after {
+    outline: 2px solid $interactive-01;
+    outline-offset: -2px;
+  }
+}
+
+.moduleDetails {
+  @include type.type-style('label-01');
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: layout.$spacing-03;
+  color: $text-02;
+}
+
+// Lesson and Exercise tags are the same width, so the tags after them line up.
+.moduleType {
+  min-width: 4.5rem;
+}
+
+.moduleDuration {
+  @include type.type-style('label-01');
+  display: flex;
+  justify-content: flex-end;
+  // Centers the duration on the module name.
+  min-height: 1.125rem;
+  align-items: center;
+  white-space: nowrap;
+  color: $text-02;
+
+  // The duration sets its own type and color.
+  > p {
+    font: inherit;
+    color: inherit;
+  }
+}
+
+.moduleDescription {
+  @include type.type-style('body-compact-01');
+  color: $text-02;
+}
+
+.completedIcon {
+  color: $support-02;
+}
+
+.locked {
+  .moduleName,
+  .moduleNumber,
+  .moduleDetails,
+  .moduleDuration,
+  .moduleDescription {
+    color: $text-03;
+  }
+}
+
+.lockedIcon {
+  color: $text-03;
+}
+
+:global(.omrs-breakpoint-lt-tablet) .moduleList {
+  column-gap: layout.$spacing-03;
 }

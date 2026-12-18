@@ -1,25 +1,29 @@
-import { Button, InlineNotification } from '@carbon/react';
-import { showToast } from '@openmrs/esm-framework';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Button, InlineNotification, SkeletonText } from '@carbon/react';
+import { ErrorState, showSnackbar } from '@openmrs/esm-framework';
+import { startExerciseAttempt, submitExerciseAttempt, useExerciseAttempts } from '../../../resources/attempt.resource';
 import { useExercise } from '../../../resources/exercise.resource';
 import {
-  type BaseExerciseContent,
+  type ConceptCreationResponse,
   type CourseEnrollment,
-  type ExerciseAttemptFeedback,
-  ExerciseType,
-  Representation,
+  type Exercise,
+  type ExerciseAttempt,
+  type FillInBlankResponse,
+  type FormCreationResponse,
+  type MatchingResponse,
+  type MultipleChoiceResponse,
+  type OrderingResponse,
+  type TrueFalseResponse,
 } from '../../../types';
-import MultipleChoice from './multiple-choice.component';
-import { startExerciseAttempt, submitExerciseAttempt } from '../../../resources/attempt.resource';
-import { getLocalizedText } from '../../../utils/helpers';
-import TrueFalse from './true-false.component';
-import FillInBlank from './fill-in-blank.component';
-import Matching from './matching.component';
-import Ordering from './ordering.component';
+import { getErrorMessage, getLocalizedText } from '../../../utils/helpers';
 import ConceptCreation from './concept-creation.component';
+import FillInBlank from './fill-in-blank.component';
 import FormCreation from './form-creation.component';
-import { AsyncContent } from '../../../components';
+import Matching from './matching.component';
+import MultipleChoice from './multiple-choice.component';
+import Ordering from './ordering.component';
+import TrueFalse from './true-false.component';
 import styles from './exercise-viewer.scss';
 
 interface ExerciseViewerProps {
@@ -30,160 +34,245 @@ interface ExerciseViewerProps {
 
 const ExerciseViewer: React.FC<ExerciseViewerProps> = ({ exerciseUuid, enrollment, mutateEnrollment }) => {
   const { t, i18n } = useTranslation();
-  const [response, setResponse] = useState(null);
-  const [feedback, setFeedback] = useState<ExerciseAttemptFeedback>(null);
-  const [hasFailedAttempt, setHasFailedAttempt] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isStarted, setIsStarted] = useState(false);
-  const [isCompleted, setIsCompleted] = useState(false);
-  const { exercise, isLoading: isExerciseLoading } = useExercise(exerciseUuid, Representation.FULL);
+  // The student's answer, or null until it is complete enough to submit.
+  const [response, setResponse] = useState<unknown>(null);
+  // The reply to the last submission, which alone lists why the answer is wrong.
+  const [submission, setSubmission] = useState<ExerciseAttempt | null>(null);
+  const [isBusy, setIsBusy] = useState(false);
+  const { exercise, isLoading: isLoadingExercise, error: exerciseError } = useExercise(exerciseUuid);
+  const {
+    attempts,
+    mutate: mutateAttempts,
+    isLoading: isLoadingAttempts,
+    error: attemptsError,
+  } = useExerciseAttempts(enrollment.uuid, exerciseUuid);
+  const isLoading = isLoadingExercise || isLoadingAttempts;
+  const error = exerciseError ?? attemptsError;
 
-  useEffect(() => {
-    setResponse(null);
-    setFeedback(null);
-    setHasFailedAttempt(false);
-    setIsSubmitting(false);
-    setIsStarted(false);
-    setIsCompleted(false);
-  }, [exerciseUuid]);
+  const openAttemptUuid = attempts.find((attempt) => attempt.status === 'IN_PROGRESS')?.uuid;
+  const lastCompleted = attempts.find((attempt) => attempt.status === 'COMPLETED');
+  const gradedAttempt = submission?.uuid === lastCompleted?.uuid ? submission : lastCompleted;
+  const isFinished = gradedAttempt != null && (gradedAttempt.correct || !gradedAttempt.allowRetry);
+  const hasFailedAttempt = gradedAttempt != null && !gradedAttempt.correct;
+  const isStarted = openAttemptUuid != null || isFinished;
 
-  const handleStartExercise = useCallback(async () => {
-    setIsStarted(false);
+  if (isLoading) {
+    return (
+      <div className={styles.exerciseContainer}>
+        <SkeletonText heading />
+        <SkeletonText paragraph lineCount={3} />
+      </div>
+    );
+  }
+
+  if (error) {
+    return <ErrorState headerTitle={t('exercise', 'Exercise')} error={error} />;
+  }
+
+  if (!exercise) {
+    return (
+      <InlineNotification
+        kind="error"
+        title={t('exerciseNotFound', 'Exercise not found')}
+        lowContrast
+        hideCloseButton
+      />
+    );
+  }
+
+  const handleStartExercise = async () => {
+    setIsBusy(true);
     try {
       await startExerciseAttempt(enrollment.uuid, exercise.uuid);
-      setIsStarted(true);
+      await mutateAttempts();
     } catch (error) {
-      console.error('Failed to start exercise attempt:', error);
-      showToast({
-        title: t('error'),
-        description: t('failedToStartExercise'),
-        kind: 'error',
-      });
-    }
-  }, [exercise?.uuid, enrollment?.uuid, t]);
-
-  const handleSubmit = useCallback(async () => {
-    setIsSubmitting(true);
-    try {
-      const attemptResponse = await submitExerciseAttempt(exercise.uuid, enrollment.uuid, response);
-
-      if (attemptResponse.data.correct) {
-        setFeedback(attemptResponse.data.feedback);
-        setHasFailedAttempt(false);
-        setIsCompleted(true);
-        return mutateEnrollment();
-      }
-
-      setFeedback(attemptResponse.data.feedback);
-      setHasFailedAttempt(true);
-      setIsStarted(!attemptResponse.data.allowRetry);
-      setResponse(null);
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : t('failedToSubmitExercise');
-
-      showToast({
-        title: t('error'),
-        description: errorMessage,
+      showSnackbar({
+        title: t('failedToStartExercise', 'Failed to start exercise'),
+        subtitle: getErrorMessage(error, ''),
         kind: 'error',
       });
     } finally {
-      setIsSubmitting(false);
-    }
-  }, [exercise?.uuid, enrollment?.uuid, response, mutateEnrollment, t]);
-
-  const renderExercise = () => {
-    switch (exercise.exerciseType) {
-      case ExerciseType.MULTIPLE_CHOICE:
-        return <MultipleChoice exercise={exercise} onChoiceChanged={setResponse} disabled={isCompleted} />;
-      case ExerciseType.TRUE_FALSE:
-        return <TrueFalse exercise={exercise} onChoiceChanged={setResponse} disabled={isCompleted} />;
-      case ExerciseType.FILL_IN_BLANK:
-        return <FillInBlank exercise={exercise} onChoiceChanged={setResponse} disabled={isCompleted} />;
-      case ExerciseType.MATCHING:
-        return <Matching exercise={exercise} onChoiceChanged={setResponse} disabled={isCompleted} />;
-      case ExerciseType.ORDERING:
-        return <Ordering exercise={exercise} onChoiceChanged={setResponse} disabled={isCompleted} />;
-      case ExerciseType.CONCEPT_CREATION:
-        return <ConceptCreation exercise={exercise} onChoiceChanged={setResponse} disabled={isCompleted} />;
-      case ExerciseType.FORM_CREATION:
-        return <FormCreation exercise={exercise} onChoiceChanged={setResponse} disabled={isCompleted} />;
-      default:
-        return <p className={styles.unknownType}>{t('unknownExerciseType', { type: exercise.exerciseType })}</p>;
+      setIsBusy(false);
     }
   };
 
-  const content = exercise?.content as BaseExerciseContent;
-  const hint = content?.hint ? getLocalizedText(i18n.language, content.hint) : null;
+  const handleSubmit = async () => {
+    setIsBusy(true);
+    try {
+      const { data } = await submitExerciseAttempt(enrollment.uuid, openAttemptUuid, response);
+      setSubmission(data);
+      setResponse(null);
+      await mutateAttempts();
+      if (data.correct || !data.allowRetry) {
+        mutateEnrollment();
+      }
+    } catch (error) {
+      showSnackbar({
+        title: t('failedToSubmitExercise', 'Failed to submit exercise'),
+        subtitle: getErrorMessage(error, ''),
+        kind: 'error',
+      });
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const instructions = getLocalizedText(i18n.language, exercise.content?.instructions);
+  const hint = getLocalizedText(i18n.language, exercise.content?.hint);
 
   return (
-    <AsyncContent isLoading={isExerciseLoading} error={!exercise} errorMessage={t('exerciseNotFound')}>
-      <article className={styles.exerciseContainer}>
-        <header>
-          <h1>{exercise?.name}</h1>
-        </header>
+    <article className={styles.exerciseContainer}>
+      <h1>{exercise.name}</h1>
 
-        {isStarted && exercise?.content.instructions && (
-          <section className={styles.instructionsSection}>
-            <p className={styles.instructions}>{getLocalizedText(i18n.language, exercise.content.instructions)}</p>
-          </section>
-        )}
-
-        {isStarted && exercise && <section className={styles.exerciseSection}>{renderExercise()}</section>}
-
-        {isStarted && !isCompleted && (
-          <Button kind="primary" size="md" onClick={handleSubmit} disabled={!response || isSubmitting}>
-            {isSubmitting ? t('submitting') : t('submit')}
-          </Button>
-        )}
-
-        {!isStarted && (
-          <Button kind="primary" size="md" onClick={handleStartExercise} disabled={isStarted}>
-            {hasFailedAttempt ? t('retryExercise') : t('startExercise')}
-          </Button>
-        )}
-
-        <section className={styles.feedbackSection}>
-          {hint && hasFailedAttempt && (
-            <InlineNotification kind="info" title={t('hint')} subtitle={hint} lowContrast hideCloseButton />
-          )}
-
-          {hasFailedAttempt && feedback && (
-            <>
-              {feedback.message && (
-                <InlineNotification
-                  kind="error"
-                  title={t('feedback')}
-                  subtitle={feedback.message}
-                  lowContrast
-                  hideCloseButton
-                />
-              )}
-              {feedback.error && (
-                <InlineNotification
-                  kind="error"
-                  title={t('feedback')}
-                  subtitle={feedback.error}
-                  lowContrast
-                  hideCloseButton
-                  className={styles.errorWithWhitespace}
-                />
-              )}
-            </>
-          )}
-
-          {isCompleted && (
-            <InlineNotification
-              kind="success"
-              title={t('correctAnswer')}
-              subtitle={feedback?.message}
-              lowContrast
-              hideCloseButton
-            />
-          )}
+      {isStarted && instructions && (
+        <section className={styles.instructionsSection}>
+          <p className={styles.instructions}>{instructions}</p>
         </section>
-      </article>
-    </AsyncContent>
+      )}
+
+      {isStarted && (
+        <section className={styles.exerciseSection}>
+          <ExerciseForm
+            // A new attempt, or the finished one, starts the inputs over from its own answer.
+            key={isFinished ? lastCompleted?.uuid : openAttemptUuid}
+            exercise={exercise}
+            onResponseChange={setResponse}
+            submittedResponse={isFinished ? lastCompleted?.response : undefined}
+            readOnly={isFinished || isBusy}
+          />
+        </section>
+      )}
+
+      {openAttemptUuid && (
+        <Button kind="primary" size="md" onClick={handleSubmit} disabled={!response || isBusy}>
+          {isBusy ? t('submitting', 'Submitting...') : t('submit', 'Submit')}
+        </Button>
+      )}
+
+      {!isStarted && (
+        <Button kind="primary" size="md" onClick={handleStartExercise} disabled={isBusy}>
+          {hasFailedAttempt ? t('retryExercise', 'Retry exercise') : t('startExercise', 'Start exercise')}
+        </Button>
+      )}
+
+      <section className={styles.feedbackSection}>
+        {hint && hasFailedAttempt && (
+          <InlineNotification kind="info" title={t('hint', 'Hint')} subtitle={hint} lowContrast hideCloseButton />
+        )}
+
+        {hasFailedAttempt && gradedAttempt.feedback && (
+          <InlineNotification
+            kind="error"
+            title={t('feedback', 'Feedback')}
+            subtitle={gradedAttempt.feedback}
+            lowContrast
+            hideCloseButton
+          />
+        )}
+
+        {hasFailedAttempt && gradedAttempt.evaluationErrors?.length > 0 && (
+          <InlineNotification
+            kind="error"
+            title={t('feedback', 'Feedback')}
+            subtitle={gradedAttempt.evaluationErrors.join('\n')}
+            lowContrast
+            hideCloseButton
+            className={styles.errorWithWhitespace}
+          />
+        )}
+
+        {isFinished && hasFailedAttempt && (
+          <InlineNotification
+            kind="info"
+            title={t('noAttemptsLeft', 'No attempts left')}
+            subtitle={t('continueWithCourse', 'You can continue with the course.')}
+            lowContrast
+            hideCloseButton
+          />
+        )}
+
+        {gradedAttempt?.correct && (
+          <InlineNotification
+            kind="success"
+            title={t('correctAnswer', 'Correct answer!')}
+            subtitle={gradedAttempt.feedback}
+            lowContrast
+            hideCloseButton
+          />
+        )}
+      </section>
+    </article>
   );
+};
+
+interface ExerciseFormProps {
+  exercise: Exercise;
+  onResponseChange: (response: unknown) => void;
+  /** The answer saved with the finished attempt, in the shape the exercise's type gives. */
+  submittedResponse: unknown;
+  /** Shows the answer without letting the student change it. */
+  readOnly: boolean;
+}
+
+/** Renders the inputs for the exercise's type. */
+const ExerciseForm: React.FC<ExerciseFormProps> = ({ exercise, onResponseChange, submittedResponse, readOnly }) => {
+  const { t } = useTranslation();
+  // Kept as a string for exercise types this version does not know, which the API may still return.
+  const exerciseType: string = exercise.exerciseType;
+  const props = { onResponseChange, readOnly };
+
+  switch (exercise.exerciseType) {
+    case 'MULTIPLE_CHOICE':
+      return (
+        <MultipleChoice
+          content={exercise.content}
+          submittedResponse={submittedResponse as MultipleChoiceResponse}
+          {...props}
+        />
+      );
+    case 'TRUE_FALSE':
+      return (
+        <TrueFalse content={exercise.content} submittedResponse={submittedResponse as TrueFalseResponse} {...props} />
+      );
+    case 'FILL_IN_BLANK':
+      return (
+        <FillInBlank
+          content={exercise.content}
+          submittedResponse={submittedResponse as FillInBlankResponse}
+          {...props}
+        />
+      );
+    case 'MATCHING':
+      return (
+        <Matching content={exercise.content} submittedResponse={submittedResponse as MatchingResponse} {...props} />
+      );
+    case 'ORDERING':
+      return (
+        <Ordering content={exercise.content} submittedResponse={submittedResponse as OrderingResponse} {...props} />
+      );
+    case 'CONCEPT_CREATION':
+      return (
+        <ConceptCreation
+          content={exercise.content}
+          submittedResponse={submittedResponse as ConceptCreationResponse}
+          {...props}
+        />
+      );
+    case 'FORM_CREATION':
+      return (
+        <FormCreation
+          content={exercise.content}
+          submittedResponse={submittedResponse as FormCreationResponse}
+          {...props}
+        />
+      );
+    default:
+      return (
+        <p className={styles.unknownType}>
+          {t('unknownExerciseType', 'Unknown exercise type: {{type}}', { type: exerciseType })}
+        </p>
+      );
+  }
 };
 
 export default ExerciseViewer;

@@ -1,4 +1,3 @@
-import { type User } from './common';
 import { type LocalizedText } from './localization';
 
 export interface Lesson {
@@ -7,48 +6,22 @@ export interface Lesson {
   description?: string;
   content?: ContentBlock[];
   estimatedMinutes?: number;
-  dateCreated?: string;
-  retired?: boolean;
-  creator?: User;
 }
 
-export interface ContentBlock {
-  type: ContentBlockType;
-  properties?: any;
-  content?: LocalizedText;
-  items?: LocalizedText[];
-}
+/** A block of lesson content, whose fields depend on its type. */
+export type ContentBlock =
+  | { type: 'heading'; content?: LocalizedText; properties?: HeadingProperties }
+  | { type: 'paragraph'; content?: LocalizedText }
+  | { type: 'list'; items?: LocalizedText[]; properties?: ListProperties }
+  | { type: 'alert'; content?: LocalizedText; properties?: AlertProperties }
+  | { type: 'image'; properties?: MediaProperties }
+  | { type: 'video'; properties?: MediaProperties }
+  | { type: 'table'; properties?: TableProperties };
 
-export enum ContentBlockType {
-  HEADING = 'heading',
-  PARAGRAPH = 'paragraph',
-  LIST = 'list',
-  ALERT = 'alert',
-  IMAGE = 'image',
-  VIDEO = 'video',
-  TABLE = 'table',
-}
-
-export enum AlertKind {
-  ERROR = 'error',
-  INFO = 'info',
-  INFO_SQUARE = 'info-square',
-  SUCCESS = 'success',
-  WARNING = 'warning',
-  WARNING_ALT = 'warning-alt',
-}
-
-export enum HeadingLevel {
-  H1 = 1,
-  H2 = 2,
-  H3 = 3,
-  H4 = 4,
-  H5 = 5,
-  H6 = 6,
-}
+export type AlertKind = 'error' | 'info' | 'info-square' | 'success' | 'warning' | 'warning-alt';
 
 export interface HeadingProperties {
-  level: HeadingLevel;
+  level: 1 | 2 | 3 | 4 | 5 | 6;
 }
 
 export interface ListProperties {
@@ -60,8 +33,10 @@ export interface AlertProperties {
   title?: LocalizedText;
 }
 
+/** A media block shows either a file uploaded through the training media endpoint, by uuid, or an external URL. */
 export interface MediaProperties {
-  url: string;
+  uuid?: string;
+  url?: string;
   alt?: LocalizedText;
   caption?: LocalizedText;
 }

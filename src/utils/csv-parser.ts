@@ -1,50 +1,77 @@
-export interface CSVParseOptions {
-  delimiter?: string;
-  hasHeaders?: boolean;
-  trimValues?: boolean;
+export interface CSVRow {
+  /** The row's number in the spreadsheet, counting empty rows too. */
+  number: number;
+  values: string[];
 }
 
 export interface CSVParseResult {
+  /** The header names in lower case. */
   headers: string[];
-  rows: string[][];
+  rows: CSVRow[];
 }
 
-export function parseCSV(text: string, options: CSVParseOptions = {}): CSVParseResult {
-  const { delimiter = ',', hasHeaders = true, trimValues = true } = options;
-
-  const lines = text.trim().split('\n');
-  if (lines.length === 0) {
-    return { headers: [], rows: [] };
+/**
+ * Decodes a CSV file as UTF-8, or as Windows-1252 when it is not valid UTF-8, the encoding Excel on Windows saves
+ * "CSV (Comma delimited)" files in.
+ */
+export function decodeCSV(bytes: ArrayBuffer): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes);
   }
+}
 
-  const parseLine = (line: string): string[] => {
-    const values = line.split(delimiter);
-    return trimValues ? values.map((v) => v.trim()) : values;
+/**
+ * Parses delimited text with a header line. Values are separated by commas, or by semicolons when the header line has
+ * semicolons and no commas, as Excel writes them in locales that use the comma as decimal separator. Values may be
+ * quoted as RFC 4180 describes, so they can contain delimiters, line breaks and doubled quotes. Values are trimmed and
+ * empty rows skipped, though they still count in the numbers of the rows after them.
+ */
+export function parseCSV(text: string): CSVParseResult {
+  const records: CSVRow[] = [];
+  let recordCount = 0;
+  let record: string[] = [];
+  let value = '';
+  let inQuotes = false;
+  const input = text.replace(/^\uFEFF/, '');
+  const headerLine = input.split('\n', 1)[0];
+  const delimiter = headerLine.includes(';') && !headerLine.includes(',') ? ';' : ',';
+
+  const endRecord = () => {
+    record.push(value.trim());
+    recordCount++;
+    if (record.some((field) => field !== '')) {
+      records.push({ number: recordCount, values: record });
+    }
+    record = [];
+    value = '';
   };
 
-  if (!hasHeaders) {
-    return {
-      headers: [],
-      rows: lines.map(parseLine),
-    };
+  for (let i = 0; i < input.length; i++) {
+    const char = input[i];
+    if (inQuotes) {
+      if (char === '"' && input[i + 1] === '"') {
+        value += '"';
+        i++;
+      } else if (char === '"') {
+        inQuotes = false;
+      } else {
+        value += char;
+      }
+    } else if (char === '"') {
+      inQuotes = true;
+    } else if (char === delimiter) {
+      record.push(value.trim());
+      value = '';
+    } else if (char === '\n') {
+      endRecord();
+    } else if (char !== '\r') {
+      value += char;
+    }
   }
+  endRecord();
 
-  const headers = parseLine(lines[0]).map((h) => h.toLowerCase());
-  const rows = lines.slice(1).map(parseLine);
-
-  return { headers, rows };
-}
-
-export function csvRowToObject<T = Record<string, string>>(
-  headers: string[],
-  row: string[],
-  mapper?: (obj: Record<string, string>) => T,
-): T {
-  const obj: Record<string, string> = {};
-
-  headers.forEach((header, index) => {
-    obj[header] = row[index] || '';
-  });
-
-  return mapper ? mapper(obj) : (obj as T);
+  const [header, ...rows] = records;
+  return { headers: (header?.values ?? []).map((name) => name.toLowerCase()), rows };
 }

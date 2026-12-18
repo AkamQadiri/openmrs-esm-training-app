@@ -1,49 +1,38 @@
-import { Tag } from '@carbon/react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { type CourseEnrollment, type Course } from '../types';
+import { Tag } from '@carbon/react';
 import { userHasAccess, useSession } from '@openmrs/esm-framework';
-import { PRIVILEGE_MANAGE_TRAINING } from '../constants/privileges';
+import { PRIVILEGE_MANAGE_COURSES } from '../constants/privileges';
+import { type Course } from '../types';
 
 interface CourseTagsProps {
-  course: Course;
-  enrollment: CourseEnrollment;
+  course: Pick<Course, 'published' | 'version'>;
 }
 
-const CourseTags: React.FC<CourseTagsProps> = ({ course, enrollment }) => {
+/** Whether a course is published, and its version, for those who manage courses. */
+const CourseTags: React.FC<CourseTagsProps> = ({ course }) => {
   const { t } = useTranslation();
   const session = useSession();
-  const hasManagePrivilege = userHasAccess(PRIVILEGE_MANAGE_TRAINING, session?.user);
+
+  if (!userHasAccess(PRIVILEGE_MANAGE_COURSES, session?.user)) {
+    return null;
+  }
 
   return (
-    <aside>
-      {hasManagePrivilege && (
-        <>
-          {course.published ? (
-            <Tag type="green" size="sm">
-              {t('published')}
-            </Tag>
-          ) : (
-            <Tag type="gray" size="sm">
-              {t('unpublished')}
-            </Tag>
-          )}
-          <Tag type="high-contrast" size="sm">
-            v{course.version}
-          </Tag>
-        </>
+    <div>
+      {course.published ? (
+        <Tag type="green" size="sm">
+          {t('published', 'Published')}
+        </Tag>
+      ) : (
+        <Tag type="gray" size="sm">
+          {t('unpublished', 'Unpublished')}
+        </Tag>
       )}
-      {enrollment &&
-        (enrollment.completedAt != null ? (
-          <Tag type="green" size="sm">
-            {t('completed')}
-          </Tag>
-        ) : (
-          <Tag type="blue" size="sm">
-            {enrollment.progressPercentage}%
-          </Tag>
-        ))}
-    </aside>
+      <Tag type="high-contrast" size="sm">
+        {t('versionNumber', 'Version {{version}}', { version: course.version })}
+      </Tag>
+    </div>
   );
 };
 

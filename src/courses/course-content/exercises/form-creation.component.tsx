@@ -1,114 +1,131 @@
-import { Accordion, AccordionItem, TextInput } from '@carbon/react';
-import { Copy } from '@carbon/react/icons';
-import { showSnackbar, useSession } from '@openmrs/esm-framework';
-import React, { useState, useCallback } from 'react';
-import { useTranslation } from 'react-i18next';
-import { type Exercise, type FormCreationContent } from '../../../types';
-import { getLocalizedText, isValidUUID } from '../../../utils/helpers';
+import React from 'react';
+import { Trans, useTranslation } from 'react-i18next';
+import { Accordion, AccordionItem, Link } from '@carbon/react';
+import { useSession } from '@openmrs/esm-framework';
+import { type FormCreationContent, type FormCreationResponse, type LocalizedText } from '../../../types';
+import { getLocalizedText } from '../../../utils/helpers';
+import RequirementField from './requirement-field.component';
+import UuidInput from './uuid-input.component';
 import styles from './form-creation.scss';
 
 interface FormCreationProps {
-  exercise: Exercise;
-  onChoiceChanged: (response: { formUuid: string } | null) => void;
-  disabled?: boolean;
+  content: FormCreationContent;
+  onResponseChange: (response: FormCreationResponse | null) => void;
+  /** The answer the student submitted, shown once the exercise is finished. */
+  submittedResponse?: FormCreationResponse;
+  readOnly?: boolean;
 }
 
-const FormCreation: React.FC<FormCreationProps> = ({ exercise, onChoiceChanged, disabled = false }) => {
+/* Pages, sections and questions have no ids and do not change while shown, so they are keyed by index. */
+const FormCreation: React.FC<FormCreationProps> = ({
+  content,
+  onResponseChange,
+  submittedResponse,
+  readOnly = false,
+}) => {
   const { t, i18n } = useTranslation();
   const session = useSession();
-  const [formUuid, setFormUuid] = useState<string>('');
-  const [isInvalid, setIsInvalid] = useState<boolean>(false);
-
-  const content = exercise.content as FormCreationContent;
-  const requirements = content.requirements;
-
-  const handleUuidChange = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      if (disabled) return;
-      const value = e.target.value.trim();
-      setFormUuid(value);
-
-      if (value === '') {
-        setIsInvalid(false);
-        onChoiceChanged(null);
-        return;
-      }
-
-      const valid = isValidUUID(value);
-      setIsInvalid(!valid);
-      onChoiceChanged(valid ? { formUuid: value } : null);
-    },
-    [onChoiceChanged, disabled],
-  );
-
-  const copyToClipboard = useCallback(
-    (text: string) => {
-      navigator.clipboard.writeText(text);
-      showSnackbar({ title: t('copied'), kind: 'success', isLowContrast: true });
-    },
-    [t],
-  );
-
-  const renderField = (label: string, value: string | number, copyable: boolean = true, indent: number = 0) => (
-    <div className={`${styles.requirementField} ${styles[`indent${indent}`]}`}>
-      <dt>{label}:</dt>
-      <dd>
-        {value}
-        {copyable && <Copy size={16} onClick={() => copyToClipboard(String(value))} className={styles.copyIcon} />}
-      </dd>
-    </div>
-  );
+  const { requirements } = content;
+  const localize = (text: LocalizedText) => getLocalizedText(i18n.language, text);
+  const yesOrNo = (value: boolean) => (value ? t('yes', 'Yes') : t('no', 'No'));
 
   return (
     <>
-      <header>
-        <h2>{t('requirements')}</h2>
-      </header>
+      <h2>{t('requirements', 'Requirements')}</h2>
 
       <dl className={styles.requirementsList}>
-        {renderField(t('name'), getLocalizedText(i18n.language, requirements.name) + ' - ' + session?.user.username)}
-
-        {renderField(t('description'), getLocalizedText(i18n.language, requirements.description))}
-
-        {renderField(t('version'), requirements.version)}
-
-        {renderField(t('encounterType'), requirements.encounterType, false)}
-
-        {requirements.published !== undefined &&
-          renderField(t('published'), requirements.published ? t('yes') : t('no'), false)}
+        {/* The username keeps each student's form name unique. */}
+        <RequirementField
+          label={t('name', 'Name')}
+          value={`${localize(requirements.name)} - ${session?.user.username}`}
+        />
+        <RequirementField label={t('description', 'Description')} value={localize(requirements.description)} />
+        <RequirementField label={t('version', 'Version')} value={requirements.version} />
+        <RequirementField
+          label={t('encounterType', 'Encounter type')}
+          value={requirements.encounterType}
+          copyable={false}
+        />
+        {requirements.published !== undefined && (
+          <RequirementField
+            label={t('published', 'Published')}
+            value={yesOrNo(requirements.published)}
+            copyable={false}
+          />
+        )}
 
         {requirements.pages.map((page, pageIndex) => (
           <div key={pageIndex} className={styles.pageSection}>
-            {renderField(`${t('page')} ${pageIndex + 1}`, getLocalizedText(i18n.language, page.label))}
+            <RequirementField
+              label={t('page', 'Page {{number}}', { number: pageIndex + 1 })}
+              value={localize(page.label)}
+            />
 
             {page.sections.map((section, sectionIndex) => (
               <div key={sectionIndex} className={styles.sectionGroup}>
-                {renderField(
-                  `${t('section')} ${sectionIndex + 1}`,
-                  getLocalizedText(i18n.language, section.label),
-                  true,
-                  1,
+                <RequirementField
+                  label={t('section', 'Section {{number}}', { number: sectionIndex + 1 })}
+                  value={localize(section.label)}
+                />
+                {section.isExpanded !== undefined && (
+                  <RequirementField
+                    label={t('keepSectionExpanded', 'Keep section expanded')}
+                    value={yesOrNo(section.isExpanded)}
+                    copyable={false}
+                  />
                 )}
-
-                {section.isExpanded !== undefined &&
-                  renderField(t('keepSectionExpanded'), section.isExpanded ? t('yes') : t('no'), false, 1)}
 
                 {section.questions.map((question, questionIndex) => (
                   <div key={questionIndex} className={styles.questionGroup}>
-                    {renderField(t('questionLabel'), getLocalizedText(i18n.language, question.label), true, 2)}
-                    {renderField(t('questionId'), getLocalizedText(i18n.language, question.id), true, 2)}
-                    {renderField(t('questionType'), question.type, false, 2)}
-                    {renderField(t('renderingType'), question.questionOptions.rendering, false, 2)}
-                    {question.required !== undefined &&
-                      renderField(t('required'), question.required ? t('yes') : t('no'), false, 2)}
-                    {renderField(
-                      t('concept'),
-                      getLocalizedText(i18n.language, question.questionOptions.concept.name),
-                      true,
-                      2,
+                    <RequirementField
+                      className={styles.questionField}
+                      label={t('questionLabel', 'Question label')}
+                      value={localize(question.label)}
+                    />
+                    <RequirementField
+                      className={styles.questionField}
+                      label={t('questionId', 'Question ID')}
+                      value={localize(question.id)}
+                    />
+                    <RequirementField
+                      className={styles.questionField}
+                      label={t('questionType', 'Question type')}
+                      value={question.type}
+                      copyable={false}
+                    />
+                    <RequirementField
+                      className={styles.questionField}
+                      label={t('renderingType', 'Rendering type')}
+                      value={question.questionOptions.rendering}
+                      copyable={false}
+                    />
+                    {question.required !== undefined && (
+                      <RequirementField
+                        className={styles.questionField}
+                        label={t('required', 'Required')}
+                        value={yesOrNo(question.required)}
+                        copyable={false}
+                      />
                     )}
-                    {question.questionOptions.min && renderField(t('min'), question.questionOptions.min, true, 2)}
-                    {question.questionOptions.max && renderField(t('max'), question.questionOptions.max, true, 2)}
+                    <RequirementField
+                      className={styles.questionField}
+                      label={t('concept', 'Concept')}
+                      value={localize(question.questionOptions.concept.name)}
+                    />
+                    {question.questionOptions.min && (
+                      <RequirementField
+                        className={styles.questionField}
+                        label={t('min', 'Min')}
+                        value={question.questionOptions.min}
+                      />
+                    )}
+                    {question.questionOptions.max && (
+                      <RequirementField
+                        className={styles.questionField}
+                        label={t('max', 'Max')}
+                        value={question.questionOptions.max}
+                      />
+                    )}
                   </div>
                 ))}
               </div>
@@ -117,66 +134,78 @@ const FormCreation: React.FC<FormCreationProps> = ({ exercise, onChoiceChanged, 
         ))}
       </dl>
 
-      <aside className={styles.helpSection}>
-        <Accordion>
-          <AccordionItem title={t('help')}>
-            <article>
-              <h3>{t('howToNavigateFormBuilder')}</h3>
-              <ol>
-                <li>{t('formNavigateStep1')}</li>
-                <li>{t('formNavigateStep2')}</li>
-                <li>{t('formNavigateStep3')}</li>
-                <li>{t('formNavigateStep4')}</li>
-                <li>{t('formNavigateStep5')}</li>
-                <li>{t('formNavigateStep6')}</li>
-              </ol>
+      <Accordion className={styles.helpSection}>
+        <AccordionItem title={t('help', 'Help')}>
+          <h3>{t('howToNavigateFormBuilder', 'How to navigate to the form builder page')}</h3>
+          <ol>
+            <li>{t('formNavigateStep1', 'Click the top right app menu')}</li>
+            <li>
+              {t(
+                'formNavigateStep2',
+                "Right-click System Administration and select 'Open in new tab' or 'Open in new window' (opening in a new window allows you to work side-by-side for easier reference)",
+              )}
+            </li>
+            <li>{t('formNavigateStep3', 'In the new tab, click Form Builder')}</li>
+            <li>{t('formNavigateStep4', 'Click Create a new form')}</li>
+            <li>{t('formNavigateStep5', 'Click Interactive Builder')}</li>
+            <li>{t('formNavigateStep6', 'Click Start building')}</li>
+          </ol>
 
-              <h3>{t('howToCreateBasicForm')}</h3>
-              <ol>
-                <li>{t('formCreateStep1')}</li>
-                <li>{t('formCreateStep2')}</li>
-                <li>{t('formCreateStep3')}</li>
-                <li>{t('formCreateStep4')}</li>
-                <li>{t('formCreateStep5')}</li>
-                <li>{t('formCreateStep6')}</li>
-                <li>{t('formCreateStep7')}</li>
-                <li>{t('formCreateStep8')}</li>
-                <li>{t('formCreateStep9')}</li>
-              </ol>
+          <h3>{t('howToCreateBasicForm', 'How to create a basic form')}</h3>
+          <ol>
+            <li>{t('formCreateStep1', 'Fill in the form name and description')}</li>
+            <li>{t('formCreateStep2', 'Create a page by clicking Add Page')}</li>
+            <li>{t('formCreateStep3', 'Fill in the page title')}</li>
+            <li>{t('formCreateStep4', 'Create a section by clicking Add Section')}</li>
+            <li>
+              {t(
+                'formCreateStep5',
+                'Fill in the section title and specify if it should be expanded (ignore if nothing is specified)',
+              )}
+            </li>
+            <li>{t('formCreateStep6', 'Expand the section by clicking it inside the interactive builder')}</li>
+            <li>{t('formCreateStep7', 'Click the Add Question button that appears inside the section')}</li>
+            <li>{t('formCreateStep8', 'Configure each page, section and question as needed')}</li>
+            <li>
+              {t('formCreateStep9', 'When saving, fill in the Version and Encounter Type fields, then save the form')}
+            </li>
+          </ol>
 
-              <h3>{t('howToGetFormUuid')}</h3>
-              <p>{t('formUuidDescription')}</p>
+          <h3>{t('howToGetFormUuid', 'How to get the UUID of the form')}</h3>
+          <p>
+            {t(
+              'formUuidDescription',
+              'After saving the form, the UUID can be found in the Audit Details tab or in the URL when viewing the form details.',
+            )}
+          </p>
 
-              <h3>{t('additionalResources')}</h3>
-              <p>
-                {t('formAdditionalResourcesDescription')}{' '}
-                <a
-                  href="https://o3-docs.openmrs.org/docs/forms-in-o3/build-forms-with-o3-form-builder"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={styles.externalLink}
-                >
-                  {t('formManagementGuide')}
-                </a>
-              </p>
-            </article>
-          </AccordionItem>
-        </Accordion>
-      </aside>
+          <h3>{t('additionalResources', 'Additional resources')}</h3>
+          <p>
+            <Trans
+              i18nKey="formAdditionalResources"
+              defaults="For more detailed information on creating forms, see the <link>OpenMRS form building guide</link>."
+              components={{
+                link: (
+                  <Link
+                    href="https://o3-docs.openmrs.org/en-US/docs/forms-in-o3/build-forms-with-o3-form-builder"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  />
+                ),
+              }}
+            />
+          </p>
+        </AccordionItem>
+      </Accordion>
 
-      <footer className={styles.submissionSection}>
-        <TextInput
-          id="form-uuid-input"
-          labelText={t('formUuid')}
-          placeholder={t('enterFormUuid')}
-          value={formUuid}
-          onChange={handleUuidChange}
-          helperText={t('uuidFormat')}
-          disabled={disabled}
-          invalid={isInvalid}
-          invalidText={t('invalidUuidFormat')}
-        />
-      </footer>
+      <UuidInput
+        id="form-uuid-input"
+        labelText={t('formUuid', 'Form UUID')}
+        placeholder={t('enterFormUuid', 'Enter form UUID')}
+        initialValue={submittedResponse?.formUuid}
+        onChange={(uuid) => onResponseChange(uuid ? { formUuid: uuid } : null)}
+        readOnly={readOnly}
+      />
     </>
   );
 };

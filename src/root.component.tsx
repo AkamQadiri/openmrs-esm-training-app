@@ -1,38 +1,34 @@
-import { navigate, useLeftNav, userHasAccess, useSession } from '@openmrs/esm-framework';
-import React from 'react';
+import React, { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { navigate, useLeftNav, userHasAccess, useSession } from '@openmrs/esm-framework';
 import AnalyticsDashboard from './analytics/analytics-dashboard.component';
-import {
-  PRIVILEGE_MANAGE_TRAINING,
-  PRIVILEGE_PARTICIPATE_TRAINING,
-  PRIVILEGE_VIEW_TRAINING_ANALYTICS,
-} from './constants/privileges';
-import CourseFeedback from './courses/course-content/course-feedback.component';
-import CourseContent from './courses/course-content/course-content.component';
+import { PRIVILEGE_MANAGE_COURSES, PRIVILEGE_TAKE_COURSES, PRIVILEGE_VIEW_ANALYTICS } from './constants/privileges';
 import CourseCatalog from './courses/course-catalog/course-catalog.component';
+import CourseContent from './courses/course-content/course-content.component';
+import CourseFeedback from './courses/course-content/course-feedback.component';
 import CourseOverview from './courses/course-overview/course-overview.component';
-import styles from './root.scss';
-import BulkStudentCreation from './management/bulk-student-creation.component';
 import Dashboard from './dashboard/dashboard.component';
+import BulkStudentCreation from './management/bulk-student-creation.component';
+import styles from './root.scss';
 
 const Root: React.FC = () => {
   const session = useSession();
-  const canParticipate = userHasAccess(PRIVILEGE_PARTICIPATE_TRAINING, session?.user);
-  const canManage = userHasAccess(PRIVILEGE_MANAGE_TRAINING, session?.user);
-  const canViewAnalytics = userHasAccess(PRIVILEGE_VIEW_TRAINING_ANALYTICS, session?.user);
+  const canParticipate = userHasAccess(PRIVILEGE_TAKE_COURSES, session?.user);
+  const canManage = userHasAccess(PRIVILEGE_MANAGE_COURSES, session?.user);
+  const canViewAnalytics = userHasAccess(PRIVILEGE_VIEW_ANALYTICS, session?.user);
 
-  if (!canParticipate && !canManage && !canViewAnalytics) {
-    navigate({ to: `${window.spaBase}/home` });
-  }
+  const hasAnyAccess = canParticipate || canManage || canViewAnalytics;
+  const defaultPage = canParticipate ? '/dashboard' : canViewAnalytics ? '/analytics' : '/bulk-create-students';
 
-  let defaultPage = '/dashboard';
-  if (!canParticipate && !canManage && canViewAnalytics) {
-    defaultPage = '/analytics';
-  }
+  useEffect(() => {
+    if (session?.user && !hasAnyAccess) {
+      navigate({ to: `${window.spaBase}/home` });
+    }
+  }, [session?.user, hasAnyAccess]);
 
   useLeftNav({
     name: 'training-left-panel-slot',
-    basePath: `${window.spaBase}/training`,
+    basePath: window.spaBase,
   });
 
   return (

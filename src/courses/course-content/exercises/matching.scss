@@ -1,62 +1,82 @@
 @use '@carbon/layout';
-@use '@carbon/colors';
+@use '@carbon/type';
+@use '@openmrs/esm-styleguide/src/vars' as *;
 
 .matchingContainer {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  gap: layout.$spacing-09;
-  max-width: 550px;
-  align-self: center;
+  // The middle column leaves room for the lines between matched items.
+  grid-template-columns: minmax(0, 1fr) layout.$spacing-10 minmax(0, 1fr);
 }
 
 .leftColumn,
 .rightColumn {
   display: flex;
   flex-direction: column;
-  gap: layout.$spacing-05;
+  gap: layout.$spacing-03;
 }
 
 .leftColumn {
-  align-items: flex-end;
+  grid-column: 1;
 }
 
+.rightColumn {
+  grid-column: 3;
+}
+
+// Styled like the items of an ordering exercise.
 .matchButton {
+  @include type.type-style('body-compact-01');
+  width: 100%;
   padding: layout.$spacing-05;
-  background-color: colors.$white;
-  border: 2px solid colors.$gray-30;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 0.875rem;
-  line-height: 1.4;
-  width: 250px;
+  color: $ui-05;
   text-align: left;
-  transition: all 0.2s ease;
+  overflow-wrap: anywhere;
+  background-color: $ui-02;
+  border: 1px solid $color-gray-30;
+  cursor: pointer;
 
-  &:hover:not(.disabled) {
-    border-color: colors.$blue-60;
+  &:hover:not(:disabled):not(.selected) {
+    background-color: $ui-01;
   }
 
-  &:focus {
-    outline: 2px solid colors.$blue-60;
-    outline-offset: 2px;
-  }
-
-  &.selected {
-    background-color: colors.$blue-10;
-    border-color: colors.$blue-60;
-    box-shadow: 0 0 0 2px colors.$blue-60;
+  &:focus-visible {
+    outline: 2px solid $interactive-01;
+    outline-offset: -2px;
   }
 
   &.matched {
-    background-color: colors.$green-10;
-    border-color: colors.$green-60;
+    border-color: $interactive-01;
   }
 
-  &.disabled {
-    cursor: not-allowed;
-    opacity: 0.5;
+  &.selected {
+    background-color: $color-blue-10;
+    border-color: $interactive-01;
+    outline: 2px solid $interactive-01;
+    outline-offset: -2px;
   }
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+
+  // Right items wait for a left item to be selected, and must stay readable meanwhile.
+  &:disabled:not(.matched) {
+    color: $text-02;
+  }
+}
+
+// A bar on the side the line leaves from, so a match is not shown by the border color alone.
+.leftColumn .matched {
+  box-shadow: inset -#{layout.$spacing-02} 0 0 $interactive-01;
+}
+
+.rightColumn .matched {
+  box-shadow: inset layout.$spacing-02 0 0 $interactive-01;
+}
+
+:global(.omrs-breakpoint-lt-tablet) .matchingContainer {
+  grid-template-columns: minmax(0, 1fr) layout.$spacing-07 minmax(0, 1fr);
 }
 
 .connectionsSvg {
@@ -66,11 +86,10 @@
   width: 100%;
   height: 100%;
   pointer-events: none;
-  z-index: 1;
 }
 
 .connectionLine {
-  stroke: colors.$blue-60;
+  stroke: $interactive-01;
   stroke-width: 2;
   stroke-linecap: round;
 }

@@ -1,142 +1,100 @@
-import { Tag } from '@carbon/react';
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type Exercise, type FillInBlankContent } from '../../../types';
+import { Select, SelectItem } from '@carbon/react';
+import { type FillInBlankContent, type FillInBlankResponse } from '../../../types';
 import { getLocalizedText } from '../../../utils/helpers';
 import styles from './fill-in-blank.scss';
 
 interface FillInBlankProps {
-  exercise: Exercise;
-  onChoiceChanged: (response: Record<string, string> | null) => void;
-  disabled?: boolean;
+  content: FillInBlankContent;
+  /** Receives the option text in each blank, by blank id, or null until every blank is filled. */
+  onResponseChange: (response: FillInBlankResponse | null) => void;
+  /** The answer the student submitted, shown once the exercise is finished. */
+  submittedResponse?: FillInBlankResponse;
+  readOnly?: boolean;
 }
 
-const FillInBlank: React.FC<FillInBlankProps> = ({ exercise, onChoiceChanged, disabled = false }) => {
-  const { i18n } = useTranslation();
-  const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [usedOptions, setUsedOptions] = useState<Set<number>>(new Set());
-  const [draggedOptionIndex, setDraggedOptionIndex] = useState<number | null>(null);
+/** Blanks are written in the text as {1}, {2} and so on. */
+const blankPattern = /\{([1-9][0-9]*)\}/;
+const blankSeparator = /(\{[1-9][0-9]*\})/;
 
-  const content = exercise.content as FillInBlankContent;
-
-  const blankIds = useMemo(() => {
-    const text = getLocalizedText(i18n.language, content.text);
-    const matches = text.match(/\{([1-9][0-9]*)\}/g);
-    return matches ? matches.map((m) => m.match(/\{([1-9][0-9]*)\}/)?.[1] || '') : [];
-  }, [content.text, i18n.language]);
-
-  const handleDragOver = useCallback(
-    (e: React.DragEvent) => {
-      if (disabled) return;
-      e.preventDefault();
-    },
-    [disabled],
+const FillInBlank: React.FC<FillInBlankProps> = ({
+  content,
+  onResponseChange,
+  submittedResponse,
+  readOnly = false,
+}) => {
+  const { t, i18n } = useTranslation();
+  const parts = getLocalizedText(i18n.language, content.text).split(blankSeparator);
+  const blankIds = parts.map((part) => part.match(blankPattern)?.[1]).filter(Boolean);
+  const optionTexts = content.options.map((option) => getLocalizedText(i18n.language, option));
+  // The index of the option chosen for each blank id. Each option fills one blank at most.
+  const [answers, setAnswers] = useState<Record<string, number>>(() =>
+    Object.fromEntries(
+      Object.entries(submittedResponse ?? {})
+        // The text is in the language the student answered in, which may not be the current one.
+        .map(([id, text]) => [id, content.options.findIndex((option) => Object.values(option).includes(text))])
+        .filter(([, optionIndex]) => optionIndex !== -1),
+    ),
   );
 
-  const handleDrop = useCallback(
-    (blankId: string, e: React.DragEvent) => {
-      if (disabled) return;
-      e.preventDefault();
-      if (draggedOptionIndex === null || !content.options) return;
+  const handleChange = (blankId: string, value: string) => {
+    // Carbon's read-only select still changes on a typed letter, Home or End.
+    if (readOnly) {
+      return;
+    }
+    const newAnswers = { ...answers };
+    if (value === '') {
+      delete newAnswers[blankId];
+    } else {
+      newAnswers[blankId] = Number(value);
+    }
+    setAnswers(newAnswers);
 
-      const optionText = getLocalizedText(i18n.language, content.options[draggedOptionIndex]);
-      const previousAnswer = answers[blankId];
-
-      const updatedAnswers = { ...answers, [blankId]: optionText };
-      setAnswers(updatedAnswers);
-
-      const newUsedOptions = new Set(usedOptions);
-      if (previousAnswer) {
-        const previousIndex = content.options.findIndex(
-          (opt) => getLocalizedText(i18n.language, opt) === previousAnswer,
-        );
-        if (previousIndex !== -1) newUsedOptions.delete(previousIndex);
-      }
-      newUsedOptions.add(draggedOptionIndex);
-      setUsedOptions(newUsedOptions);
-
-      const allFilled = blankIds.every((id) => updatedAnswers[id]);
-      onChoiceChanged(allFilled ? updatedAnswers : null);
-      setDraggedOptionIndex(null);
-    },
-    [draggedOptionIndex, answers, usedOptions, content.options, i18n.language, blankIds, onChoiceChanged, disabled],
-  );
-
-  const handleRemoveAnswer = useCallback(
-    (blankId: string) => {
-      if (disabled) return;
-      const answerText = answers[blankId];
-      if (!answerText || !content.options) return;
-
-      const optionIndex = content.options.findIndex((opt) => getLocalizedText(i18n.language, opt) === answerText);
-
-      const updatedAnswers = { ...answers };
-      delete updatedAnswers[blankId];
-      setAnswers(updatedAnswers);
-
-      const newUsedOptions = new Set(usedOptions);
-      if (optionIndex !== -1) newUsedOptions.delete(optionIndex);
-      setUsedOptions(newUsedOptions);
-
-      onChoiceChanged(null);
-    },
-    [answers, usedOptions, content.options, i18n.language, onChoiceChanged, disabled],
-  );
-
-  const text = getLocalizedText(i18n.language, content.text);
-  const parts = text.split(/(\{[1-9][0-9]*\})/g);
-
-  const availableOptions = content.options
-    .map((option, index) => ({ option, index }))
-    .filter(({ index }) => !usedOptions.has(index));
+    const isComplete = blankIds.every((id) => id in newAnswers);
+    onResponseChange(
+      isComplete
+        ? Object.fromEntries(Object.entries(newAnswers).map(([id, optionIndex]) => [id, optionTexts[optionIndex]]))
+        : null,
+    );
+  };
 
   return (
-    <>
-      <div className={styles.optionsBank}>
-        {availableOptions.map(({ option, index }) => (
-          <Tag
+    <div className={styles.text}>
+      {parts.map((part, index) => {
+        const blankId = part.match(blankPattern)?.[1];
+        if (!blankId) {
+          return <span key={index}>{part}</span>;
+        }
+
+        const usedByOtherBlanks = Object.entries(answers)
+          .filter(([id]) => id !== blankId)
+          .map(([, optionIndex]) => optionIndex);
+
+        return (
+          <Select
             key={index}
-            type="blue"
-            draggable={!disabled}
-            onDragStart={() => !disabled && setDraggedOptionIndex(index)}
-            onDragEnd={() => !disabled && setDraggedOptionIndex(null)}
-            className={`${styles.draggableOption} ${disabled ? styles.disabled : ''}`}
+            id={`blank-${index}`}
+            className={styles.blank}
+            labelText={t('blankNumber', 'Blank {{number}}', { number: blankId })}
+            hideLabel
+            inline
+            size="sm"
+            value={answers[blankId] ?? ''}
+            onChange={(event) => handleChange(blankId, event.target.value)}
+            readOnly={readOnly}
           >
-            {getLocalizedText(i18n.language, option)}
-          </Tag>
-        ))}
-      </div>
-
-      <p>
-        {parts.map((part, index) => {
-          const blankMatch = part.match(/\{([1-9][0-9]*)\}/);
-          if (blankMatch) {
-            const blankId = blankMatch[1];
-            const answerText = answers[blankId];
-
-            return (
-              <span
-                key={`blank-${blankId}`}
-                onDragOver={handleDragOver}
-                onDrop={(e) => handleDrop(blankId, e)}
-                className={`${styles.blankSpace} ${!disabled && draggedOptionIndex !== null ? styles.dragActive : ''}`}
-              >
-                {answerText ? (
-                  <Tag
-                    type="blue"
-                    filter={!disabled}
-                    onClose={disabled ? undefined : () => handleRemoveAnswer(blankId)}
-                  >
-                    {answerText}
-                  </Tag>
-                ) : null}
-              </span>
-            );
-          }
-          return <span key={`text-${index}`}>{part}</span>;
-        })}
-      </p>
-    </>
+            <SelectItem value="" text={t('chooseAnswer', 'Choose an answer')} />
+            {optionTexts.map(
+              (optionText, optionIndex) =>
+                !usedByOtherBlanks.includes(optionIndex) && (
+                  <SelectItem key={optionIndex} value={optionIndex} text={optionText} />
+                ),
+            )}
+          </Select>
+        );
+      })}
+    </div>
   );
 };
 

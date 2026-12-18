@@ -1,0 +1,33 @@
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+// The course on the left and the button on the right, as in the course header; the button wraps below on phones.
+.course {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: layout.$spacing-05 layout.$spacing-07;
+}
+
+.courseText {
+  display: flex;
+  flex: 1 1 20rem;
+  flex-direction: column;
+  gap: layout.$spacing-03;
+
+  h5 {
+    @include type.type-style('heading-03');
+  }
+
+  p {
+    @include type.type-style('body-01');
+    color: $text-02;
+  }
+}
+
+.progress {
+  max-width: 20rem;
+  padding-top: layout.$spacing-03;
+}

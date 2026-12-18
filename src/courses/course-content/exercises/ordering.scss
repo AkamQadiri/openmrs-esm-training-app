@@ -1,10 +1,12 @@
 @use '@carbon/layout';
-@use '@carbon/colors';
+@use '@carbon/type';
+@use '@openmrs/esm-styleguide/src/vars' as *;
 
 .itemsList {
   display: flex;
   flex-direction: column;
   gap: layout.$spacing-03;
+  counter-reset: item-counter;
 }
 
 .orderItem {
@@ -12,21 +14,20 @@
   align-items: center;
   gap: layout.$spacing-05;
   padding: layout.$spacing-05;
-  border: 1px solid colors.$gray-30;
-  border-radius: 4px;
+  border: 1px solid $color-gray-30;
   counter-increment: item-counter;
 
   &::before {
-    content: counter(item-counter) ".";
-    font-weight: 600;
-    min-width: 2rem;
-    color: colors.$gray-70;
+    @include type.type-style('heading-compact-01');
+    content: counter(item-counter) '.';
+    min-width: layout.$spacing-07;
+    color: $text-02;
   }
 }
 
 .itemText {
+  @include type.type-style('body-compact-01');
   flex: 1;
-  font-size: 0.875rem;
 }
 
 .controls {

@@ -1,52 +1,36 @@
-import { type User } from './common';
-import { type CourseEnrollment } from './enrollment';
 import { type LocalizedText } from './localization';
 
-export interface Exercise {
+interface ExerciseBase {
   uuid: string;
   name: string;
-  exerciseType: ExerciseType;
-  content?: ExerciseContent;
-  allowRetry?: boolean;
-  dateCreated?: string;
-  retired?: boolean;
-  creator?: User;
 }
+
+/** An exercise in the full representation, whose content has the shape its type gives. */
+export type Exercise =
+  | (ExerciseBase & { exerciseType: 'MULTIPLE_CHOICE'; content: MultipleChoiceContent })
+  | (ExerciseBase & { exerciseType: 'TRUE_FALSE'; content: TrueFalseContent })
+  | (ExerciseBase & { exerciseType: 'FILL_IN_BLANK'; content: FillInBlankContent })
+  | (ExerciseBase & { exerciseType: 'MATCHING'; content: MatchingContent })
+  | (ExerciseBase & { exerciseType: 'ORDERING'; content: OrderingContent })
+  | (ExerciseBase & { exerciseType: 'CONCEPT_CREATION'; content: ConceptCreationContent })
+  | (ExerciseBase & { exerciseType: 'FORM_CREATION'; content: FormCreationContent });
 
 export interface ExerciseAttempt {
   uuid: string;
   exercise: Exercise;
-  enrollment: CourseEnrollment;
-  attemptNumber: number;
-  response?: object;
   correct?: boolean;
-  startedAt: string;
-  completedAt?: string;
-  timeSpentSeconds?: number;
   status: ExerciseAttemptStatus;
-  feedback?: ExerciseAttemptFeedback;
-  allowRetry?: boolean;
+  /** The exercise's message for a correct or incorrect answer, once the attempt is completed. */
+  feedback?: string;
+  /** Whether the student can try again after this attempt. */
+  allowRetry: boolean;
+  /** Why the answer is wrong, only in the reply to a submission. */
+  evaluationErrors?: string[];
+  /** The student's answer, in the shape its exercise type gives, once the attempt is completed. */
+  response?: unknown;
 }
 
-export interface ExerciseAttemptFeedback {
-  message?: string;
-  error?: string;
-}
-
-export enum ExerciseType {
-  MULTIPLE_CHOICE = 'MULTIPLE_CHOICE',
-  TRUE_FALSE = 'TRUE_FALSE',
-  FILL_IN_BLANK = 'FILL_IN_BLANK',
-  MATCHING = 'MATCHING',
-  ORDERING = 'ORDERING',
-  CONCEPT_CREATION = 'CONCEPT_CREATION',
-  FORM_CREATION = 'FORM_CREATION',
-}
-
-export enum ExerciseAttemptStatus {
-  IN_PROGRESS = 'IN_PROGRESS',
-  COMPLETED = 'COMPLETED',
-}
+export type ExerciseAttemptStatus = 'IN_PROGRESS' | 'COMPLETED';
 
 export interface BaseExerciseContent {
   instructions?: LocalizedText;
@@ -80,6 +64,32 @@ export interface MatchingContent extends BaseExerciseContent {
 export interface MatchingItem {
   id: string;
   text: LocalizedText;
+}
+
+export interface MultipleChoiceResponse {
+  selectedOption: string;
+}
+
+export interface TrueFalseResponse {
+  answer: boolean;
+}
+
+/** The option text in each blank, by blank id. */
+export type FillInBlankResponse = Record<string, string>;
+
+/** The right item id matched to each left item id. */
+export type MatchingResponse = Record<string, string>;
+
+export interface OrderingResponse {
+  order: string[];
+}
+
+export interface ConceptCreationResponse {
+  conceptUuid: string;
+}
+
+export interface FormCreationResponse {
+  formUuid: string;
 }
 
 export interface OrderingContent extends BaseExerciseContent {
@@ -133,7 +143,6 @@ export interface ConceptRequirements {
 
 export interface FormCreationContent extends BaseExerciseContent {
   requirements: FormRequirements;
-  hint?: LocalizedText;
 }
 
 export interface FormRequirements {
@@ -173,13 +182,3 @@ export interface FormQuestionOptions {
   min: string;
   max: string;
 }
-
-// Union type for all exercise content types
-export type ExerciseContent =
-  | MultipleChoiceContent
-  | TrueFalseContent
-  | FillInBlankContent
-  | MatchingContent
-  | OrderingContent
-  | ConceptCreationContent
-  | FormCreationContent;

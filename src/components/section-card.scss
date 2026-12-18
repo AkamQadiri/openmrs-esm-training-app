@@ -1,0 +1,26 @@
+@use '@carbon/layout';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+.card {
+  background-color: $ui-02;
+  border: 1px solid $ui-03;
+
+  // A long title, such as a file name, ends in an ellipsis instead of pushing the header action out.
+  > :first-child h4 {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.headerAction {
+  flex-shrink: 0;
+}
+
+.padded {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-05;
+  padding: 0 layout.$spacing-05 layout.$spacing-05;
+}

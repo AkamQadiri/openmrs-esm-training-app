@@ -1,0 +1,33 @@
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-05;
+}
+
+.filter {
+  max-width: 25rem;
+}
+
+.statisticsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: layout.$spacing-05;
+}
+
+.comments {
+  h5 {
+    @include type.type-style('heading-compact-01');
+    color: $text-02;
+    padding-bottom: layout.$spacing-03;
+  }
+
+  li {
+    @include type.type-style('body-01');
+    padding: layout.$spacing-04 0;
+    border-top: 1px solid $ui-03;
+  }
+}

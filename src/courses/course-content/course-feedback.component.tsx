@@ -1,152 +1,186 @@
-import React, { useState, useCallback } from 'react';
-import { useParams } from 'react-router-dom';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Form, TextArea, InlineNotification, RadioButtonGroup, RadioButton } from '@carbon/react';
-import { navigate, showSnackbar, showToast } from '@openmrs/esm-framework';
-import { submitCourseFeedback, useCourse } from '../../resources/course.resource';
-import { AsyncContent } from '../../components';
+import { useParams } from 'react-router-dom';
+import { Button, Form, TextArea, InlineNotification, RadioButtonGroup, RadioButton, SkeletonText } from '@carbon/react';
+import { ConfigurableLink, ErrorState, navigate, showSnackbar } from '@openmrs/esm-framework';
+import { submitCourseFeedback, useCourseFeedback, useCourseStructure } from '../../resources/course.resource';
+import { useEnrollment } from '../../resources/enrollment.resource';
+import { getErrorMessage } from '../../utils/helpers';
 import styles from './course-feedback.scss';
 
-interface RatingProps {
+interface RatingInputProps {
   label: string;
   name: string;
   value: number;
   onChange: (value: number) => void;
-  scaleDescription?: string;
+  scaleDescription: string;
 }
 
-const RatingInput: React.FC<RatingProps> = ({ label, name, value, onChange, scaleDescription }) => {
-  return (
-    <div>
-      <RadioButtonGroup
-        legendText={label}
-        name={name}
-        valueSelected={value.toString()}
-        onChange={(selectedValue: string) => onChange(parseInt(selectedValue, 10))}
-        orientation="horizontal"
-      >
-        <RadioButton id={`${name}-1`} labelText="1" value="1" />
-        <RadioButton id={`${name}-2`} labelText="2" value="2" />
-        <RadioButton id={`${name}-3`} labelText="3" value="3" />
-        <RadioButton id={`${name}-4`} labelText="4" value="4" />
-        <RadioButton id={`${name}-5`} labelText="5" value="5" />
-      </RadioButtonGroup>
-      {scaleDescription && <p className={styles.feedbackScale}>{scaleDescription}</p>}
-    </div>
-  );
-};
+const ratings = ['1', '2', '3', '4', '5'];
+
+/** The longest comment the server saves. */
+const maxCommentLength = 5000;
+
+const RatingInput: React.FC<RatingInputProps> = ({ label, name, value, onChange, scaleDescription }) => (
+  <RadioButtonGroup
+    legendText={label}
+    name={name}
+    valueSelected={value.toString()}
+    onChange={(selectedValue: string) => onChange(parseInt(selectedValue, 10))}
+    orientation="horizontal"
+    helperText={scaleDescription}
+  >
+    {ratings.map((rating) => (
+      <RadioButton key={rating} id={`${name}-${rating}`} labelText={rating} value={rating} />
+    ))}
+  </RadioButtonGroup>
+);
 
 const CourseFeedback: React.FC = () => {
   const { t } = useTranslation();
   const { courseUuid } = useParams<{ courseUuid: string }>();
-  const { course, isLoading: isCourseLoading } = useCourse(courseUuid);
+  const { courseStructure: course, isLoading: isLoadingCourse, error: courseError } = useCourseStructure(courseUuid);
+  const { enrollment, isLoading: isLoadingEnrollment, error: enrollmentError } = useEnrollment(courseUuid);
+  const {
+    feedback: existingFeedback,
+    mutate: mutateFeedback,
+    isLoading: isLoadingFeedback,
+    error: feedbackError,
+  } = useCourseFeedback(enrollment?.uuid);
 
-  const [clarityRating, setClarityRating] = useState<number>(0);
-  const [difficultyRating, setDifficultyRating] = useState<number>(0);
-  const [usefulnessRating, setUsefulnessRating] = useState<number>(0);
-  const [overallRating, setOverallRating] = useState<number>(0);
-  const [comment, setComment] = useState<string>('');
+  const [clarityRating, setClarityRating] = useState(0);
+  const [difficultyRating, setDifficultyRating] = useState(0);
+  const [usefulnessRating, setUsefulnessRating] = useState(0);
+  const [overallRating, setOverallRating] = useState(0);
+  const [comment, setComment] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const isFormValid = clarityRating > 0 && difficultyRating > 0 && usefulnessRating > 0 && overallRating > 0;
 
-  const handleSubmit = useCallback(
-    async (e: React.FormEvent) => {
-      e.preventDefault();
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setIsSubmitting(true);
+    setSubmitError(null);
 
-      if (!isFormValid) {
-        setError(t('allRatingsRequired'));
-        return;
-      }
+    try {
+      await submitCourseFeedback(enrollment.uuid, {
+        clarityRating,
+        difficultyRating,
+        usefulnessRating,
+        overallRating,
+        comment: comment.trim() || undefined,
+      });
+      mutateFeedback();
 
-      setIsSubmitting(true);
-      setError(null);
+      showSnackbar({
+        title: t('feedbackSubmitted', 'Feedback submitted successfully'),
+        kind: 'success',
+        isLowContrast: true,
+      });
 
-      try {
-        await submitCourseFeedback(courseUuid, {
-          clarityRating,
-          difficultyRating,
-          usefulnessRating,
-          overallRating,
-          comment: comment.trim() || undefined,
-        });
+      navigate({ to: `${window.spaBase}/training/courses` });
+    } catch (err) {
+      setSubmitError(getErrorMessage(err, t('failedToSubmitFeedback', 'Failed to submit feedback')));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
-        showSnackbar({ title: t('feedbackSubmitted'), kind: 'success', isLowContrast: true });
+  const title = t('courseFeedback', 'Course feedback');
 
-        navigate({ to: `${window.spaBase}/training/courses` });
-      } catch (err) {
-        setError(t('failedToSubmitFeedback'));
-        showToast({
-          title: t('error'),
-          description: t('failedToSubmitFeedback'),
-          kind: 'error',
-        });
-      } finally {
-        setIsSubmitting(false);
-      }
-    },
-    [isFormValid, courseUuid, clarityRating, difficultyRating, usefulnessRating, overallRating, comment, t],
-  );
+  if (isLoadingCourse || isLoadingEnrollment || isLoadingFeedback) {
+    return (
+      <div className={styles.feedbackContainer}>
+        <section className={styles.feedbackCard}>
+          <SkeletonText heading />
+        </section>
+      </div>
+    );
+  }
+
+  if (courseError || enrollmentError || feedbackError) {
+    return <ErrorState headerTitle={title} error={courseError ?? enrollmentError ?? feedbackError} />;
+  }
 
   return (
-    <AsyncContent isLoading={isCourseLoading}>
-      <article className={styles.feedbackContainer}>
+    // Laid out like a lesson or an exercise: the course name above the title, on a card.
+    <article className={styles.feedbackContainer}>
+      <section className={styles.feedbackCard}>
         <header className={styles.feedbackHeader}>
-          <h1>{t('courseFeedback')}</h1>
-          <h2>{course?.name}</h2>
+          <ConfigurableLink to={`${window.spaBase}/training/courses/${courseUuid}`} className={styles.courseLink}>
+            {course?.name}
+          </ConfigurableLink>
+          <h1>{title}</h1>
         </header>
 
-        <Form onSubmit={handleSubmit} className={styles.feedbackForm}>
-          {error && <InlineNotification kind="error" title={t('error')} subtitle={error} lowContrast />}
-
-          <RatingInput
-            label={t('clarityRating')}
-            name="clarityRating"
-            value={clarityRating}
-            onChange={setClarityRating}
-            scaleDescription={t('clarityRatingScale')}
+        {!enrollment?.completedAt || existingFeedback ? (
+          <InlineNotification
+            kind="info"
+            title={
+              existingFeedback
+                ? t('feedbackAlreadyGiven', 'You have already given feedback on this course')
+                : t('completeCourseForFeedback', 'Complete the course to give feedback on it')
+            }
+            lowContrast
+            hideCloseButton
           />
+        ) : (
+          <Form onSubmit={handleSubmit} className={styles.feedbackForm}>
+            {submitError && (
+              <InlineNotification kind="error" title={t('error', 'Error')} subtitle={submitError} lowContrast />
+            )}
 
-          <RatingInput
-            label={t('difficultyRating')}
-            name="difficultyRating"
-            value={difficultyRating}
-            onChange={setDifficultyRating}
-            scaleDescription={t('difficultyRatingScale')}
-          />
+            <RatingInput
+              label={t('clarityRating', 'Clarity rating')}
+              name="clarityRating"
+              value={clarityRating}
+              onChange={setClarityRating}
+              scaleDescription={t('clarityRatingScale', '1 = very unclear, 5 = very clear')}
+            />
 
-          <RatingInput
-            label={t('usefulnessRating')}
-            name="usefulnessRating"
-            value={usefulnessRating}
-            onChange={setUsefulnessRating}
-            scaleDescription={t('usefulnessRatingScale')}
-          />
+            <RatingInput
+              label={t('difficultyRating', 'Difficulty rating')}
+              name="difficultyRating"
+              value={difficultyRating}
+              onChange={setDifficultyRating}
+              scaleDescription={t('difficultyRatingScale', '1 = very easy, 5 = very difficult')}
+            />
 
-          <RatingInput
-            label={t('overallRating')}
-            name="overallRating"
-            value={overallRating}
-            onChange={setOverallRating}
-            scaleDescription={t('overallRatingScale')}
-          />
+            <RatingInput
+              label={t('usefulnessRating', 'Usefulness rating')}
+              name="usefulnessRating"
+              value={usefulnessRating}
+              onChange={setUsefulnessRating}
+              scaleDescription={t('usefulnessRatingScale', '1 = not useful, 5 = very useful')}
+            />
 
-          <TextArea
-            id="comment"
-            labelText={t('comments')}
-            placeholder={t('optionalComments')}
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-            rows={4}
-          />
+            <RatingInput
+              label={t('overallRating', 'Overall rating')}
+              name="overallRating"
+              value={overallRating}
+              onChange={setOverallRating}
+              scaleDescription={t('overallRatingScale', '1 = very poor, 5 = excellent')}
+            />
 
-          <Button type="submit" kind="primary" disabled={!isFormValid || isSubmitting}>
-            {isSubmitting ? t('submitting') : t('submitFeedback')}
-          </Button>
-        </Form>
-      </article>
-    </AsyncContent>
+            <TextArea
+              id="comment"
+              labelText={t('comments', 'Comments')}
+              placeholder={t('optionalComments', 'Optional comments')}
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              rows={4}
+              maxCount={maxCommentLength}
+              enableCounter
+            />
+
+            <Button type="submit" kind="primary" disabled={!isFormValid || isSubmitting}>
+              {isSubmitting ? t('submitting', 'Submitting...') : t('submitFeedback', 'Submit feedback')}
+            </Button>
+          </Form>
+        )}
+      </section>
+    </article>
   );
 };
 

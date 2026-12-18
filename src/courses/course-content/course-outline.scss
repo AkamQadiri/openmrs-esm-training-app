@@ -1,0 +1,84 @@
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+.progress {
+  padding: 0 layout.$spacing-05 layout.$spacing-04;
+}
+
+.module {
+  position: relative;
+  display: grid;
+  grid-template-columns: layout.$spacing-06 minmax(0, 1fr) 1rem;
+  align-items: start;
+  gap: layout.$spacing-03;
+  padding: layout.$spacing-04 layout.$spacing-05;
+  border-top: 1px solid $ui-03;
+  border-inline-start: layout.$spacing-02 solid transparent;
+
+  &:has(.moduleLink):hover {
+    background-color: $ui-01;
+  }
+}
+
+// Marked like the active item of the left navigation.
+.current {
+  background-color: $ui-03;
+  border-inline-start-color: var(--brand-01);
+
+  &:has(.moduleLink):hover {
+    background-color: $ui-03;
+  }
+
+  .moduleLink,
+  .moduleName,
+  .moduleNumber {
+    @include type.type-style('heading-compact-01');
+  }
+}
+
+.moduleNumber {
+  @include type.type-style('body-compact-01');
+  color: $text-02;
+}
+
+.moduleLink,
+.moduleName {
+  @include type.type-style('body-compact-01');
+  color: $ui-05;
+}
+
+.moduleLink {
+  text-decoration: none;
+
+  // Stretches the link over the whole row, so the row is the click target.
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  &:focus {
+    outline: none;
+  }
+
+  &:focus::after {
+    outline: 2px solid $interactive-01;
+    outline-offset: -2px;
+  }
+}
+
+.completedIcon {
+  color: $support-02;
+}
+
+.locked {
+  .moduleNumber,
+  .moduleName {
+    color: $text-03;
+  }
+}
+
+.lockedIcon {
+  color: $text-03;
+}

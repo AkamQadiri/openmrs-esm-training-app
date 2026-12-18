@@ -1,26 +1,17 @@
-import React, { type ReactNode } from 'react';
+import React from 'react';
 import { Tile } from '@carbon/react';
 import styles from './statistic-tile.scss';
 
 interface StatisticTileProps {
   label: string;
-  value: string | number | ReactNode;
-  formatValue?: (value: any) => string;
+  value: React.ReactNode;
 }
 
-const StatisticTile: React.FC<StatisticTileProps> = ({ label, value, formatValue }) => {
-  const displayValue = formatValue && typeof value !== 'object' ? formatValue(value) : value;
-
-  return (
-    <article className={styles.statisticTile}>
-      <Tile className={styles.tile}>
-        <header className={styles.tileHeader}>
-          <h3>{label}</h3>
-        </header>
-        <div className={styles.tileValue}>{displayValue}</div>
-      </Tile>
-    </article>
-  );
-};
+const StatisticTile: React.FC<StatisticTileProps> = ({ label, value }) => (
+  <Tile className={styles.tile}>
+    <p className={styles.label}>{label}</p>
+    <p className={styles.value}>{value}</p>
+  </Tile>
+);
 
 export default StatisticTile;

@@ -1,123 +1,149 @@
-import { Button, Accordion, AccordionItem } from '@carbon/react';
-import { CheckmarkFilled } from '@carbon/react/icons';
-import { navigate } from '@openmrs/esm-framework';
-import React, { useCallback, useMemo } from 'react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
+import classNames from 'classnames';
+import { Button, InlineNotification, SkeletonText, Tag } from '@carbon/react';
+import { Locked } from '@carbon/react/icons';
+import { CheckmarkFilledIcon, ConfigurableLink, ErrorState, navigate } from '@openmrs/esm-framework';
+import { CourseProgress, CourseTags, DurationDisplay, ModuleTypeTag, SectionCard } from '../../components';
 import { useCourseStructure } from '../../resources/course.resource';
 import { useEnrollment } from '../../resources/enrollment.resource';
-import CourseEnrollment from './course-enrollment.component';
-import { CourseTags, DurationDisplay, AsyncContent } from '../../components';
-import { ModuleType, type CourseModule } from '../../types';
+import { canOpenModule, getModuleUrl, getResumeModule } from '../../utils/helpers';
+import EnrollButton from './enroll-button.component';
 import styles from './course-overview.scss';
 
 const CourseOverview: React.FC = () => {
   const { t } = useTranslation();
   const { courseUuid } = useParams<{ courseUuid: string }>();
-  const { courseStructure, isLoading: isCourseStructureLoading } = useCourseStructure(courseUuid);
-  const { enrollment, mutate: mutateEnrollment, isLoading: isEnrollmentLoading } = useEnrollment(courseUuid);
+  const { courseStructure, isLoading: isLoadingCourse, error: courseError } = useCourseStructure(courseUuid);
+  const {
+    enrollment,
+    completedModuleUuids,
+    startedModuleUuids,
+    mutate: mutateEnrollment,
+    isLoading: isLoadingEnrollment,
+    error: enrollmentError,
+  } = useEnrollment(courseUuid);
+  const error = courseError ?? enrollmentError;
 
-  const isLoading = isCourseStructureLoading || isEnrollmentLoading;
+  if (isLoadingCourse || isLoadingEnrollment) {
+    return (
+      <div className={styles.overviewContainer}>
+        <SkeletonText heading />
+        <SkeletonText paragraph lineCount={3} />
+      </div>
+    );
+  }
 
-  const nextModuleIndex = useMemo(() => {
-    if (!enrollment || !enrollment.nextModule || !courseStructure?.modules) {
-      return -1;
-    }
+  if (error) {
+    return <ErrorState headerTitle={t('course', 'Course')} error={error} />;
+  }
 
-    return courseStructure.modules.findIndex((m) => m.uuid === enrollment.nextModule.uuid);
-  }, [enrollment, courseStructure?.modules]);
+  if (!courseStructure) {
+    return (
+      <InlineNotification kind="error" title={t('courseNotFound', 'Course not found')} lowContrast hideCloseButton />
+    );
+  }
 
-  const handleStartContent = useCallback(
-    (module: CourseModule) => {
-      const moduleUuid = module.moduleType == ModuleType.LESSON ? module.lesson.uuid : module.exercise.uuid;
+  const modules = courseStructure.modules;
 
-      navigate({
-        to: `${window.spaBase}/training/courses/${courseUuid}/${module.moduleType.toLowerCase()}/${moduleUuid}`,
-      });
-    },
-    [courseUuid],
-  );
+  const isModuleLocked = (index: number) =>
+    enrollment != null && !canOpenModule(modules, index, completedModuleUuids, startedModuleUuids);
+  const hasLockedModules = modules.some((_, index) => isModuleLocked(index));
 
-  const handleContinueCourse = useCallback(() => {
-    if (courseStructure.modules.length === 0) return;
-
-    let continueModule = courseStructure.modules[0];
-
-    if (enrollment && enrollment.lastAccessedModule) {
-      continueModule = courseStructure.modules.find((m) => m.uuid == enrollment.lastAccessedModule.uuid);
-    }
-
-    handleStartContent(continueModule);
-  }, [courseStructure?.modules, enrollment, handleStartContent]);
+  const handleContinueCourse = () => {
+    navigate({
+      to: getModuleUrl(courseUuid, getResumeModule(modules, enrollment, completedModuleUuids, startedModuleUuids)),
+    });
+  };
 
   return (
-    <AsyncContent isLoading={isLoading} error={!courseStructure} errorMessage={t('courseNotFound')}>
-      <article className={styles.overviewContainer}>
-        <header className={styles.overviewHeader}>
-          <CourseTags course={courseStructure} enrollment={enrollment} />
-          <h1>{courseStructure?.name}</h1>
-          <p>{courseStructure?.description}</p>
-          {courseStructure?.estimatedMinutes && (
-            <DurationDisplay minutes={courseStructure?.estimatedMinutes} iconSize={20} />
+    <article className={styles.overviewContainer}>
+      <header className={styles.overviewHeader}>
+        {/* The same order as on the course cards. */}
+        <div className={styles.headerText}>
+          <h1>{courseStructure.name}</h1>
+          <p className={styles.description}>{courseStructure.description}</p>
+          <div className={styles.details}>
+            {courseStructure.estimatedMinutes > 0 && <DurationDisplay minutes={courseStructure.estimatedMinutes} />}
+            <CourseTags course={courseStructure} />
+          </div>
+        </div>
+        <div className={styles.headerAction}>
+          <CourseProgress enrollment={enrollment} />
+          {enrollment ? (
+            <Button kind="primary" onClick={handleContinueCourse} disabled={modules.length === 0}>
+              {enrollment.completedAt
+                ? t('reviewCourse', 'Review course')
+                : enrollment.progressPercentage > 0
+                  ? t('continueCourse', 'Continue course')
+                  : t('startCourse', 'Start course')}
+            </Button>
+          ) : (
+            <EnrollButton courseUuid={courseUuid} onEnroll={mutateEnrollment} />
           )}
-        </header>
+        </div>
+      </header>
 
-        {enrollment ? (
-          <Button kind="primary" onClick={handleContinueCourse} disabled={courseStructure?.modules.length === 0}>
-            {enrollment.progressPercentage > 0 ? t('continueCourse') : t('startCourse')}
-          </Button>
-        ) : (
-          <CourseEnrollment course={courseStructure} onEnroll={mutateEnrollment} />
+      <SectionCard title={t('courseContent', 'Course content')}>
+        {hasLockedModules && (
+          <p className={styles.lockedNote}>
+            {t('lockedModulesNote', 'Modules open once you finish the required modules before them.')}
+          </p>
         )}
+        <ol className={styles.moduleList}>
+          {modules.map((module, index) => {
+            const isCompleted = completedModuleUuids.has(module.uuid);
+            const isLocked = isModuleLocked(index);
+            const isLesson = module.moduleType === 'LESSON';
+            const name = isLesson ? module.lesson.name : module.exercise.name;
 
-        <section className={styles.contentSection}>
-          <h2>{t('courseContent')}</h2>
-          <Accordion className={styles.courseAccordion}>
-            {courseStructure?.modules.map((item, index) => {
-              const isCompleted = enrollment && (enrollment.completedAt || index < nextModuleIndex);
-              const prerequisiteMet =
-                enrollment &&
-                (enrollment.completedAt ||
-                  courseStructure.modules.slice(0, index).every((m, i) => !m.required || i < nextModuleIndex));
-              const isLocked = !prerequisiteMet;
-              const moduleItem = item.moduleType === ModuleType.LESSON ? item.lesson : item.exercise;
-
-              return (
-                <AccordionItem
-                  key={item.uuid}
-                  title={
-                    <span className={styles.moduleTitle}>
-                      <span className={styles.moduleNumber}>{index + 1}</span>
-                      <span className={styles.moduleType}>
-                        {item.moduleType === ModuleType.LESSON ? t('lesson') : t('exercise')}
-                      </span>
-                      <span className={styles.moduleName}>{moduleItem.name}</span>
-                      {isCompleted && <CheckmarkFilled size={20} className={styles.checkmark} />}
-                    </span>
-                  }
-                  disabled={isLocked}
-                >
-                  <div className={styles.moduleContent}>
-                    {item.lesson && <p>{item.lesson.description}</p>}
-                    {item.lesson && item.lesson.estimatedMinutes && (
-                      <DurationDisplay minutes={item.lesson.estimatedMinutes} iconSize={16} />
+            return (
+              <li key={module.uuid} className={classNames(styles.module, { [styles.locked]: isLocked })}>
+                <span className={styles.moduleNumber}>{index + 1}</span>
+                <div className={styles.moduleBody}>
+                  {enrollment && !isLocked ? (
+                    <ConfigurableLink to={getModuleUrl(courseUuid, module)} className={styles.moduleLink}>
+                      {name}
+                    </ConfigurableLink>
+                  ) : (
+                    <span className={styles.moduleName}>{name}</span>
+                  )}
+                  <span className={styles.moduleDetails}>
+                    <ModuleTypeTag moduleType={module.moduleType} className={styles.moduleType} />
+                    {!module.required && (
+                      <Tag type="gray" size="sm">
+                        {t('optional', 'Optional')}
+                      </Tag>
                     )}
-                    <Button
-                      kind="primary"
-                      size="sm"
-                      disabled={isLocked}
-                      onClick={() => !isLocked && handleStartContent(item)}
-                    >
-                      {isLocked ? t('enrollToAccess') : t('start')}
-                    </Button>
-                  </div>
-                </AccordionItem>
-              );
-            })}
-          </Accordion>
-        </section>
-      </article>
-    </AsyncContent>
+                  </span>
+                  {module.lesson?.description && (
+                    <p className={styles.moduleDescription}>{module.lesson.description}</p>
+                  )}
+                </div>
+                <div className={styles.moduleDuration}>
+                  {module.lesson?.estimatedMinutes > 0 && <DurationDisplay minutes={module.lesson.estimatedMinutes} />}
+                </div>
+                {/* Framework icons drop aria-label, so a wrapper names each icon. */}
+                {/* A completed module is locked again when a required module is added before it. The lock says
+                    why its row has no link. */}
+                {isLocked ? (
+                  <span role="img" aria-label={t('locked', 'Locked')} className={styles.lockedIcon}>
+                    <Locked size={20} />
+                  </span>
+                ) : (
+                  isCompleted && (
+                    <span role="img" aria-label={t('completed', 'Completed')} className={styles.completedIcon}>
+                      <CheckmarkFilledIcon size={20} />
+                    </span>
+                  )
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      </SectionCard>
+    </article>
   );
 };
 

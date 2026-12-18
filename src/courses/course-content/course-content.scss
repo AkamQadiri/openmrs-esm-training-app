@@ -1,26 +1,79 @@
 @use '@carbon/layout';
-@use '@carbon/colors';
+@use '@carbon/type';
+@use '@openmrs/esm-styleguide/src/vars' as *;
 
-.contentContainer {
+// Whether the outline fits depends on the space the page has, which the left navigation takes part of.
+.coursePageContainer {
+  container-type: inline-size;
+}
+
+.coursePage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: layout.$spacing-05;
+  max-width: 56.25rem;
+  margin: 0 auto;
+}
+
+.outline {
+  display: none;
+}
+
+// The module on the left and the course outline on the right, as wide as the course header's action column.
+@container (min-width: 56rem) {
+  .coursePage {
+    grid-template-columns: minmax(0, 1fr) 18rem;
+    max-width: 80rem;
+  }
+
+  .outline {
+    display: block;
+  }
+}
+
+.contentColumn {
   display: flex;
   flex-direction: column;
-  gap: layout.$spacing-07;
-  max-width: 900px;
-  margin: 0 auto;
-  padding: 0 layout.$spacing-05;
-  width: 100%;
-  flex: 1;
-  justify-content: space-between;
+  gap: layout.$spacing-05;
 }
 
 .viewerSection {
   display: flex;
   flex-direction: column;
-  flex: 1;
+  padding: layout.$spacing-07 layout.$spacing-06;
+  background-color: $ui-02;
+  border: 1px solid $ui-03;
 }
 
-@media (max-width: 400px) {
-  .contentContainer {
-    padding: 0 layout.$spacing-04;
+// Styled like the line above the title in the page header.
+.courseContext {
+  @include type.type-style('body-compact-02');
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: layout.$spacing-03;
+  padding-bottom: layout.$spacing-03;
+}
+
+.courseLink {
+  color: $interactive-01;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
   }
+
+  &:focus {
+    outline: 2px solid $interactive-01;
+  }
+}
+
+:global(.omrs-breakpoint-lt-tablet) .viewerSection {
+  padding: layout.$spacing-05;
+}
+
+// Carbon caps a notification's width; on the card it lines up with the content around it.
+.viewerSection :global(.cds--inline-notification) {
+  max-inline-size: none;
 }

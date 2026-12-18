@@ -1,14 +1,9 @@
 import { restBaseUrl, useOpenmrsSWR } from '@openmrs/esm-framework';
-import { Representation, type Exercise } from '../types';
+import { type Exercise } from '../types';
 
-export function useExercise(exerciseUuid: string, representation: Representation = Representation.DEFAULT) {
-  const params = new URLSearchParams();
-
-  if (representation != Representation.DEFAULT) {
-    params.append('v', representation);
-  }
-
-  const url = exerciseUuid ? `${restBaseUrl}/training/exercise/${exerciseUuid}?${params}` : null;
+/** Fetches the exercise in the full representation, which includes its content. */
+export function useExercise(exerciseUuid: string) {
+  const url = exerciseUuid ? `${restBaseUrl}/training/exercise/${exerciseUuid}?v=full` : null;
 
   const { data, ...rest } = useOpenmrsSWR<Exercise>(url);
 

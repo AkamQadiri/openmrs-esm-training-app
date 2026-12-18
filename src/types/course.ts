@@ -1,45 +1,31 @@
-import { type User } from './common';
 import { type Exercise } from './exercise';
 import { type Lesson } from './lesson';
 
-export enum ModuleType {
-  LESSON = 'LESSON',
-  EXERCISE = 'EXERCISE',
-}
+export type ModuleType = 'LESSON' | 'EXERCISE';
 
 export interface Course {
   uuid: string;
+  display: string;
   name: string;
   description?: string;
   estimatedMinutes?: number;
   version?: number;
   published?: boolean;
-  dateCreated?: string;
-  retired?: boolean;
-  creator?: User;
+}
+
+/** A course with its modules in order, holding only the fields the course structure request asks for. */
+export interface CourseStructure
+  extends Pick<Course, 'name' | 'description' | 'estimatedMinutes' | 'version' | 'published'> {
+  modules: CourseModule[];
 }
 
 export interface CourseModule {
   uuid: string;
-  course: Course;
+  display: string;
   moduleType: ModuleType;
-  lesson?: Lesson;
-  exercise?: Exercise;
-  sortWeight: number;
   required: boolean;
-  dateCreated?: string;
-  retired?: boolean;
-  creator?: User;
-}
-
-export interface CourseStructure {
-  uuid: string;
-  name: string;
-  description?: string;
-  estimatedMinutes?: number;
-  version?: number;
-  published?: boolean;
-  modules: CourseModule[];
+  lesson?: Pick<Lesson, 'uuid' | 'name' | 'description' | 'estimatedMinutes'>;
+  exercise?: Pick<Exercise, 'uuid' | 'name'>;
 }
 
 export interface CourseFeedback {

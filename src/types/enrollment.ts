@@ -1,22 +1,17 @@
-import { type User } from './common';
-import { type ModuleType, type Course } from './course';
+import { type OpenmrsResource } from '@openmrs/esm-framework';
 
 export interface CourseEnrollment {
   uuid: string;
-  user: User;
-  course: Course;
-  enrolledAt: string;
+  display: string;
+  course: OpenmrsResource;
   completedAt?: string;
-  lastAccessedAt?: string;
   progressPercentage: number;
-  lastAccessedModule?: CourseEnrollmentModule;
-  nextModule?: CourseEnrollmentModule;
+  lastAccessedModule?: OpenmrsResource;
 }
 
-export interface CourseEnrollmentModule {
+export interface ModuleProgress {
   uuid: string;
-  moduleType: ModuleType;
-  sortWeight: string;
-  lessonUuid?: string;
-  exerciseUuid?: string;
+  display: string;
+  courseModule: OpenmrsResource;
+  completed: boolean;
 }

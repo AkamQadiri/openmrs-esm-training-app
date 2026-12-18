@@ -3,29 +3,18 @@ import { Type } from '@openmrs/esm-framework';
 export const configSchema = {
   defaultStudentPassword: {
     _type: Type.String,
-    _default: 'Temp123!',
-    _description: 'The default password for bulk created students',
+    _default: '',
+    _description:
+      'The password for bulk created students whose CSV row has none. When empty, every row needs a password.',
   },
-  defaultStudentLocation: {
-    _type: Type.String,
-    _default: 'Site 1',
-    _description: 'The default location for bulk created students',
-  },
-  maxFileUploadSizeMB: {
-    _type: Type.Number,
-    _description: 'Maximum file size for media uploads in MB',
-    _default: 50,
-  },
-  supportedMediaTypes: {
-    _type: Type.Array,
-    _description: 'Supported media file types',
-    _default: ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'video/mp4', 'video/webm', 'application/pdf'],
+  defaultStudentLocationUuid: {
+    _type: Type.UUID,
+    _default: '',
+    _description: 'The uuid of the location set as default location of bulk created students. Optional.',
   },
 };
 
 export type Config = {
   defaultStudentPassword: string;
-  defaultStudentLocation: string;
-  maxFileUploadSizeMB: number;
-  supportedMediaTypes: Array<string>;
+  defaultStudentLocationUuid: string;
 };

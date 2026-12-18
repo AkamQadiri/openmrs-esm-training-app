@@ -9,28 +9,35 @@ import {
   TableCell,
   TableContainer,
 } from '@carbon/react';
+import { isDesktop, useLayoutType } from '@openmrs/esm-framework';
 
 interface DataTableWrapperProps {
-  rows: Array<any>;
+  /** The table's accessible name. */
+  ariaLabel?: string;
   headers: Array<{ key: string; header: string }>;
-  title?: string;
+  rows: Array<{ id: string; [key: string]: React.ReactNode }>;
 }
 
-const DataTableWrapper: React.FC<DataTableWrapperProps> = ({ rows, headers, title }) => {
+const DataTableWrapper: React.FC<DataTableWrapperProps> = ({ ariaLabel, rows, headers }) => {
+  const layout = useLayoutType();
+
   return (
-    <DataTable rows={rows} headers={headers}>
+    <DataTable rows={rows} headers={headers} size={isDesktop(layout) ? 'sm' : 'lg'} useZebraStyles>
       {({ rows, headers, getTableProps, getHeaderProps, getRowProps }) => (
-        <TableContainer title={title}>
-          <Table {...getTableProps()}>
-            <TableHead>
-              <TableRow>
-                {headers.map((header) => (
-                  <TableHeader {...getHeaderProps({ header })} key={header.key}>
-                    {header.header}
-                  </TableHeader>
-                ))}
-              </TableRow>
-            </TableHead>
+        <TableContainer>
+          <Table {...getTableProps()} aria-label={ariaLabel}>
+            {/* A lesson table may have no headers. */}
+            {headers.some((header) => header.header) && (
+              <TableHead>
+                <TableRow>
+                  {headers.map((header) => (
+                    <TableHeader {...getHeaderProps({ header })} key={header.key}>
+                      {header.header}
+                    </TableHeader>
+                  ))}
+                </TableRow>
+              </TableHead>
+            )}
             <TableBody>
               {rows.map((row) => (
                 <TableRow {...getRowProps({ row })} key={row.id}>

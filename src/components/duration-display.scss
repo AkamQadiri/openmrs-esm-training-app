@@ -1,14 +1,9 @@
 @use '@carbon/layout';
-@use '@carbon/colors';
+@use '@openmrs/esm-styleguide/src/vars' as *;
 
-.labelDisplay {
-  display: inline-block;
-  color: colors.$gray-70;
-}
-
-.iconDisplay {
+.duration {
   display: flex;
   align-items: center;
   gap: layout.$spacing-02;
-  color: colors.$gray-70;
+  color: $text-02;
 }

@@ -1,5 +1,4 @@
 @use '@carbon/layout';
-@use '@carbon/colors';
 
 .catalogContainer {
   display: flex;
@@ -8,16 +7,27 @@
   flex: 1;
 }
 
-.searchSection {
-  max-width: 600px;
-}
-
-.coursesGrid {
+.toolbar {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: center;
   gap: layout.$spacing-05;
 }
 
-.gridColumn {
-  padding-bottom: layout.$spacing-05;
+.search {
+  flex: 1 1 18rem;
+  max-width: 37.5rem;
+}
+
+.progressFilter {
+  flex: 0 1 32rem;
+}
+
+// On a phone the four labels don't fit side by side, so they sit two by two instead of being cut off.
+:global(.omrs-breakpoint-lt-tablet) {
+  .progressFilter {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    block-size: auto;
+  }
 }

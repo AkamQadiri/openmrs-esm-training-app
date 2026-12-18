@@ -38,10 +38,12 @@ export interface FeedbackSummary {
   comments: string[];
 }
 
+/** A user's progress in one course. Dates are epoch milliseconds. */
 export interface CourseDetail {
+  courseUuid: string;
   courseName: string;
-  enrolledAt: string;
-  completedAt?: string;
-  lastAccessedAt: string;
+  enrolledAt: number;
+  completedAt?: number;
+  lastAccessedAt?: number;
   progressPercentage: number;
 }

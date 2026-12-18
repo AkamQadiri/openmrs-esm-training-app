@@ -1,66 +1,47 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ProgressBar } from '@carbon/react';
-import { useCurrentUserAnalytics } from '../resources/analytics.resource';
-import { DataTableWrapper, StatisticTile, AsyncContent } from '../components';
+import { DataTableSkeleton } from '@carbon/react';
+import { ErrorState, PageHeader, useSession } from '@openmrs/esm-framework';
+import { ProgressPictogram, UserProgress } from '../components';
+import { useUserAnalytics } from '../resources/analytics.resource';
+import { type CourseDetail } from '../types';
+import ContinueLearning from './continue-learning.component';
 import styles from './dashboard.scss';
+
+/** The courses in progress, the one the student opened last (or enrolled in last, if they opened none) first. */
+function getCoursesInProgress(courseDetails: Array<CourseDetail>) {
+  const lastActivity = (detail: CourseDetail) => detail.lastAccessedAt ?? detail.enrolledAt;
+  return courseDetails
+    .filter((detail) => detail.completedAt == null)
+    .sort((a, b) => lastActivity(b) - lastActivity(a))
+    .map((detail) => detail.courseUuid);
+}
 
 const Dashboard: React.FC = () => {
   const { t } = useTranslation();
-  const { userAnalytics, isLoading } = useCurrentUserAnalytics();
+  const { userAnalytics, isLoading, error } = useUserAnalytics(useSession()?.user?.uuid);
+  const title = t('myProgress', 'My progress');
 
-  const courseDetailsHeaders = useMemo(
-    () => [
-      { key: 'courseName', header: t('courseName') },
-      { key: 'progress', header: t('progress') },
-      { key: 'enrolledAt', header: t('enrolledDate') },
-      { key: 'lastAccessedAt', header: t('lastAccessed') },
-      { key: 'completedAt', header: t('completedDate') },
-    ],
-    [t],
-  );
-
-  const courseDetailsRows = useMemo(() => {
-    if (!userAnalytics?.courseDetails) return [];
-
-    return userAnalytics.courseDetails.map((detail, index) => ({
-      id: `${index}`,
-      courseName: detail.courseName,
-      progress: (
-        <ProgressBar value={detail.progressPercentage} max={100} label={`${detail.progressPercentage}%`} size="small" />
-      ),
-      enrolledAt: new Date(detail.enrolledAt).toLocaleDateString(),
-      lastAccessedAt: detail.lastAccessedAt ? new Date(detail.lastAccessedAt).toLocaleDateString() : '-',
-      completedAt: detail.completedAt ? new Date(detail.completedAt).toLocaleDateString() : '-',
-    }));
-  }, [userAnalytics?.courseDetails]);
+  let content: React.ReactNode = null;
+  if (isLoading) {
+    content = <DataTableSkeleton role="progressbar" showHeader={false} showToolbar={false} />;
+  } else if (error) {
+    content = <ErrorState headerTitle={title} error={error} />;
+  } else if (userAnalytics) {
+    const coursesInProgress = getCoursesInProgress(userAnalytics.courseDetails ?? []);
+    content = (
+      <>
+        {coursesInProgress.length > 0 && <ContinueLearning courseUuids={coursesInProgress} />}
+        <UserProgress userAnalytics={userAnalytics} linkCourses />
+      </>
+    );
+  }
 
   return (
-    <AsyncContent isLoading={isLoading}>
-      <article className={styles.dashboardContainer}>
-        <header>
-          <h1>{t('myProgress')}</h1>
-        </header>
-
-        <section className={styles.statisticsGrid}>
-          <StatisticTile label={t('totalCoursesEnrolled')} value={userAnalytics?.totalCoursesEnrolled || 0} />
-          <StatisticTile label={t('coursesCompleted')} value={userAnalytics?.coursesCompleted || 0} />
-          <StatisticTile label={t('coursesInProgress')} value={userAnalytics?.coursesInProgress || 0} />
-          <StatisticTile
-            label={t('overallProgress')}
-            value={userAnalytics?.overallProgress}
-            formatValue={(val) => (val ? `${Math.round(val)}%` : '0%')}
-          />
-        </section>
-
-        <section className={styles.courseDetailsSection}>
-          <h2>{t('courseDetails')}</h2>
-          <AsyncContent isEmpty={courseDetailsRows.length === 0} emptyMessage={t('noCoursesEnrolled')}>
-            <DataTableWrapper rows={courseDetailsRows} headers={courseDetailsHeaders} />
-          </AsyncContent>
-        </section>
-      </article>
-    </AsyncContent>
+    <article className={styles.dashboardContainer}>
+      <PageHeader title={title} illustration={<ProgressPictogram />} />
+      {content}
+    </article>
   );
 };
 

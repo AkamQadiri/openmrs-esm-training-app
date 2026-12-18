@@ -1,0 +1,130 @@
+import { describe, expect, it, vi } from 'vitest';
+import { formatDuration } from '@openmrs/esm-framework';
+import { type CourseModule } from '../types';
+import { formatMinutes, getErrorMessage, getLocalizedText, getResumeModule, isValidUUID, shuffle } from './helpers';
+
+// The framework mock has no formatDuration.
+vi.mock('@openmrs/esm-framework', async (importOriginal) => ({
+  ...(await importOriginal()),
+  formatDuration: vi.fn(),
+}));
+
+describe('getLocalizedText', () => {
+  it('returns the text in the current language', () => {
+    expect(getLocalizedText('fr', { en: 'Form', fr: 'Formulaire' })).toBe('Formulaire');
+  });
+
+  it('uses the base language of a regional locale', () => {
+    expect(getLocalizedText('fr-CA', { en: 'Form', fr: 'Formulaire' })).toBe('Formulaire');
+  });
+
+  it('falls back to English, then to any available language', () => {
+    expect(getLocalizedText('es', { en: 'Form', fr: 'Formulaire' })).toBe('Form');
+    expect(getLocalizedText('es', { fr: 'Formulaire' })).toBe('Formulaire');
+  });
+
+  it('returns an empty string when there is no text', () => {
+    expect(getLocalizedText('en', undefined)).toBe('');
+    expect(getLocalizedText('en', {})).toBe('');
+  });
+});
+
+describe('formatMinutes', () => {
+  it('formats minutes, whole hours, hours with minutes and fractions of a minute', () => {
+    vi.mocked(formatDuration).mockReturnValue('formatted');
+
+    expect(formatMinutes(45)).toBe('formatted');
+    expect(formatDuration).toHaveBeenLastCalledWith({ hours: 0, minutes: 45, seconds: 0 }, { style: 'short' });
+    formatMinutes(120);
+    expect(formatDuration).toHaveBeenLastCalledWith({ hours: 2, minutes: 0, seconds: 0 }, { style: 'short' });
+    formatMinutes(95);
+    expect(formatDuration).toHaveBeenLastCalledWith({ hours: 1, minutes: 35, seconds: 0 }, { style: 'short' });
+    formatMinutes(2.5);
+    expect(formatDuration).toHaveBeenLastCalledWith({ hours: 0, minutes: 2, seconds: 30 }, { style: 'short' });
+    formatMinutes(0);
+    expect(formatDuration).toHaveBeenLastCalledWith({ minutes: 0 }, { style: 'short', minutesDisplay: 'always' });
+  });
+});
+
+describe('isValidUUID', () => {
+  it('accepts UUIDs and rejects other text', () => {
+    expect(isValidUUID('3f2504e0-4f89-11d3-9a0c-0305e82c3301')).toBe(true);
+    expect(isValidUUID('courses')).toBe(false);
+  });
+});
+
+describe('getErrorMessage', () => {
+  it('gives the reasons of a validation error instead of its summary', () => {
+    const error = {
+      responseBody: {
+        error: {
+          message: 'Invalid Submission',
+          globalErrors: [{ message: 'Username is in use.' }],
+          fieldErrors: { password: [{ message: 'Password is too short.' }] },
+        },
+      },
+    };
+
+    expect(getErrorMessage(error, 'Failed')).toBe('Username is in use. Password is too short.');
+  });
+
+  it('drops the brackets the server puts around some messages', () => {
+    const error = { responseBody: { error: { message: '[Username admin or system id 10-9 is already in use.]' } } };
+
+    expect(getErrorMessage(error, 'Failed')).toBe('Username admin or system id 10-9 is already in use.');
+  });
+
+  it('falls back when the error is not a REST error', () => {
+    expect(getErrorMessage(new Error('network'), 'Failed')).toBe('Failed');
+  });
+});
+
+describe('shuffle', () => {
+  it('returns the same items in another order', () => {
+    const items = ['a', 'b', 'c'];
+
+    for (let run = 0; run < 50; run++) {
+      const shuffled = shuffle(items);
+      expect(shuffled).not.toEqual(items);
+      expect([...shuffled].sort()).toEqual(items);
+    }
+  });
+
+  it('keeps two items apart from their given order', () => {
+    expect(shuffle(['a', 'b'])).toEqual(['b', 'a']);
+  });
+
+  it('returns a single item as it is', () => {
+    expect(shuffle(['a'])).toEqual(['a']);
+  });
+});
+
+describe('getResumeModule', () => {
+  const modules = [
+    { uuid: 'm0', moduleType: 'EXERCISE', required: true },
+    { uuid: 'm1', moduleType: 'EXERCISE', required: true },
+    { uuid: 'm2', moduleType: 'EXERCISE', required: true },
+  ] as Array<CourseModule>;
+
+  it('resumes at the module opened last', () => {
+    const completed = new Set(['m0', 'm1']);
+    expect(getResumeModule(modules, { lastAccessedModule: { uuid: 'm2' } }, completed, completed)).toBe(modules[2]);
+  });
+
+  it('resumes at the first incomplete module when the one opened last left the course', () => {
+    const completed = new Set(['m0']);
+    expect(getResumeModule(modules, { lastAccessedModule: { uuid: 'gone' } }, completed, completed)).toBe(modules[1]);
+  });
+
+  it('starts a review of a completed course at the first module', () => {
+    const completed = new Set(['m0', 'm1', 'm2']);
+    const enrollment = { lastAccessedModule: { uuid: 'm2' }, completedAt: '2026-12-18T10:00:00.000+0000' };
+    expect(getResumeModule(modules, enrollment, completed, completed)).toBe(modules[0]);
+  });
+
+  it('resumes at the first incomplete module when a new required module locked the one opened last', () => {
+    // m1 was added after the student completed m0 and opened m2.
+    const completed = new Set(['m0', 'm2']);
+    expect(getResumeModule(modules, { lastAccessedModule: { uuid: 'm2' } }, completed, completed)).toBe(modules[1]);
+  });
+});

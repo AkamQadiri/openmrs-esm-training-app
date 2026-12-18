@@ -90,7 +90,14 @@ const CourseContent: React.FC = () => {
                 {courseStructure.name}
               </ConfigurableLink>
             </header>
-            {refusal?.moduleUuid === currentModule?.uuid ? (
+            {!currentModule ? (
+              <InlineNotification
+                kind="error"
+                title={isLesson ? t('lessonNotFound', 'Lesson not found') : t('exerciseNotFound', 'Exercise not found')}
+                lowContrast
+                hideCloseButton
+              />
+            ) : refusal?.moduleUuid === currentModule.uuid ? (
               <InlineNotification
                 kind="error"
                 title={t('moduleNotOpened', 'This module could not be opened')}

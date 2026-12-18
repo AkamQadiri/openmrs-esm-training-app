@@ -179,6 +179,7 @@
   "feedbackSummary": "Feedback summary",
   "fileNotRead": "The file could not be read",
   "fileNotUploaded": "The file could not be uploaded",
+  "fileTooLargeForServer": "The file is larger than the server accepts. An administrator can raise the upload limit.",
   "fillInBlank": "Fill in the blank",
   "filterCoursesByProgress": "Filter courses by progress",
   "filterCoursesByStatus": "Filter courses by status",

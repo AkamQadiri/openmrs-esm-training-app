@@ -182,6 +182,7 @@
   "feedbackSummary": "Résumé des retours",
   "fileNotRead": "Le fichier n'a pas pu être lu",
   "fileNotUploaded": "Le fichier n'a pas pu être téléversé",
+  "fileTooLargeForServer": "Le fichier dépasse la taille acceptée par le serveur. Un administrateur peut relever la limite de téléversement.",
   "fillInBlank": "Texte à trous",
   "filterCoursesByProgress": "Filtrer les cours par progression",
   "filterCoursesByStatus": "Filtrer les cours par statut",

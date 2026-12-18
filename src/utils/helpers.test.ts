@@ -1,7 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import { formatDuration } from '@openmrs/esm-framework';
+import { type TFunction } from 'i18next';
 import { type CourseModule } from '../types';
-import { formatMinutes, getErrorMessage, getLocalizedText, getResumeModule, isValidUUID, shuffle } from './helpers';
+import {
+  formatMinutes,
+  getErrorMessage,
+  getLocalizedText,
+  getResumeModule,
+  getUploadErrorMessage,
+  isValidUUID,
+  shuffle,
+} from './helpers';
 
 describe('getLocalizedText', () => {
   it('returns the text in the current language', () => {
@@ -70,6 +79,24 @@ describe('getErrorMessage', () => {
 
   it('falls back when the error is not a REST error', () => {
     expect(getErrorMessage(new Error('network'), 'Failed')).toBe('Failed');
+  });
+});
+
+describe('getUploadErrorMessage', () => {
+  const t = ((key: string, defaultValue: string) => defaultValue) as unknown as TFunction;
+
+  it('says the file is too large when a proxy refuses it', () => {
+    const error = { response: { status: 413 }, responseBody: '<html>413 Request Entity Too Large</html>' };
+
+    expect(getUploadErrorMessage(t, error)).toBe(
+      'The file is larger than the server accepts. An administrator can raise the upload limit.',
+    );
+  });
+
+  it('gives the message of any other error', () => {
+    const error = { response: { status: 400 }, responseBody: { error: { message: 'Invalid file type: text/html' } } };
+
+    expect(getUploadErrorMessage(t, error)).toBe('Invalid file type: text/html');
   });
 });
 

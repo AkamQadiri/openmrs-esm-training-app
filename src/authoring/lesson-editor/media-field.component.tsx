@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { FileUploaderButton, InlineLoading, TextInput } from '@carbon/react';
 import { showSnackbar } from '@openmrs/esm-framework';
 import { type MediaProperties } from '../../types';
-import { getErrorMessage, getMediaUrl } from '../../utils/helpers';
+import { getMediaUrl, getUploadErrorMessage } from '../../utils/helpers';
 import { uploadMedia } from '../authoring.resource';
 import styles from './lesson-editor.scss';
 
@@ -40,7 +40,7 @@ const MediaField: React.FC<MediaFieldProps> = ({ id, kind, properties, onChange,
       showSnackbar({
         kind: 'error',
         title: t('fileNotUploaded', 'The file could not be uploaded'),
-        subtitle: getErrorMessage(error, t('unknownError', 'An unknown error occurred')),
+        subtitle: getUploadErrorMessage(t, error),
       });
     } finally {
       setIsUploading(false);

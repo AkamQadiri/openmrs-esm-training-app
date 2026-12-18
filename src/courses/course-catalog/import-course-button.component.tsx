@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { FileUploaderButton } from '@carbon/react';
 import { navigate, showSnackbar } from '@openmrs/esm-framework';
 import { importCourse } from '../../resources/course.resource';
-import { getErrorMessage } from '../../utils/helpers';
+import { getUploadErrorMessage } from '../../utils/helpers';
 
 /** Imports a course archive and opens the course it creates, so that the manager can review it before publishing. */
 const ImportCourseButton: React.FC = () => {
@@ -31,7 +31,7 @@ const ImportCourseButton: React.FC = () => {
       showSnackbar({
         kind: 'error',
         title: t('courseImportFailed', 'The course could not be imported'),
-        subtitle: getErrorMessage(error, t('unexpectedError', 'An unexpected error occurred')),
+        subtitle: getUploadErrorMessage(t, error),
       });
     } finally {
       setIsImporting(false);

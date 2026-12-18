@@ -82,6 +82,20 @@ export function getErrorMessage(error: unknown, fallback: string): string {
   return reasons.length > 0 ? reasons.join(' ') : restError.message.replace(/^\[(.*)\]$/s, '$1');
 }
 
+/**
+ * Returns the message for a failed upload. A proxy in front of OpenMRS, such as the O3 gateway, refuses a file
+ * larger than its own limit before OpenMRS sees it, and its reply carries no message.
+ */
+export function getUploadErrorMessage(t: TFunction, error: unknown): string {
+  if ((error as { response?: { status?: number } })?.response?.status === 413) {
+    return t(
+      'fileTooLargeForServer',
+      'The file is larger than the server accepts. An administrator can raise the upload limit.',
+    );
+  }
+  return getErrorMessage(error, t('unknownError', 'An unknown error occurred'));
+}
+
 /** Returns the items in a random order other than the given one, so the order they were written in gives nothing away. */
 export function shuffle<T>(items: T[]): T[] {
   const shuffled = [...items];

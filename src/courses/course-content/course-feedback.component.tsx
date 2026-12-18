@@ -91,11 +91,11 @@ const CourseFeedback: React.FC = () => {
 
   if (isLoadingCourse || isLoadingEnrollment || isLoadingFeedback) {
     return (
-      <div className={styles.feedbackContainer}>
+      <article className={styles.feedbackContainer} aria-busy="true">
         <section className={styles.feedbackCard}>
           <SkeletonText heading />
         </section>
-      </div>
+      </article>
     );
   }
 

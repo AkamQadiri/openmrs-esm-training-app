@@ -17,10 +17,10 @@ const LessonViewer: React.FC<LessonViewerProps> = ({ lessonUuid }) => {
 
   if (isLoading) {
     return (
-      <div className={styles.lessonContainer}>
+      <article className={styles.lessonContainer} aria-busy="true">
         <SkeletonText heading />
         <SkeletonText paragraph lineCount={6} />
-      </div>
+      </article>
     );
   }
 

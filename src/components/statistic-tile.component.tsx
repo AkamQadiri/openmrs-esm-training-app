@@ -7,10 +7,11 @@ interface StatisticTileProps {
   value: React.ReactNode;
 }
 
+/** A metric as a term and its value, so the tiles go in a description list. */
 const StatisticTile: React.FC<StatisticTileProps> = ({ label, value }) => (
   <Tile className={styles.tile}>
-    <p className={styles.label}>{label}</p>
-    <p className={styles.value}>{value}</p>
+    <dt className={styles.label}>{label}</dt>
+    <dd className={styles.value}>{value}</dd>
   </Tile>
 );
 

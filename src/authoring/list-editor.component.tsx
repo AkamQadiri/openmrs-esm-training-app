@@ -34,34 +34,32 @@ function ListEditor<T>({ items, onChange, createItem, addLabel, itemLabel, child
           {items.map((item, index) => (
             <li key={index} className={styles.item}>
               <div className={styles.fields}>{children(item, (changed) => replace(index, changed), index)}</div>
-              <div className={styles.actions}>
-                <IconButton
-                  kind="ghost"
-                  size="sm"
-                  label={t('moveUpItem', 'Move {{item}} up', { item: itemLabel(index) })}
-                  disabled={index === 0}
-                  onClick={() => move(index, -1)}
-                >
-                  <ArrowUpIcon size={16} />
-                </IconButton>
-                <IconButton
-                  kind="ghost"
-                  size="sm"
-                  label={t('moveDownItem', 'Move {{item}} down', { item: itemLabel(index) })}
-                  disabled={index === items.length - 1}
-                  onClick={() => move(index, 1)}
-                >
-                  <ArrowDownIcon size={16} />
-                </IconButton>
-                <IconButton
-                  kind="ghost"
-                  size="sm"
-                  label={t('removeItem', 'Remove {{item}}', { item: itemLabel(index) })}
-                  onClick={() => onChange(items.filter((_, i) => i !== index))}
-                >
-                  <TrashCanIcon size={16} />
-                </IconButton>
-              </div>
+              <IconButton
+                kind="ghost"
+                size="sm"
+                label={t('moveUpItem', 'Move {{item}} up', { item: itemLabel(index) })}
+                disabled={index === 0}
+                onClick={() => move(index, -1)}
+              >
+                <ArrowUpIcon size={16} />
+              </IconButton>
+              <IconButton
+                kind="ghost"
+                size="sm"
+                label={t('moveDownItem', 'Move {{item}} down', { item: itemLabel(index) })}
+                disabled={index === items.length - 1}
+                onClick={() => move(index, 1)}
+              >
+                <ArrowDownIcon size={16} />
+              </IconButton>
+              <IconButton
+                kind="ghost"
+                size="sm"
+                label={t('removeItem', 'Remove {{item}}', { item: itemLabel(index) })}
+                onClick={() => onChange(items.filter((_, i) => i !== index))}
+              >
+                <TrashCanIcon size={16} />
+              </IconButton>
             </li>
           ))}
         </ol>

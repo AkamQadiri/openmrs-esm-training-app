@@ -104,7 +104,7 @@ const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ cour
 
   return (
     <>
-      <div className={styles.statisticsGrid}>
+      <dl className={styles.statisticsGrid}>
         <StatisticTile label={t('totalEnrollments', 'Total enrollments')} value={courseAnalytics.totalEnrollments} />
         <StatisticTile label={t('activeEnrollments', 'Active enrollments')} value={courseAnalytics.activeEnrollments} />
         <StatisticTile
@@ -119,7 +119,7 @@ const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ cour
           label={t('completionRate', 'Completion rate')}
           value={formatPercentage(courseAnalytics.completionRate)}
         />
-      </div>
+      </dl>
 
       {exerciseStatisticsRows.length > 0 ? (
         <SectionCard title={exerciseStatisticsTitle}>
@@ -135,7 +135,7 @@ const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ cour
 
       {feedbackSummary?.totalResponses > 0 ? (
         <SectionCard title={feedbackSummaryTitle} padded>
-          <div className={styles.statisticsGrid}>
+          <dl className={styles.statisticsGrid}>
             <StatisticTile label={t('totalResponses', 'Total responses')} value={feedbackSummary.totalResponses} />
             <StatisticTile
               label={t('averageClarityRating', 'Average clarity rating')}
@@ -153,7 +153,7 @@ const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ cour
               label={t('averageOverallRating', 'Average overall rating')}
               value={formatRating(feedbackSummary.averageOverallRating)}
             />
-          </div>
+          </dl>
 
           {feedbackSummary.comments?.length > 0 && (
             <section className={styles.comments}>

@@ -10,10 +10,10 @@
   container-type: inline-size;
 }
 
+// Margins space the rows rather than a row gap, so a hidden details row leaves no gap behind.
 .overviewHeader {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: layout.$spacing-06;
   padding: layout.$spacing-06 layout.$spacing-05;
   background-color: $ui-02;
   border: 1px solid $ui-03;
@@ -25,6 +25,7 @@
 
 .description {
   @include type.type-style('body-01');
+  margin-top: layout.$spacing-03;
   color: $text-02;
 }
 
@@ -33,6 +34,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: layout.$spacing-03;
+  margin-top: layout.$spacing-03;
   padding-top: layout.$spacing-02;
 
   // A student sees no tags, and a course may have no duration.
@@ -41,16 +43,11 @@
   }
 }
 
-.headerText {
-  display: flex;
-  flex-direction: column;
-  gap: layout.$spacing-03;
-}
-
 .headerAction {
   display: flex;
   flex-direction: column;
   gap: layout.$spacing-05;
+  margin-top: layout.$spacing-06;
 
   :global(.cds--btn) {
     width: 100%;
@@ -59,11 +56,20 @@
 }
 
 // The course on the left; progress and what to do next on the right, as wide as the outline beside a module.
+// The text keeps its lines together at the bottom, as the first row takes the height the action column adds.
 @container (min-width: 40rem) {
   .overviewHeader {
     grid-template-columns: minmax(0, 1fr) 18rem;
+    grid-template-rows: 1fr;
+    grid-auto-rows: auto;
     align-items: end;
-    gap: layout.$spacing-07;
+    column-gap: layout.$spacing-07;
+  }
+
+  .headerAction {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    margin-top: 0;
   }
 }
 
@@ -81,11 +87,14 @@
   column-gap: layout.$spacing-05;
 }
 
+// The number, duration and status icon sit on the first line; the name, tags and description stack in the second
+// column.
 .module {
   position: relative;
   display: grid;
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
+  row-gap: layout.$spacing-02;
   align-items: start;
   padding: layout.$spacing-05;
   border-top: 1px solid $ui-03;
@@ -97,13 +106,15 @@
 
 .moduleNumber {
   @include type.type-style('heading-compact-01');
+  grid-area: 1 / 1;
   color: $text-02;
 }
 
-.moduleBody {
-  display: flex;
-  flex-direction: column;
-  gap: layout.$spacing-02;
+.moduleLink,
+.moduleName,
+.moduleDetails,
+.moduleDescription {
+  grid-column: 2;
 }
 
 .moduleLink,
@@ -146,21 +157,15 @@
   min-width: 4.5rem;
 }
 
-.moduleDuration {
+// The list's class comes first, so these win over the duration's own type and color.
+.moduleList .moduleDuration {
   @include type.type-style('label-01');
-  display: flex;
-  justify-content: flex-end;
+  grid-area: 1 / 3;
+  justify-self: end;
   // Centers the duration on the module name.
   min-height: 1.125rem;
-  align-items: center;
   white-space: nowrap;
   color: $text-02;
-
-  // The duration sets its own type and color.
-  > p {
-    font: inherit;
-    color: inherit;
-  }
 }
 
 .moduleDescription {
@@ -168,11 +173,17 @@
   color: $text-02;
 }
 
+// The icon is taller than the name, so it spans the name and the tags instead of making the first line taller.
+.completedIcon,
+.lockedIcon {
+  grid-area: 1 / 4 / span 2;
+}
+
 .completedIcon {
   color: $support-02;
 }
 
-.locked {
+.moduleList .locked {
   .moduleName,
   .moduleNumber,
   .moduleDetails,

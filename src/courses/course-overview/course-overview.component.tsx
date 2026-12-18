@@ -39,10 +39,10 @@ const CourseOverview: React.FC = () => {
 
   if (isLoadingCourse || isLoadingEnrollment) {
     return (
-      <div className={styles.overviewContainer}>
+      <article className={styles.overviewContainer} aria-busy="true">
         <SkeletonText heading />
         <SkeletonText paragraph lineCount={3} />
-      </div>
+      </article>
     );
   }
 
@@ -72,13 +72,11 @@ const CourseOverview: React.FC = () => {
     <article className={styles.overviewContainer}>
       <header className={styles.overviewHeader}>
         {/* The same order as on the course cards. */}
-        <div className={styles.headerText}>
-          <h1>{courseStructure.name}</h1>
-          <p className={styles.description}>{courseStructure.description}</p>
-          <div className={styles.details}>
-            {courseStructure.estimatedMinutes > 0 && <DurationDisplay minutes={courseStructure.estimatedMinutes} />}
-            <CourseTags course={courseStructure} />
-          </div>
+        <h1>{courseStructure.name}</h1>
+        <p className={styles.description}>{courseStructure.description}</p>
+        <div className={styles.details}>
+          {courseStructure.estimatedMinutes > 0 && <DurationDisplay minutes={courseStructure.estimatedMinutes} />}
+          <CourseTags course={courseStructure} />
         </div>
         <div className={styles.headerAction}>
           <CourseProgress enrollment={enrollment} />
@@ -131,29 +129,25 @@ const CourseOverview: React.FC = () => {
             return (
               <li key={module.uuid} className={classNames(styles.module, { [styles.locked]: isLocked })}>
                 <span className={styles.moduleNumber}>{index + 1}</span>
-                <div className={styles.moduleBody}>
-                  {enrollment && !isLocked ? (
-                    <ConfigurableLink to={getModuleUrl(courseUuid, module)} className={styles.moduleLink}>
-                      {name}
-                    </ConfigurableLink>
-                  ) : (
-                    <span className={styles.moduleName}>{name}</span>
+                {enrollment && !isLocked ? (
+                  <ConfigurableLink to={getModuleUrl(courseUuid, module)} className={styles.moduleLink}>
+                    {name}
+                  </ConfigurableLink>
+                ) : (
+                  <span className={styles.moduleName}>{name}</span>
+                )}
+                <span className={styles.moduleDetails}>
+                  <ModuleTypeTag moduleType={module.moduleType} className={styles.moduleType} />
+                  {!module.required && (
+                    <Tag type="gray" size="sm">
+                      {t('optional', 'Optional')}
+                    </Tag>
                   )}
-                  <span className={styles.moduleDetails}>
-                    <ModuleTypeTag moduleType={module.moduleType} className={styles.moduleType} />
-                    {!module.required && (
-                      <Tag type="gray" size="sm">
-                        {t('optional', 'Optional')}
-                      </Tag>
-                    )}
-                  </span>
-                  {module.lesson?.description && (
-                    <p className={styles.moduleDescription}>{module.lesson.description}</p>
-                  )}
-                </div>
-                <div className={styles.moduleDuration}>
-                  {module.lesson?.estimatedMinutes > 0 && <DurationDisplay minutes={module.lesson.estimatedMinutes} />}
-                </div>
+                </span>
+                {module.lesson?.description && <p className={styles.moduleDescription}>{module.lesson.description}</p>}
+                {module.lesson?.estimatedMinutes > 0 && (
+                  <DurationDisplay minutes={module.lesson.estimatedMinutes} className={styles.moduleDuration} />
+                )}
                 {/* Framework icons drop aria-label, so a wrapper names each icon. */}
                 {/* A completed module is locked again when a required module is added before it. The lock says
                     why its row has no link. */}

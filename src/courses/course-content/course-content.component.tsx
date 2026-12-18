@@ -84,12 +84,12 @@ const CourseContent: React.FC = () => {
       <div className={styles.coursePage}>
         <article className={styles.contentColumn}>
           <section className={styles.viewerSection}>
-            <div className={styles.courseContext}>
+            <header className={styles.courseContext}>
               <ModuleTypeTag moduleType={isLesson ? 'LESSON' : 'EXERCISE'} />
               <ConfigurableLink to={`${window.spaBase}/training/courses/${courseUuid}`} className={styles.courseLink}>
                 {courseStructure.name}
               </ConfigurableLink>
-            </div>
+            </header>
             {refusal?.moduleUuid === currentModule?.uuid ? (
               <InlineNotification
                 kind="error"

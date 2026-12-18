@@ -51,7 +51,7 @@ const UserProgress: React.FC<UserProgressProps> = ({ userAnalytics, linkCourses 
 
   return (
     <>
-      <div className={styles.statisticsGrid}>
+      <dl className={styles.statisticsGrid}>
         <StatisticTile
           label={t('totalCoursesEnrolled', 'Total courses enrolled')}
           value={userAnalytics.totalCoursesEnrolled ?? 0}
@@ -65,7 +65,7 @@ const UserProgress: React.FC<UserProgressProps> = ({ userAnalytics, linkCourses 
           label={t('overallProgress', 'Overall progress')}
           value={`${Math.round(userAnalytics.overallProgress ?? 0)}%`}
         />
-      </div>
+      </dl>
 
       {rows.length > 0 ? (
         <SectionCard title={title}>

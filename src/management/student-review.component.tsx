@@ -132,14 +132,12 @@ const StudentReview: React.FC<StudentReviewProps> = ({
         />
       ) : (
         readyCount > 0 && (
-          <div className={styles.actions}>
-            <Button kind="primary" onClick={onCreate}>
-              {t('createStudents', 'Create {{count}} students', {
-                count: readyCount,
-                defaultValue_one: 'Create {{count}} student',
-              })}
-            </Button>
-          </div>
+          <Button className={styles.createButton} kind="primary" onClick={onCreate}>
+            {t('createStudents', 'Create {{count}} students', {
+              count: readyCount,
+              defaultValue_one: 'Create {{count}} student',
+            })}
+          </Button>
         )
       )}
     </SectionCard>

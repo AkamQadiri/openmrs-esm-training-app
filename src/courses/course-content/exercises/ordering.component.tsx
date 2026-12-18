@@ -41,26 +41,24 @@ const Ordering: React.FC<OrderingProps> = ({ content, onResponseChange, submitte
         return (
           <li key={itemId} className={styles.orderItem}>
             <span className={styles.itemText}>{getLocalizedText(i18n.language, item?.text)}</span>
-            <div className={styles.controls}>
-              <Button
-                kind="ghost"
-                size="sm"
-                renderIcon={(props) => <ArrowUpIcon size={16} {...props} />}
-                iconDescription={t('moveUp', 'Move up')}
-                hasIconOnly
-                onClick={() => swap(index, index - 1)}
-                disabled={readOnly || index === 0}
-              />
-              <Button
-                kind="ghost"
-                size="sm"
-                renderIcon={(props) => <ArrowDownIcon size={16} {...props} />}
-                iconDescription={t('moveDown', 'Move down')}
-                hasIconOnly
-                onClick={() => swap(index, index + 1)}
-                disabled={readOnly || index === order.length - 1}
-              />
-            </div>
+            <Button
+              kind="ghost"
+              size="sm"
+              renderIcon={(props) => <ArrowUpIcon size={16} {...props} />}
+              iconDescription={t('moveUp', 'Move up')}
+              hasIconOnly
+              onClick={() => swap(index, index - 1)}
+              disabled={readOnly || index === 0}
+            />
+            <Button
+              kind="ghost"
+              size="sm"
+              renderIcon={(props) => <ArrowDownIcon size={16} {...props} />}
+              iconDescription={t('moveDown', 'Move down')}
+              hasIconOnly
+              onClick={() => swap(index, index + 1)}
+              disabled={readOnly || index === order.length - 1}
+            />
           </li>
         );
       })}

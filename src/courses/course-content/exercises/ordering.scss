@@ -9,10 +9,11 @@
   counter-reset: item-counter;
 }
 
+// The gap is the one between the move buttons; the number and the text add the wider space after them.
 .orderItem {
   display: flex;
   align-items: center;
-  gap: layout.$spacing-05;
+  gap: layout.$spacing-02;
   padding: layout.$spacing-05;
   border: 1px solid $color-gray-30;
   counter-increment: item-counter;
@@ -21,6 +22,7 @@
     @include type.type-style('heading-compact-01');
     content: counter(item-counter) '.';
     min-width: layout.$spacing-07;
+    margin-inline-end: layout.$spacing-04;
     color: $text-02;
   }
 }
@@ -28,9 +30,5 @@
 .itemText {
   @include type.type-style('body-compact-01');
   flex: 1;
-}
-
-.controls {
-  display: flex;
-  gap: layout.$spacing-02;
+  margin-inline-end: layout.$spacing-04;
 }

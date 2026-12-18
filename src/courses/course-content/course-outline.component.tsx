@@ -34,9 +34,7 @@ const CourseOutline: React.FC<CourseOutlineProps> = ({
   return (
     <aside className={className}>
       <SectionCard title={t('courseContent', 'Course content')}>
-        <div className={styles.progress}>
-          <CourseProgress enrollment={enrollment} />
-        </div>
+        <CourseProgress enrollment={enrollment} className={styles.progress} />
         <ol className={styles.moduleList}>
           {modules.map((module, index) => {
             const isCurrent = module.uuid === currentModuleUuid;

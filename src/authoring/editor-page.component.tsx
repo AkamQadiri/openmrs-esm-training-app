@@ -44,13 +44,11 @@ const EditorPage: React.FC<EditorPageProps> = ({
     <EditingLanguageProvider value={language}>
       <article className={styles.page}>
         <header className={styles.header}>
-          <Button kind="ghost" size="sm" renderIcon={ArrowLeftIcon} onClick={goBack}>
+          <Button className={styles.backButton} kind="ghost" size="sm" renderIcon={ArrowLeftIcon} onClick={goBack}>
             {backLabel}
           </Button>
-          <div className={styles.titleRow}>
-            <h1 className={styles.title}>{title}</h1>
-            <LanguageSwitcher language={language} onChange={setLanguage} />
-          </div>
+          <h1 className={styles.title}>{title}</h1>
+          <LanguageSwitcher language={language} onChange={setLanguage} />
         </header>
         <form
           onSubmit={(event) => {

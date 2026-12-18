@@ -58,10 +58,10 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({ exerciseUuid, enrollmen
 
   if (isLoading) {
     return (
-      <div className={styles.exerciseContainer}>
+      <article className={styles.exerciseContainer} aria-busy="true">
         <SkeletonText heading />
         <SkeletonText paragraph lineCount={3} />
-      </div>
+      </article>
     );
   }
 

@@ -76,18 +76,17 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
             return (
               <li key={module.uuid} className={styles.module}>
                 <span className={styles.number}>{index + 1}</span>
-                <div className={styles.details}>
-                  <h3 className={styles.name}>{name}</h3>
-                  <div className={styles.tags}>
-                    <ModuleTypeTag moduleType={module.moduleType} />
-                    {module.exercise && (
-                      <Tag type="gray" size="sm">
-                        {exerciseTypeLabels[module.exercise.exerciseType]}
-                      </Tag>
-                    )}
-                  </div>
+                <h3 className={styles.name}>{name}</h3>
+                <div className={styles.tags}>
+                  <ModuleTypeTag moduleType={module.moduleType} />
+                  {module.exercise && (
+                    <Tag type="gray" size="sm">
+                      {exerciseTypeLabels[module.exercise.exerciseType]}
+                    </Tag>
+                  )}
                 </div>
                 <Checkbox
+                  className={styles.required}
                   id={`required-${module.uuid}`}
                   labelText={t('required', 'Required')}
                   checked={module.required}

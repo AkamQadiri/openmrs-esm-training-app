@@ -14,9 +14,9 @@ interface SectionCardProps {
 
 /** A section of a page as a white card with the O3 card header, like the widgets on the patient chart. */
 const SectionCard: React.FC<SectionCardProps> = ({ title, headerAction, padded = false, children }) => (
-  <section className={styles.card}>
-    <CardHeader title={title}>{headerAction && <div className={styles.headerAction}>{headerAction}</div>}</CardHeader>
-    <div className={classNames({ [styles.padded]: padded })}>{children}</div>
+  <section className={classNames(styles.card, { [styles.padded]: padded })}>
+    <CardHeader title={title}>{headerAction}</CardHeader>
+    {children}
   </section>
 );
 

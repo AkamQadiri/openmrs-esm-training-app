@@ -53,25 +53,24 @@ const ContinueLearning: React.FC<ContinueLearningProps> = ({ courseUuids }) => {
 
   return (
     <SectionCard title={title} padded>
-      <div className={styles.course}>
-        <div className={styles.courseText}>
-          <h5>{courseStructure.name}</h5>
-          <p>
-            {t('continueWith', 'Continue with {{module}}', {
-              module: moduleName,
-              interpolation: { escapeValue: false },
-            })}
-          </p>
-          <CourseProgress enrollment={enrollment} className={styles.progress} />
-        </div>
+      <article className={styles.course}>
+        <h5>{courseStructure.name}</h5>
+        <p>
+          {t('continueWith', 'Continue with {{module}}', {
+            module: moduleName,
+            interpolation: { escapeValue: false },
+          })}
+        </p>
+        <CourseProgress enrollment={enrollment} className={styles.progress} />
         <Button
+          className={styles.continueButton}
           kind="primary"
           renderIcon={(props) => <ArrowRightIcon size={16} {...props} />}
           onClick={() => navigate({ to: getModuleUrl(courseUuid, resumeModule) })}
         >
           {t('continueCourse', 'Continue course')}
         </Button>
-      </div>
+      </article>
     </SectionCard>
   );
 };

@@ -53,86 +53,104 @@ const FormCreation: React.FC<FormCreationProps> = ({
             copyable={false}
           />
         )}
-
-        {requirements.pages.map((page, pageIndex) => (
-          <div key={pageIndex} className={styles.pageSection}>
-            <RequirementField
-              label={t('page', 'Page {{number}}', { number: pageIndex + 1 })}
-              value={localize(page.label)}
-            />
-
-            {page.sections.map((section, sectionIndex) => (
-              <div key={sectionIndex} className={styles.sectionGroup}>
-                <RequirementField
-                  label={t('section', 'Section {{number}}', { number: sectionIndex + 1 })}
-                  value={localize(section.label)}
-                />
-                {section.isExpanded !== undefined && (
-                  <RequirementField
-                    label={t('keepSectionExpanded', 'Keep section expanded')}
-                    value={yesOrNo(section.isExpanded)}
-                    copyable={false}
-                  />
-                )}
-
-                {section.questions.map((question, questionIndex) => (
-                  <div key={questionIndex} className={styles.questionGroup}>
-                    <RequirementField
-                      className={styles.questionField}
-                      label={t('questionLabel', 'Question label')}
-                      value={localize(question.label)}
-                    />
-                    <RequirementField
-                      className={styles.questionField}
-                      label={t('questionId', 'Question ID')}
-                      value={localize(question.id)}
-                    />
-                    <RequirementField
-                      className={styles.questionField}
-                      label={t('questionType', 'Question type')}
-                      value={question.type}
-                      copyable={false}
-                    />
-                    <RequirementField
-                      className={styles.questionField}
-                      label={t('renderingType', 'Rendering type')}
-                      value={question.questionOptions.rendering}
-                      copyable={false}
-                    />
-                    {question.required !== undefined && (
-                      <RequirementField
-                        className={styles.questionField}
-                        label={t('required', 'Required')}
-                        value={yesOrNo(question.required)}
-                        copyable={false}
-                      />
-                    )}
-                    <RequirementField
-                      className={styles.questionField}
-                      label={t('concept', 'Concept')}
-                      value={localize(question.questionOptions.concept.name)}
-                    />
-                    {question.questionOptions.min && (
-                      <RequirementField
-                        className={styles.questionField}
-                        label={t('min', 'Min')}
-                        value={question.questionOptions.min}
-                      />
-                    )}
-                    {question.questionOptions.max && (
-                      <RequirementField
-                        className={styles.questionField}
-                        label={t('max', 'Max')}
-                        value={question.questionOptions.max}
-                      />
-                    )}
-                  </div>
-                ))}
-              </div>
-            ))}
-          </div>
-        ))}
       </dl>
+
+      {requirements.pages.length > 0 && (
+        <ol className={styles.pages}>
+          {requirements.pages.map((page, pageIndex) => (
+            <li key={pageIndex} className={styles.page}>
+              <dl>
+                <RequirementField
+                  label={t('page', 'Page {{number}}', { number: pageIndex + 1 })}
+                  value={localize(page.label)}
+                />
+              </dl>
+
+              {page.sections.length > 0 && (
+                <ol>
+                  {page.sections.map((section, sectionIndex) => (
+                    <li key={sectionIndex} className={styles.section}>
+                      <dl>
+                        <RequirementField
+                          label={t('section', 'Section {{number}}', { number: sectionIndex + 1 })}
+                          value={localize(section.label)}
+                        />
+                        {section.isExpanded !== undefined && (
+                          <RequirementField
+                            label={t('keepSectionExpanded', 'Keep section expanded')}
+                            value={yesOrNo(section.isExpanded)}
+                            copyable={false}
+                          />
+                        )}
+                      </dl>
+
+                      {section.questions.length > 0 && (
+                        <ol>
+                          {section.questions.map((question, questionIndex) => (
+                            <li key={questionIndex} className={styles.question}>
+                              <dl>
+                                <RequirementField
+                                  className={styles.questionField}
+                                  label={t('questionLabel', 'Question label')}
+                                  value={localize(question.label)}
+                                />
+                                <RequirementField
+                                  className={styles.questionField}
+                                  label={t('questionId', 'Question ID')}
+                                  value={localize(question.id)}
+                                />
+                                <RequirementField
+                                  className={styles.questionField}
+                                  label={t('questionType', 'Question type')}
+                                  value={question.type}
+                                  copyable={false}
+                                />
+                                <RequirementField
+                                  className={styles.questionField}
+                                  label={t('renderingType', 'Rendering type')}
+                                  value={question.questionOptions.rendering}
+                                  copyable={false}
+                                />
+                                {question.required !== undefined && (
+                                  <RequirementField
+                                    className={styles.questionField}
+                                    label={t('required', 'Required')}
+                                    value={yesOrNo(question.required)}
+                                    copyable={false}
+                                  />
+                                )}
+                                <RequirementField
+                                  className={styles.questionField}
+                                  label={t('concept', 'Concept')}
+                                  value={localize(question.questionOptions.concept.name)}
+                                />
+                                {question.questionOptions.min && (
+                                  <RequirementField
+                                    className={styles.questionField}
+                                    label={t('min', 'Min')}
+                                    value={question.questionOptions.min}
+                                  />
+                                )}
+                                {question.questionOptions.max && (
+                                  <RequirementField
+                                    className={styles.questionField}
+                                    label={t('max', 'Max')}
+                                    value={question.questionOptions.max}
+                                  />
+                                )}
+                              </dl>
+                            </li>
+                          ))}
+                        </ol>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
 
       <Accordion className={styles.helpSection}>
         <AccordionItem title={t('help', 'Help')}>

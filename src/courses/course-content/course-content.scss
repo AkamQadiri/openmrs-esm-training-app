@@ -1,6 +1,7 @@
 @use '@carbon/layout';
 @use '@carbon/type';
 @use '@openmrs/esm-styleguide/src/vars' as *;
+@use '../../mixins';
 
 // Whether the outline fits depends on the space the page has, which the left navigation takes part of.
 .coursePageContainer {
@@ -57,16 +58,7 @@
 }
 
 .courseLink {
-  color: $interactive-01;
-  text-decoration: none;
-
-  &:hover {
-    text-decoration: underline;
-  }
-
-  &:focus {
-    outline: 2px solid $interactive-01;
-  }
+  @include mixins.course-link;
 }
 
 :global(.omrs-breakpoint-lt-tablet) .viewerSection {

@@ -1,7 +1,7 @@
 import React from 'react';
 import { TextArea, TextInput } from '@carbon/react';
 import { type LocalizedText } from '../types';
-import { useEditingLanguage } from './editing-language';
+import { useEditingLanguage } from './editing-language.component';
 
 interface LocalizedTextInputProps {
   id: string;

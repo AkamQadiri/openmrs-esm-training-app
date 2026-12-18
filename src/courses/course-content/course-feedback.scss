@@ -1,6 +1,7 @@
 @use '@carbon/layout';
 @use '@carbon/type';
 @use '@openmrs/esm-styleguide/src/vars' as *;
+@use '../../mixins';
 
 // As wide as a lesson or an exercise without the course outline, on the same card.
 .feedbackContainer {
@@ -49,18 +50,9 @@
 }
 
 .courseLink {
+  @include mixins.course-link;
   @include type.type-style('body-compact-02');
   align-self: flex-start;
-  color: $interactive-01;
-  text-decoration: none;
-
-  &:hover {
-    text-decoration: underline;
-  }
-
-  &:focus {
-    outline: 2px solid $interactive-01;
-  }
 }
 
 // Carbon gives a notification a minimum and a maximum width; on the card it lines up with the content around it.

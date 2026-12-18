@@ -1,9 +1,8 @@
 import React from 'react';
 import classNames from 'classnames';
 import { useTranslation } from 'react-i18next';
-import { InProgress, Locked } from '@carbon/react/icons';
-import { CheckmarkFilledIcon, ConfigurableLink } from '@openmrs/esm-framework';
-import { CourseProgress, SectionCard } from '../../components';
+import { ConfigurableLink } from '@openmrs/esm-framework';
+import { CourseProgress, ModuleStatusIcon, SectionCard } from '../../components';
 import { type CourseEnrollment, type CourseModule } from '../../types';
 import { canOpenModule, getModuleUrl } from '../../utils/helpers';
 import styles from './course-outline.scss';
@@ -39,7 +38,6 @@ const CourseOutline: React.FC<CourseOutlineProps> = ({
           {modules.map((module, index) => {
             const isCurrent = module.uuid === currentModuleUuid;
             const isLocked = !canOpenModule(modules, index, completedModuleUuids, startedModuleUuids);
-            const name = module.moduleType === 'LESSON' ? module.lesson.name : module.exercise.name;
 
             return (
               <li
@@ -50,7 +48,7 @@ const CourseOutline: React.FC<CourseOutlineProps> = ({
                 {isLocked ? (
                   // A locked module is the current one when the student opened it directly and the server refused it.
                   <span className={styles.moduleName} aria-current={isCurrent ? 'page' : undefined}>
-                    {name}
+                    {module.display}
                   </span>
                 ) : (
                   <ConfigurableLink
@@ -58,25 +56,15 @@ const CourseOutline: React.FC<CourseOutlineProps> = ({
                     className={styles.moduleLink}
                     aria-current={isCurrent ? 'page' : undefined}
                   >
-                    {name}
+                    {module.display}
                   </ConfigurableLink>
                 )}
-                {/* Framework icons drop aria-label, so a wrapper names each icon. */}
-                {isLocked ? (
-                  <span role="img" aria-label={t('locked', 'Locked')} className={styles.lockedIcon}>
-                    <Locked size={16} />
-                  </span>
-                ) : completedModuleUuids.has(module.uuid) ? (
-                  <span role="img" aria-label={t('completed', 'Completed')} className={styles.completedIcon}>
-                    <CheckmarkFilledIcon size={16} />
-                  </span>
-                ) : (
-                  startedModuleUuids.has(module.uuid) && (
-                    <span role="img" aria-label={t('inProgress', 'In progress')} className={styles.startedIcon}>
-                      <InProgress size={16} />
-                    </span>
-                  )
-                )}
+                <ModuleStatusIcon
+                  isLocked={isLocked}
+                  isCompleted={completedModuleUuids.has(module.uuid)}
+                  isStarted={startedModuleUuids.has(module.uuid)}
+                  size={16}
+                />
               </li>
             );
           })}

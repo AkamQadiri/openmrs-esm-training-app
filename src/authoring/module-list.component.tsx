@@ -1,12 +1,13 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox, IconButton, Modal, Tag } from '@carbon/react';
+import { Button, Checkbox, IconButton, Tag } from '@carbon/react';
 import {
   AddIcon,
   ArrowDownIcon,
   ArrowUpIcon,
   navigate,
   PenIcon,
+  showModal,
   showSnackbar,
   TrashCanIcon,
 } from '@openmrs/esm-framework';
@@ -28,7 +29,7 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
   const { t } = useTranslation();
   const exerciseTypeLabels = useExerciseTypeLabels();
   const [isBusy, setIsBusy] = useState(false);
-  const [moduleToRemove, setModuleToRemove] = useState<EditableModule | null>(null);
+  const isConfirmingRemoval = useRef(false);
   const editorUrl = `${window.spaBase}/training/courses/${courseUuid}/edit`;
 
   const run = async (change: () => Promise<unknown>) => {
@@ -64,6 +65,19 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
     );
   };
 
+  const confirmRemove = (module: EditableModule) => {
+    // A second click or Enter before the dialog takes the focus would stack another dialog and remove the module twice.
+    if (isConfirmingRemoval.current) {
+      return;
+    }
+    isConfirmingRemoval.current = true;
+    showModal(
+      'training-remove-module-modal',
+      { size: 'sm', moduleName: module.display, onRemove: () => run(() => removeModule(courseUuid, module.uuid)) },
+      () => (isConfirmingRemoval.current = false),
+    );
+  };
+
   return (
     <SectionCard title={t('courseContent', 'Course content')}>
       <p className={styles.note}>{t('contentSavesAtOnce', 'Changes to the content are saved as you make them.')}</p>
@@ -72,12 +86,11 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
       ) : (
         <ol className={styles.modules}>
           {modules.map((module, index) => {
-            const name = module.lesson?.name ?? module.exercise?.name;
             const editPath = module.lesson ? `lessons/${module.lesson.uuid}` : `exercises/${module.exercise.uuid}`;
             return (
               <li key={module.uuid} className={styles.module}>
                 <span className={styles.number}>{index + 1}</span>
-                <h3 className={styles.name}>{name}</h3>
+                <h3 className={styles.name}>{module.display}</h3>
                 <div className={styles.tags}>
                   <ModuleTypeTag moduleType={module.moduleType} />
                   {module.exercise && (
@@ -98,7 +111,10 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
                   <IconButton
                     kind="ghost"
                     size="sm"
-                    label={t('editItem', 'Edit {{item}}', { item: name })}
+                    label={t('editItem', 'Edit {{item}}', {
+                      item: module.display,
+                      interpolation: { escapeValue: false },
+                    })}
                     onClick={() => navigate({ to: `${editorUrl}/${editPath}` })}
                   >
                     <PenIcon size={16} />
@@ -106,7 +122,10 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
                   <IconButton
                     kind="ghost"
                     size="sm"
-                    label={t('moveUpItem', 'Move {{item}} up', { item: name })}
+                    label={t('moveUpItem', 'Move {{item}} up', {
+                      item: module.display,
+                      interpolation: { escapeValue: false },
+                    })}
                     disabled={isBusy || index === 0}
                     onClick={() => move(index, -1)}
                   >
@@ -115,7 +134,10 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
                   <IconButton
                     kind="ghost"
                     size="sm"
-                    label={t('moveDownItem', 'Move {{item}} down', { item: name })}
+                    label={t('moveDownItem', 'Move {{item}} down', {
+                      item: module.display,
+                      interpolation: { escapeValue: false },
+                    })}
                     disabled={isBusy || index === modules.length - 1}
                     onClick={() => move(index, 1)}
                   >
@@ -124,9 +146,12 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
                   <IconButton
                     kind="ghost"
                     size="sm"
-                    label={t('removeItem', 'Remove {{item}}', { item: name })}
+                    label={t('removeItem', 'Remove {{item}}', {
+                      item: module.display,
+                      interpolation: { escapeValue: false },
+                    })}
                     disabled={isBusy}
-                    onClick={() => setModuleToRemove(module)}
+                    onClick={() => confirmRemove(module)}
                   >
                     <TrashCanIcon size={16} />
                   </IconButton>
@@ -154,29 +179,6 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
           {t('addExercise', 'Add exercise')}
         </Button>
       </div>
-      <Modal
-        open={Boolean(moduleToRemove)}
-        danger
-        size="sm"
-        modalHeading={t('removeFromCourse', 'Remove {{item}} from the course?', {
-          item: moduleToRemove?.lesson?.name ?? moduleToRemove?.exercise?.name,
-        })}
-        primaryButtonText={t('remove', 'Remove')}
-        secondaryButtonText={t('cancel', 'Cancel')}
-        onRequestClose={() => setModuleToRemove(null)}
-        onRequestSubmit={() => {
-          const { uuid } = moduleToRemove;
-          setModuleToRemove(null);
-          run(() => removeModule(courseUuid, uuid));
-        }}
-      >
-        <p>
-          {t(
-            'removeFromCourseExplanation',
-            'Students no longer see it in this course. Other courses that use it keep it.',
-          )}
-        </p>
-      </Modal>
     </SectionCard>
   );
 };

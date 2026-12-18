@@ -1,18 +1,20 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { type EditableModule, updateModule } from './authoring.resource';
+import { showModal } from '@openmrs/esm-framework';
+import { type EditableModule, removeModule, updateModule } from './authoring.resource';
 import ModuleList from './module-list.component';
 
 vi.mock('./authoring.resource', () => ({ updateModule: vi.fn(), removeModule: vi.fn() }));
 
 const lesson = (uuid: string, sortWeight: number): EditableModule => ({
   uuid,
+  display: `Lesson ${uuid}`,
   moduleType: 'LESSON',
   sortWeight,
   required: true,
-  lesson: { uuid: `lesson-${uuid}`, name: `Lesson ${uuid}` },
+  lesson: { uuid: `lesson-${uuid}` },
 });
 
 describe('ModuleList', () => {
@@ -31,5 +33,40 @@ describe('ModuleList', () => {
       ['c1', 'b', { sortWeight: 2 }],
     ]);
     expect(onChange).toHaveBeenCalled();
+  });
+
+  it('removes a module once the removal is confirmed', async () => {
+    vi.mocked(removeModule).mockResolvedValue(undefined);
+    const onChange = vi.fn();
+    render(<ModuleList courseUuid="c1" modules={[lesson('a', 0), lesson('b', 1)]} onChange={onChange} />);
+
+    await userEvent.click(screen.getAllByRole('button', { name: 'Remove {{item}}' })[1]);
+
+    expect(showModal).toHaveBeenCalledWith(
+      'training-remove-module-modal',
+      expect.objectContaining({ moduleName: 'Lesson b' }),
+      expect.any(Function),
+    );
+    expect(removeModule).not.toHaveBeenCalled();
+
+    const { onRemove } = vi.mocked(showModal).mock.calls[0][1] as { onRemove: () => void };
+    onRemove();
+
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(removeModule).toHaveBeenCalledWith('c1', 'b');
+  });
+
+  it('opens one confirmation at a time', async () => {
+    render(<ModuleList courseUuid="c1" modules={[lesson('a', 0)]} onChange={vi.fn()} />);
+    const removeButton = screen.getByRole('button', { name: 'Remove {{item}}' });
+
+    await userEvent.click(removeButton);
+    await userEvent.click(removeButton);
+    expect(showModal).toHaveBeenCalledTimes(1);
+
+    const onClose = vi.mocked(showModal).mock.calls[0][2];
+    onClose();
+    await userEvent.click(removeButton);
+    expect(showModal).toHaveBeenCalledTimes(2);
   });
 });

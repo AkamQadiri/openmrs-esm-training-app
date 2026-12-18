@@ -3,12 +3,6 @@ import { formatDuration } from '@openmrs/esm-framework';
 import { type CourseModule } from '../types';
 import { formatMinutes, getErrorMessage, getLocalizedText, getResumeModule, isValidUUID, shuffle } from './helpers';
 
-// The framework mock has no formatDuration.
-vi.mock('@openmrs/esm-framework', async (importOriginal) => ({
-  ...(await importOriginal()),
-  formatDuration: vi.fn(),
-}));
-
 describe('getLocalizedText', () => {
   it('returns the text in the current language', () => {
     expect(getLocalizedText('fr', { en: 'Form', fr: 'Formulaire' })).toBe('Formulaire');
@@ -118,7 +112,7 @@ describe('getResumeModule', () => {
 
   it('starts a review of a completed course at the first module', () => {
     const completed = new Set(['m0', 'm1', 'm2']);
-    const enrollment = { lastAccessedModule: { uuid: 'm2' }, completedAt: '2026-12-18T10:00:00.000+0000' };
+    const enrollment = { lastAccessedModule: { uuid: 'm2' }, dateCompleted: '2026-12-18T10:00:00.000+0000' };
     expect(getResumeModule(modules, enrollment, completed, completed)).toBe(modules[0]);
   });
 

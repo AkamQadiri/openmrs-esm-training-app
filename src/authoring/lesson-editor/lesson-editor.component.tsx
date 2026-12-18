@@ -10,6 +10,7 @@ import {
   addModule,
   type EditableLesson,
   type EditableModule,
+  nextSortWeight,
   saveLesson,
   useEditableCourse,
   useEditableLesson,
@@ -71,8 +72,12 @@ const LessonForm: React.FC<LessonFormProps> = ({ courseUuid, modules, lesson, on
       // A retry after a failure updates the lesson instead of creating another, and adds its module only once.
       setDraft((current) => ({ ...current, uuid: data.uuid }));
       if (!lesson && !moduleAdded.current) {
-        const sortWeight = Math.max(-1, ...modules.map((module) => module.sortWeight)) + 1;
-        await addModule(courseUuid, { moduleType: 'LESSON', lesson: data.uuid, sortWeight, required: true });
+        await addModule(courseUuid, {
+          moduleType: 'LESSON',
+          lesson: data.uuid,
+          sortWeight: nextSortWeight(modules),
+          required: true,
+        });
         moduleAdded.current = true;
       }
       await onSaved();

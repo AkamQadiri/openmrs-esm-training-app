@@ -1,6 +1,7 @@
 @use '@carbon/layout';
 @use '@carbon/type';
 @use '@openmrs/esm-styleguide/src/vars' as *;
+@use '../../mixins';
 
 // As wide as the course's module pages, which have the course outline where the overview has its action column.
 .overviewContainer {
@@ -128,23 +129,7 @@
 }
 
 .moduleLink {
-  text-decoration: none;
-
-  // Stretches the link over the whole row, so the row is the click target.
-  &::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-  }
-
-  &:focus {
-    outline: none;
-  }
-
-  &:focus::after {
-    outline: 2px solid $interactive-01;
-    outline-offset: -2px;
-  }
+  @include mixins.stretched-link;
 }
 
 .moduleDetails {
@@ -178,23 +163,13 @@
 }
 
 // The icon is taller than the name, so it spans the name and the tags instead of making the first line taller.
-.completedIcon,
-.startedIcon,
-.lockedIcon {
+.statusIcon {
   grid-area: 1 / 4 / span 2;
-}
-
-.startedIcon {
-  color: $interactive-01;
 }
 
 // A bar on the left edge marks the module that Continue course opens.
 .upNext {
   box-shadow: inset 3px 0 0 $brand-01;
-}
-
-.completedIcon {
-  color: $support-02;
 }
 
 .moduleList .locked {
@@ -205,10 +180,6 @@
   .moduleDescription {
     color: $text-03;
   }
-}
-
-.lockedIcon {
-  color: $text-03;
 }
 
 :global(.omrs-breakpoint-lt-tablet) .moduleList {

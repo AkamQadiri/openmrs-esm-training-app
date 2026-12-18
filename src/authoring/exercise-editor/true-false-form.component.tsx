@@ -3,9 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { RadioButton, RadioButtonGroup } from '@carbon/react';
 import { type TrueFalseContent } from '../../types';
 import LocalizedTextInput from '../localized-text-input.component';
-import { type ExerciseFormProps } from './exercise-content';
+import { type ExerciseTypeFormProps } from './exercise-content';
 
-type TrueFalseFormProps = ExerciseFormProps<TrueFalseContent, { correctAnswer: boolean }>;
+type TrueFalseFormProps = ExerciseTypeFormProps<TrueFalseContent, { correctAnswer: boolean }>;
 
 const TrueFalseForm: React.FC<TrueFalseFormProps> = ({ id, content, validation, onChange }) => {
   const { t } = useTranslation();

@@ -9,7 +9,7 @@ import {
   type MultipleChoiceContent,
   type OrderingContent,
 } from '../../types';
-import { type ExerciseFormProps } from './exercise-content';
+import { type ExerciseTypeFormProps } from './exercise-content';
 import FillInBlankForm, { hasAnswerForEveryBlank, withAnswersForBlanks } from './fill-in-blank-form.component';
 import { createExerciseContent } from './exercise-content';
 import { hasEncounterTypeAndDescription } from './form-creation-form.component';
@@ -21,7 +21,7 @@ import { withItemsInAnswerOrder } from './ordering-form.component';
 const removeButtons = () => screen.getAllByRole('button', { name: 'Remove {{item}}' });
 
 /** Renders a form with its own state, and returns what the form last reported. */
-function showForm<C, V>(Form: React.FC<ExerciseFormProps<C, V>>, content: C, validation: V) {
+function showForm<C, V>(Form: React.FC<ExerciseTypeFormProps<C, V>>, content: C, validation: V) {
   const latest = { content, validation };
   const Host = () => {
     const [state, setState] = useState(latest);

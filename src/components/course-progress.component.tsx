@@ -5,7 +5,7 @@ import { type CourseDetail, type CourseEnrollment } from '../types';
 
 interface CourseProgressProps {
   /** The student's enrollment in the course, or their course detail from the analytics; none if not enrolled. */
-  enrollment: Pick<CourseEnrollment | CourseDetail, 'progressPercentage' | 'completedAt'> | undefined;
+  enrollment: Pick<CourseEnrollment | CourseDetail, 'progressPercentage' | 'dateCompleted'> | undefined;
   className?: string;
 }
 
@@ -17,7 +17,7 @@ const CourseProgress: React.FC<CourseProgressProps> = ({ enrollment, className }
     return null;
   }
 
-  if (enrollment.completedAt != null) {
+  if (enrollment.dateCompleted != null) {
     return (
       <ProgressBar
         className={className}

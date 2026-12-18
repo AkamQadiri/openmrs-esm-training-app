@@ -5,9 +5,9 @@ import { type CourseEnrollment, type CourseModule } from '../../types';
 import CourseOutline from './course-outline.component';
 
 const modules = [
-  { uuid: 'm0', moduleType: 'LESSON', lesson: { uuid: 'l0', name: 'Basics' }, required: true },
-  { uuid: 'm1', moduleType: 'EXERCISE', exercise: { uuid: 'e1', name: 'Quiz' }, required: true },
-  { uuid: 'm2', moduleType: 'LESSON', lesson: { uuid: 'l2', name: 'Wrap-up' }, required: true },
+  { uuid: 'm0', display: 'Basics', moduleType: 'LESSON', lesson: { uuid: 'l0', name: 'Basics' }, required: true },
+  { uuid: 'm1', display: 'Quiz', moduleType: 'EXERCISE', exercise: { uuid: 'e1', name: 'Quiz' }, required: true },
+  { uuid: 'm2', display: 'Wrap-up', moduleType: 'LESSON', lesson: { uuid: 'l2', name: 'Wrap-up' }, required: true },
 ] as Array<CourseModule>;
 const enrollment = { uuid: 'enrollment-uuid', progressPercentage: 33 } as CourseEnrollment;
 

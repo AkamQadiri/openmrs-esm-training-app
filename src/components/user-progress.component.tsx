@@ -26,12 +26,12 @@ const UserProgress: React.FC<UserProgressProps> = ({ userAnalytics, linkCourses 
   const headers = [
     { key: 'courseName', header: t('courseName', 'Course name') },
     { key: 'progress', header: t('progress', 'Progress') },
-    { key: 'enrolledAt', header: t('enrolledDate', 'Enrolled date') },
-    { key: 'lastAccessedAt', header: t('lastAccessed', 'Last accessed') },
-    { key: 'completedAt', header: t('completedDate', 'Completed date') },
+    { key: 'dateEnrolled', header: t('enrolledDate', 'Enrolled date') },
+    { key: 'dateLastAccessed', header: t('lastAccessed', 'Last accessed') },
+    { key: 'dateCompleted', header: t('completedDate', 'Completed date') },
   ];
 
-  const rows = (userAnalytics.courseDetails ?? []).map((detail) => ({
+  const rows = userAnalytics.courseDetails.map((detail) => ({
     id: detail.courseUuid,
     courseName: linkCourses ? (
       <ConfigurableLink to={`${window.spaBase}/training/courses/${detail.courseUuid}`} className={styles.courseLink}>
@@ -41,9 +41,9 @@ const UserProgress: React.FC<UserProgressProps> = ({ userAnalytics, linkCourses 
       detail.courseName
     ),
     progress: <CourseProgress enrollment={detail} />,
-    enrolledAt: formatOptionalDate(detail.enrolledAt),
-    lastAccessedAt: formatOptionalDate(detail.lastAccessedAt),
-    completedAt: formatOptionalDate(detail.completedAt),
+    dateEnrolled: formatOptionalDate(detail.dateEnrolled),
+    dateLastAccessed: formatOptionalDate(detail.dateLastAccessed),
+    dateCompleted: formatOptionalDate(detail.dateCompleted),
   }));
 
   return (
@@ -51,13 +51,10 @@ const UserProgress: React.FC<UserProgressProps> = ({ userAnalytics, linkCourses 
       <dl className={styles.statisticsGrid}>
         <StatisticTile
           label={t('totalCoursesEnrolled', 'Total courses enrolled')}
-          value={userAnalytics.totalCoursesEnrolled ?? 0}
+          value={userAnalytics.totalCoursesEnrolled}
         />
-        <StatisticTile label={t('coursesCompleted', 'Courses completed')} value={userAnalytics.coursesCompleted ?? 0} />
-        <StatisticTile
-          label={t('coursesInProgress', 'Courses in progress')}
-          value={userAnalytics.coursesInProgress ?? 0}
-        />
+        <StatisticTile label={t('coursesCompleted', 'Courses completed')} value={userAnalytics.coursesCompleted} />
+        <StatisticTile label={t('coursesInProgress', 'Courses in progress')} value={userAnalytics.coursesInProgress} />
       </dl>
 
       {rows.length > 0 ? (

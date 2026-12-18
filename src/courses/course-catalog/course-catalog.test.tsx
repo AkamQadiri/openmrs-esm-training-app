@@ -17,7 +17,7 @@ const courses = [
   { uuid: 'c3', name: 'New course', published: false },
 ] as Array<Course>;
 const enrollments = [
-  { uuid: 'n1', course: { uuid: 'c1' }, progressPercentage: 100, completedAt: '2026-12-01T10:00:00.000+0000' },
+  { uuid: 'n1', course: { uuid: 'c1' }, progressPercentage: 100, dateCompleted: '2026-12-01T10:00:00.000+0000' },
   { uuid: 'n2', course: { uuid: 'c2' }, progressPercentage: 0 },
 ] as Array<CourseEnrollment>;
 
@@ -59,10 +59,9 @@ describe('CourseCatalog', () => {
         (course) =>
           ({
             uuid: `n-${course.uuid}`,
-            display: course.name,
             course,
             progressPercentage: 100,
-            completedAt: '2026-12-01T10:00:00.000+0000',
+            dateCompleted: '2026-12-01T10:00:00.000+0000',
           }) as CourseEnrollment,
       ),
     );

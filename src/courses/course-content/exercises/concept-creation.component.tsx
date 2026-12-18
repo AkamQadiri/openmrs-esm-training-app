@@ -7,7 +7,7 @@ import { type ConceptCreationContent, type ConceptCreationResponse, type Localiz
 import { getLocalizedText } from '../../../utils/helpers';
 import RequirementField from './requirement-field.component';
 import UuidInput from './uuid-input.component';
-import styles from './concept-creation.scss';
+import styles from './requirements.scss';
 
 interface ConceptCreationProps {
   content: ConceptCreationContent;

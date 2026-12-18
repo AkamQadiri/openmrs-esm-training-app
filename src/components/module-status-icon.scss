@@ -1,0 +1,13 @@
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+.locked {
+  color: $text-03;
+}
+
+.completed {
+  color: $support-02;
+}
+
+.started {
+  color: $interactive-01;
+}

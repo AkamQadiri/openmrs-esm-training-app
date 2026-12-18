@@ -22,11 +22,13 @@ export interface EditableCourse {
 
 export interface EditableModule {
   uuid: string;
+  /** The name of the module's lesson or exercise. */
+  display: string;
   moduleType: ModuleType;
   sortWeight: number;
   required: boolean;
-  lesson?: { uuid: string; name: string };
-  exercise?: { uuid: string; name: string; exerciseType: ExerciseType };
+  lesson?: { uuid: string };
+  exercise?: { uuid: string; exerciseType: ExerciseType };
 }
 
 export interface EditableLesson {
@@ -50,7 +52,7 @@ export interface EditableExercise {
 
 const courseRepresentation =
   'custom:(uuid,names,descriptions,estimatedMinutes,published,version,' +
-  'modules:(uuid,moduleType,sortWeight,required,lesson:(uuid,name),exercise:(uuid,name,exerciseType)))';
+  'modules:(uuid,display,moduleType,sortWeight,required,lesson:(uuid),exercise:(uuid,exerciseType)))';
 
 export function useEditableCourse(courseUuid: string | undefined) {
   const url = courseUuid ? `${restBaseUrl}/training/course/${courseUuid}?v=${courseRepresentation}` : null;
@@ -95,9 +97,14 @@ export function saveExercise(exercise: EditableExercise) {
   return save('exercise', exercise);
 }
 
+/** The sort weight that puts a new module after every module of the course. */
+export function nextSortWeight(modules: EditableModule[]) {
+  return Math.max(-1, ...modules.map((module) => module.sortWeight)) + 1;
+}
+
 export function addModule(
   courseUuid: string,
-  module: Omit<EditableModule, 'uuid' | 'lesson' | 'exercise'> & {
+  module: Omit<EditableModule, 'uuid' | 'display' | 'lesson' | 'exercise'> & {
     lesson?: string;
     exercise?: string;
   },

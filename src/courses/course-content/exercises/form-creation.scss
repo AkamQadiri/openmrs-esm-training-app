@@ -2,39 +2,6 @@
 @use '@carbon/type';
 @use '@openmrs/esm-styleguide/src/vars' as *;
 
-.requirementsList {
-  display: flex;
-  flex-direction: column;
-  gap: layout.$spacing-04;
-}
-
-.helpSection {
-  background-color: $ui-01;
-
-  h3 {
-    @include type.type-style('heading-compact-02');
-    margin-top: layout.$spacing-05;
-
-    &:first-child {
-      margin-top: 0;
-    }
-  }
-
-  ol {
-    list-style: decimal;
-    padding-left: layout.$spacing-06;
-    margin-top: layout.$spacing-03;
-
-    li {
-      margin-bottom: layout.$spacing-02;
-    }
-  }
-
-  p {
-    margin-top: layout.$spacing-03;
-  }
-}
-
 // Pages hold their sections and sections their questions, each with its own fields as a description list. Each
 // page has the space above it of a group of fields, which the margin adds to the exercise's own gap.
 .pages {

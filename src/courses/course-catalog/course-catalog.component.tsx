@@ -32,7 +32,7 @@ function getProgress(enrollment: CourseEnrollment | undefined): ProgressFilter {
   if (!enrollment) {
     return 'notStarted';
   }
-  return enrollment.completedAt != null ? 'completed' : 'inProgress';
+  return enrollment.dateCompleted != null ? 'completed' : 'inProgress';
 }
 
 const CourseCatalog: React.FC = () => {

@@ -3,14 +3,14 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@carbon/react';
 import { ArrowRightIcon, navigate, showSnackbar } from '@openmrs/esm-framework';
 import { completeModule } from '../../resources/enrollment.resource';
-import { type CourseEnrollment, type CourseModule, type CourseStructure } from '../../types';
+import { type CourseEnrollment, type CourseModule } from '../../types';
 import { getErrorMessage, getModuleUrl } from '../../utils/helpers';
 import styles from './course-navigation.scss';
 
 interface CourseNavigationProps {
   courseUuid: string;
   currentModule: CourseModule | undefined;
-  courseStructure: CourseStructure;
+  modules: CourseModule[];
   enrollment: CourseEnrollment;
   completedModuleUuids: Set<string>;
   mutateEnrollment: () => Promise<unknown>;
@@ -19,7 +19,7 @@ interface CourseNavigationProps {
 const CourseNavigation: React.FC<CourseNavigationProps> = ({
   courseUuid,
   currentModule,
-  courseStructure,
+  modules,
   enrollment,
   completedModuleUuids,
   mutateEnrollment,
@@ -27,7 +27,6 @@ const CourseNavigation: React.FC<CourseNavigationProps> = ({
   const { t } = useTranslation();
   const [isCompleting, setIsCompleting] = useState(false);
 
-  const modules = courseStructure?.modules ?? [];
   const currentIndex = currentModule ? modules.indexOf(currentModule) : -1;
   const previousModule = currentIndex > 0 ? modules[currentIndex - 1] : null;
   const nextModule = currentIndex !== -1 ? modules[currentIndex + 1] : null;
@@ -49,6 +48,7 @@ const CourseNavigation: React.FC<CourseNavigationProps> = ({
         title: t('courseNotComplete', 'Complete the remaining modules to finish the course'),
         subtitle: t('incompleteModules', 'Not completed: {{modules}}', {
           modules: incompleteCountedModules.map((module) => module.display).join(', '),
+          interpolation: { escapeValue: false },
         }),
         kind: 'warning',
       });

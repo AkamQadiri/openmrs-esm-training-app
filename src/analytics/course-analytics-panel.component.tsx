@@ -9,6 +9,7 @@ import { type CourseAnalytics } from '../types';
 import { useExerciseTypeLabels } from '../utils/exercise-types';
 import { formatMinutes } from '../utils/helpers';
 import CourseStudents from './course-students.component';
+import panelStyles from './analytics-panel.scss';
 import styles from './course-analytics-panel.scss';
 
 const CourseAnalyticsPanel: React.FC = () => {
@@ -41,12 +42,12 @@ const CourseAnalyticsPanel: React.FC = () => {
   }
 
   return (
-    <section className={styles.panel}>
+    <section className={panelStyles.panel}>
       {/* The layer gives the field the white background it needs on the gray page. */}
       <Layer>
         <Select
           id="course-select"
-          className={styles.filter}
+          className={panelStyles.filter}
           labelText={t('selectCourse', 'Select course')}
           value={courseUuid}
           onChange={(event) => setSelectedCourseUuid(event.target.value)}
@@ -73,7 +74,7 @@ function formatRating(value: number) {
 
 const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ courseAnalytics }) => {
   const { t } = useTranslation();
-  const { moduleStatistics = [], feedbackSummary } = courseAnalytics;
+  const { moduleStatistics, feedbackSummary } = courseAnalytics;
   const moduleStatisticsTitle = t('moduleStatistics', 'Module statistics');
   const feedbackSummaryTitle = t('feedbackSummary', 'Feedback summary');
   const exerciseTypeLabels: Record<string, string> = useExerciseTypeLabels();
@@ -138,7 +139,7 @@ const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ cour
         <EmptyCard headerTitle={moduleStatisticsTitle} displayText={t('modulesLowercase', 'modules')} />
       )}
 
-      {feedbackSummary?.totalResponses > 0 ? (
+      {feedbackSummary.totalResponses > 0 ? (
         <SectionCard title={feedbackSummaryTitle} padded>
           <dl className={styles.statisticsGrid}>
             <StatisticTile label={t('totalResponses', 'Total responses')} value={feedbackSummary.totalResponses} />
@@ -160,7 +161,7 @@ const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ cour
             />
           </dl>
 
-          {feedbackSummary.comments?.length > 0 && (
+          {feedbackSummary.comments.length > 0 && (
             <section className={styles.comments}>
               <h5>{t('comments', 'Comments')}</h5>
               <ul>

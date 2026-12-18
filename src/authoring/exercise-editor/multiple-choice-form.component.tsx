@@ -4,12 +4,12 @@ import { RadioButton } from '@carbon/react';
 import { type MultipleChoiceContent } from '../../types';
 import ListEditor from '../list-editor.component';
 import LocalizedTextInput from '../localized-text-input.component';
-import { type ExerciseFormProps, nextLetterId } from './exercise-content';
+import { type ExerciseTypeFormProps, nextLetterId } from './exercise-content';
 
 /** The most options the multiple choice schema allows. */
 const MAX_OPTIONS = 10;
 
-type MultipleChoiceFormProps = ExerciseFormProps<MultipleChoiceContent, { correctAnswer: string }>;
+type MultipleChoiceFormProps = ExerciseTypeFormProps<MultipleChoiceContent, { correctAnswer: string }>;
 
 const MultipleChoiceForm: React.FC<MultipleChoiceFormProps> = ({ id, content, validation, onChange }) => {
   const { t } = useTranslation();

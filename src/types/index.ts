@@ -5,4 +5,4 @@ export * from './enrollment';
 export * from './exercise';
 export * from './lesson';
 export * from './localization';
-export * from './user';
+export * from './student';

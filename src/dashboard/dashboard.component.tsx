@@ -10,9 +10,9 @@ import styles from './dashboard.scss';
 
 /** The courses in progress, the one the student opened last (or enrolled in last, if they opened none) first. */
 function getCoursesInProgress(courseDetails: Array<CourseDetail>) {
-  const lastActivity = (detail: CourseDetail) => detail.lastAccessedAt ?? detail.enrolledAt;
+  const lastActivity = (detail: CourseDetail) => detail.dateLastAccessed ?? detail.dateEnrolled;
   return courseDetails
-    .filter((detail) => detail.completedAt == null)
+    .filter((detail) => detail.dateCompleted == null)
     .sort((a, b) => lastActivity(b) - lastActivity(a))
     .map((detail) => detail.courseUuid);
 }
@@ -28,7 +28,7 @@ const Dashboard: React.FC = () => {
   } else if (error) {
     content = <ErrorState headerTitle={title} error={error} />;
   } else if (userAnalytics) {
-    const coursesInProgress = getCoursesInProgress(userAnalytics.courseDetails ?? []);
+    const coursesInProgress = getCoursesInProgress(userAnalytics.courseDetails);
     content = (
       <>
         {coursesInProgress.length > 0 && <ContinueLearning courseUuids={coursesInProgress} />}

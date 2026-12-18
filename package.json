@@ -6,6 +6,7 @@
   "browser": "dist/openmrs-esm-training-app.js",
   "main": "src/index.ts",
   "source": true,
+  "files": ["dist", "src", "translations"],
   "scripts": {
     "start": "openmrs develop",
     "serve": "rspack serve --mode=development",

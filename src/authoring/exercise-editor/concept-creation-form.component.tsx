@@ -4,10 +4,10 @@ import { Checkbox, NumberInput, Select, SelectItem, TextInput } from '@carbon/re
 import { type ConceptCreationContent, type ConceptRequirements, type LocalizedText } from '../../types';
 import ListEditor from '../list-editor.component';
 import LocalizedTextInput from '../localized-text-input.component';
-import { type ExerciseFormProps } from './exercise-content';
+import { type ExerciseTypeFormProps } from './exercise-content';
 import styles from '../editor-page.scss';
 
-type ConceptCreationFormProps = ExerciseFormProps<ConceptCreationContent>;
+type ConceptCreationFormProps = ExerciseTypeFormProps<ConceptCreationContent>;
 type NumericProperties = NonNullable<ConceptRequirements['numericProperties']>;
 
 const datatypes = ['Numeric', 'Coded', 'Text', 'N/A', 'Document', 'Date', 'Time', 'Datetime', 'Boolean', 'Complex'];
@@ -49,7 +49,7 @@ function withoutEmpty<T extends object>(value: T): T {
  */
 const ConceptCreationForm: React.FC<ConceptCreationFormProps> = ({ id, content, onChange }) => {
   const { t } = useTranslation();
-  const requirements = content.requirements ?? {};
+  const requirements = content.requirements;
   const name = requirements.name ?? {};
   const numeric = requirements.numericProperties ?? {};
   const change = (changes: Partial<ConceptRequirements>) =>
@@ -59,15 +59,15 @@ const ConceptCreationForm: React.FC<ConceptCreationFormProps> = ({ id, content, 
   const changeNumeric = (changes: Partial<NumericProperties>) =>
     change({ numericProperties: withoutEmpty({ ...numeric, ...changes }) });
   const limitLabels: Record<string, string> = {
-    lowAbsolute: t('lowAbsolute', 'Absolute low'),
-    lowCritical: t('lowCritical', 'Critical low'),
-    lowNormal: t('lowNormal', 'Normal low'),
-    hiNormal: t('hiNormal', 'Normal high'),
-    hiCritical: t('hiCritical', 'Critical high'),
-    hiAbsolute: t('hiAbsolute', 'Absolute high'),
+    lowAbsolute: t('absoluteLow', 'Absolute low'),
+    lowCritical: t('criticalLow', 'Critical low'),
+    lowNormal: t('normalLow', 'Normal low'),
+    hiNormal: t('normalHigh', 'Normal high'),
+    hiCritical: t('criticalHigh', 'Critical high'),
+    hiAbsolute: t('absoluteHigh', 'Absolute high'),
   };
 
-  const textList = (key: 'synonyms' | 'searchTerms', label: string, itemLabel: string) => (
+  const textList = (key: 'synonyms' | 'searchTerms', label: string, itemLabel: (number: number) => string) => (
     <fieldset>
       <legend className="cds--label">{label}</legend>
       <ListEditor<LocalizedText>
@@ -75,12 +75,12 @@ const ConceptCreationForm: React.FC<ConceptCreationFormProps> = ({ id, content, 
         onChange={(items) => changeName({ [key]: items })}
         createItem={() => ({})}
         addLabel={t('addListItem', 'Add item')}
-        itemLabel={(index) => `${itemLabel} ${index + 1}`}
+        itemLabel={(index) => itemLabel(index + 1)}
       >
         {(item, onItemChange, index) => (
           <LocalizedTextInput
             id={`${id}-${key}-${index}`}
-            labelText={`${itemLabel} ${index + 1}`}
+            labelText={itemLabel(index + 1)}
             value={item}
             onChange={onItemChange}
           />
@@ -89,7 +89,7 @@ const ConceptCreationForm: React.FC<ConceptCreationFormProps> = ({ id, content, 
     </fieldset>
   );
 
-  const conceptList = (key: 'codedProperties' | 'setMembers', label: string, itemLabel: string) => (
+  const conceptList = (key: 'codedProperties' | 'setMembers', label: string, itemLabel: (number: number) => string) => (
     <fieldset>
       <legend className="cds--label">{label}</legend>
       <ListEditor
@@ -97,12 +97,12 @@ const ConceptCreationForm: React.FC<ConceptCreationFormProps> = ({ id, content, 
         onChange={(items) => change({ [key]: items })}
         createItem={() => ({ conceptName: {} })}
         addLabel={t('addListItem', 'Add item')}
-        itemLabel={(index) => `${itemLabel} ${index + 1}`}
+        itemLabel={(index) => itemLabel(index + 1)}
       >
         {(item, onItemChange, index) => (
           <LocalizedTextInput
             id={`${id}-${key}-${index}`}
-            labelText={`${itemLabel} ${index + 1}`}
+            labelText={itemLabel(index + 1)}
             value={item.conceptName}
             onChange={(conceptName) => onItemChange({ conceptName })}
           />
@@ -146,8 +146,10 @@ const ConceptCreationForm: React.FC<ConceptCreationFormProps> = ({ id, content, 
           onChange={(shortName) => changeName({ shortName })}
         />
       </div>
-      {textList('synonyms', t('synonymsLabel', 'Synonyms'), t('synonym', 'Synonym'))}
-      {textList('searchTerms', t('searchTermsLabel', 'Search terms'), t('searchTerm', 'Search term'))}
+      {textList('synonyms', t('synonymsLabel', 'Synonyms'), (number) => t('synonym', 'Synonym {{number}}', { number }))}
+      {textList('searchTerms', t('searchTermsLabel', 'Search terms'), (number) =>
+        t('searchTerm', 'Search term {{number}}', { number }),
+      )}
       <LocalizedTextInput
         id={`${id}-description`}
         labelText={t('description', 'Description')}
@@ -158,7 +160,7 @@ const ConceptCreationForm: React.FC<ConceptCreationFormProps> = ({ id, content, 
       <div className={styles.row}>
         <TextInput
           id={`${id}-class`}
-          labelText={t('conceptClassLabel', 'Class')}
+          labelText={t('class', 'Class')}
           helperText={t('conceptClassHelper', 'Such as Finding, Diagnosis or Test')}
           value={requirements.class ?? ''}
           onChange={(event) => change({ class: event.target.value })}
@@ -219,24 +221,28 @@ const ConceptCreationForm: React.FC<ConceptCreationFormProps> = ({ id, content, 
           />
           <Checkbox
             id={`${id}-decimal`}
-            labelText={t('allowDecimal', 'Allows decimals')}
+            labelText={t('allowDecimal', 'Allow decimal')}
             checked={numeric.allowDecimal ?? false}
             onChange={(_, { checked }) => changeNumeric({ allowDecimal: checked })}
           />
         </fieldset>
       )}
       {requirements.datatype === 'Coded' &&
-        conceptList('codedProperties', t('answersLabel', 'Answers'), t('answer', 'Answer'))}
+        conceptList('codedProperties', t('answersLabel', 'Answers'), (number) =>
+          t('answer', 'Answer {{number}}', { number }),
+        )}
       <Checkbox
         id={`${id}-is-set`}
-        labelText={t('isSet', 'Is a set')}
+        labelText={t('isSet', 'Is set')}
         checked={requirements.isSet ?? false}
         onChange={(_, { checked }) =>
           change({ isSet: checked || undefined, setMembers: checked ? requirements.setMembers : undefined })
         }
       />
       {requirements.isSet &&
-        conceptList('setMembers', t('setMembersLabel', 'Set members'), t('setMember', 'Set member'))}
+        conceptList('setMembers', t('setMembersLabel', 'Set members'), (number) =>
+          t('setMember', 'Set member {{number}}', { number }),
+        )}
       <fieldset>
         <legend className="cds--label">{t('mappingsLabel', 'Mappings')}</legend>
         <ListEditor
@@ -244,7 +250,7 @@ const ConceptCreationForm: React.FC<ConceptCreationFormProps> = ({ id, content, 
           onChange={(mappings) => change({ mappings })}
           createItem={() => ({ relationship: 'SAME-AS', source: '', code: '' })}
           addLabel={t('addMapping', 'Add mapping')}
-          itemLabel={(index) => t('mappingNumber', 'Mapping {{number}}', { number: index + 1 })}
+          itemLabel={(index) => t('mapping', 'Mapping {{number}}', { number: index + 1 })}
         >
           {(mapping, onMappingChange, index) => (
             <div className={styles.row}>

@@ -44,5 +44,11 @@
       "order": 3,
       "privileges": "Manage Training Courses"
     }
+  ],
+  "modals": [
+    {
+      "name": "training-remove-module-modal",
+      "component": "removeModuleModal"
+    }
   ]
 }

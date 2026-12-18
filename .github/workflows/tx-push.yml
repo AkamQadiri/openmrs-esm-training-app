@@ -1,7 +1,7 @@
 on:
   workflow_dispatch:
   push:
-    branches: [master]
+    branches: [main]
 
 name: "Update Transifex on Push"
 
@@ -16,7 +16,7 @@ jobs:
 
     steps:
       - uses: actions/checkout@v6
-      - name: 📥 Push source file using transifex client
+      - name: Push source file using transifex client
         uses: transifex/cli-action@v2
         with:
           token: ${{ secrets.TRANSIFEX_TOKEN }}

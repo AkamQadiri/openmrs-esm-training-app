@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ButtonSet, InlineLoading, Modal } from '@carbon/react';
-import { View } from '@carbon/react/icons';
-import { ArrowLeftIcon, navigate } from '@openmrs/esm-framework';
+import { ArrowLeftIcon, navigate, ViewIcon } from '@openmrs/esm-framework';
 import { ContentLanguageProvider } from '../utils/content-language';
-import { EditingLanguageProvider, LanguageSwitcher } from './editing-language';
+import { EditingLanguageProvider, LanguageSwitcher } from './editing-language.component';
 import styles from './editor-page.scss';
 
 interface EditorPageProps {
@@ -57,7 +56,7 @@ const EditorPage: React.FC<EditorPageProps> = ({
           <div className={styles.headerActions}>
             <LanguageSwitcher language={language} onChange={setLanguage} />
             {renderPreview && (
-              <Button kind="tertiary" size="md" renderIcon={View} onClick={() => setIsPreviewOpen(true)}>
+              <Button kind="tertiary" size="md" renderIcon={ViewIcon} onClick={() => setIsPreviewOpen(true)}>
                 {t('preview', 'Preview')}
               </Button>
             )}

@@ -4,6 +4,7 @@ import { Tile, Button } from '@carbon/react';
 import { navigate } from '@openmrs/esm-framework';
 import { CourseProgress, CourseTags, DurationDisplay } from '../../components';
 import { type CourseEnrollment, type Course } from '../../types';
+import { getCourseActionLabel } from '../../utils/helpers';
 import styles from './course-card.scss';
 
 interface CourseCardProps {
@@ -35,13 +36,7 @@ const CourseCard: React.FC<CourseCardProps> = ({ course, enrollment }) => {
             <CourseProgress enrollment={enrollment} />
           </div>
           <Button kind="primary" size="sm" onClick={handleViewCourse}>
-            {enrollment
-              ? enrollment.completedAt
-                ? t('reviewCourse', 'Review course')
-                : enrollment.progressPercentage > 0
-                  ? t('continueCourse', 'Continue course')
-                  : t('startCourse', 'Start course')
-              : t('viewCourse', 'View course')}
+            {enrollment ? getCourseActionLabel(t, enrollment) : t('viewCourse', 'View course')}
           </Button>
         </footer>
       </Tile>

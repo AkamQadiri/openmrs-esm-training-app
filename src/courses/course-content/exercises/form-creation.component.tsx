@@ -7,6 +7,7 @@ import { type FormCreationContent, type FormCreationResponse, type LocalizedText
 import { getLocalizedText } from '../../../utils/helpers';
 import RequirementField from './requirement-field.component';
 import UuidInput from './uuid-input.component';
+import requirementStyles from './requirements.scss';
 import styles from './form-creation.scss';
 
 interface FormCreationProps {
@@ -35,7 +36,7 @@ const FormCreation: React.FC<FormCreationProps> = ({
     <>
       <h2>{t('requirements', 'Requirements')}</h2>
 
-      <dl className={styles.requirementsList}>
+      <dl className={requirementStyles.requirementsList}>
         {/* The username keeps each student's form name unique. */}
         <RequirementField
           label={t('name', 'Name')}
@@ -154,7 +155,7 @@ const FormCreation: React.FC<FormCreationProps> = ({
         </ol>
       )}
 
-      <Accordion className={styles.helpSection}>
+      <Accordion className={requirementStyles.helpSection}>
         <AccordionItem title={t('help', 'Help')}>
           <h3>{t('howToNavigateFormBuilder', 'How to navigate to the form builder page')}</h3>
           <ol>

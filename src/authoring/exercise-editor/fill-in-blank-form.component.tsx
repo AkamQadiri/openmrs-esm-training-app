@@ -1,17 +1,18 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Select, SelectItem } from '@carbon/react';
+import { blankPattern } from '../../courses/course-content/exercises/fill-in-blank.component';
 import { type FillInBlankContent, type LocalizedText } from '../../types';
 import ListEditor from '../list-editor.component';
 import LocalizedTextInput from '../localized-text-input.component';
-import { type ExerciseFormProps } from './exercise-content';
+import { type ExerciseTypeFormProps } from './exercise-content';
 
 type Answers = { correctAnswers: Record<string, string> };
-type FillInBlankFormProps = ExerciseFormProps<FillInBlankContent, Answers>;
+type FillInBlankFormProps = ExerciseTypeFormProps<FillInBlankContent, Answers>;
 
 /** The blank ids in the English text, which marks each blank as {1}, {2} and so on. */
 function getBlankIds(content: FillInBlankContent) {
-  return [...new Set([...(content.text?.en ?? '').matchAll(/\{([1-9][0-9]*)\}/g)].map((match) => match[1]))];
+  return [...new Set([...(content.text?.en ?? '').matchAll(blankPattern)].map((match) => match[1]))];
 }
 
 /** Whether every blank in the text has an answer. A blank without one is not graded, so any answer would pass. */

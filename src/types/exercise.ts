@@ -25,7 +25,7 @@ export interface ExerciseFeedback {
 
 export interface ExerciseAttempt {
   uuid: string;
-  exercise: Exercise;
+  exercise: Pick<Exercise, 'uuid'>;
   correct?: boolean;
   status: ExerciseAttemptStatus;
   /** The exercise's message for a correct or incorrect answer, once the attempt is completed. */

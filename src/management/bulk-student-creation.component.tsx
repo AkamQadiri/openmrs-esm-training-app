@@ -23,7 +23,7 @@ const BulkStudentCreation: React.FC = () => {
   const config = useConfig<Config>();
 
   const [file, setFile] = useState<StudentFile | null>(null);
-  const [createdCount, setCreatedCount] = useState<number | null>(null);
+  const [sentCount, setSentCount] = useState<number | null>(null);
   const [results, setResults] = useState<StudentCreationResult[] | null>(null);
 
   const readFile = async (selected: File | undefined) => {
@@ -63,8 +63,8 @@ const BulkStudentCreation: React.FC = () => {
 
   const createStudents = async () => {
     const readyRows = file.rows.filter((row) => row.errors.length === 0);
-    const created: StudentCreationResult[] = [];
-    setCreatedCount(0);
+    const sent: StudentCreationResult[] = [];
+    setSentCount(0);
     for (const { row, student } of readyRows) {
       try {
         await createStudent(
@@ -72,18 +72,18 @@ const BulkStudentCreation: React.FC = () => {
           student.password || config.defaultStudentPassword,
           config.defaultStudentLocationUuid,
         );
-        created.push({ row, student });
+        sent.push({ row, student });
       } catch (error) {
-        created.push({
+        sent.push({
           row,
           student,
           error: getErrorMessage(error, t('unexpectedError', 'An unexpected error occurred')),
         });
       }
-      setCreatedCount(created.length);
+      setSentCount(sent.length);
     }
-    setResults(created);
-    setCreatedCount(null);
+    setResults(sent);
+    setSentCount(null);
   };
 
   const startOver = () => {
@@ -101,7 +101,7 @@ const BulkStudentCreation: React.FC = () => {
         <StudentReview
           fileName={file.name}
           rows={file.rows}
-          createdCount={createdCount}
+          sentCount={sentCount}
           onChooseAnotherFile={startOver}
           onCreate={createStudents}
         />

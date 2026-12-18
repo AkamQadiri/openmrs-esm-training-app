@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, InlineNotification, Tag } from '@carbon/react';
 import { DataTableWrapper, SectionCard } from '../components';
 import { type StudentCreationResult } from '../types';
+import { getStudentCells, getStudentHeaders } from './student-columns';
 
 interface CreationResultsProps {
   fileName: string;
@@ -16,20 +17,12 @@ const CreationResults: React.FC<CreationResultsProps> = ({ fileName, results, on
   const failedCount = results.filter((result) => result.error).length;
   const createdCount = results.length - failedCount;
 
-  const headers = [
-    { key: 'row', header: t('row', 'Row') },
-    { key: 'status', header: t('status', 'Status') },
-    { key: 'username', header: t('username', 'Username') },
-    { key: 'givenName', header: t('givenName', 'Given name') },
-    { key: 'familyName', header: t('familyName', 'Family name') },
-    { key: 'gender', header: t('gender', 'Gender') },
-    { key: 'error', header: t('reason', 'Reason') },
-  ];
+  const headers = [...getStudentHeaders(t), { key: 'error', header: t('reason', 'Reason') }];
 
-  const rows = results.map(({ row, student, error }) => ({
-    id: String(row),
-    row,
-    status: error ? (
+  const rows = results.map((result) => ({
+    ...getStudentCells(result),
+    gender: result.student.gender.toUpperCase() || '-',
+    status: result.error ? (
       <Tag type="red" size="sm">
         {t('failed', 'Failed')}
       </Tag>
@@ -38,11 +31,7 @@ const CreationResults: React.FC<CreationResultsProps> = ({ fileName, results, on
         {t('created', 'Created')}
       </Tag>
     ),
-    username: student.username,
-    givenName: student.givenName,
-    familyName: student.familyName || '-',
-    gender: student.gender.toUpperCase(),
-    error: error || '-',
+    error: result.error || '-',
   }));
 
   const createdTitle = t('studentsCreated', '{{count}} students created', {

@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { navigate, showSnackbar } from '@openmrs/esm-framework';
 import { completeModule } from '../../resources/enrollment.resource';
-import { type CourseEnrollment, type CourseModule, type CourseStructure } from '../../types';
+import { type CourseEnrollment, type CourseModule } from '../../types';
 import CourseNavigation from './course-navigation.component';
 
 vi.mock('../../resources/enrollment.resource', () => ({ completeModule: vi.fn() }));
@@ -15,7 +15,6 @@ const modules = [
   { uuid: 'm2', display: 'Quiz', moduleType: 'EXERCISE', exercise: { uuid: 'e2', name: 'Quiz' }, required: true },
   { uuid: 'm3', display: 'Wrap-up', moduleType: 'LESSON', lesson: { uuid: 'l3', name: 'Wrap-up' }, required: true },
 ] as Array<CourseModule>;
-const courseStructure = { name: 'Course', modules } as CourseStructure;
 const enrollment = { uuid: 'enrollment-uuid', progressPercentage: 66 } as CourseEnrollment;
 
 function showNavigation(currentModule: CourseModule, completedModuleUuids: Array<string>) {
@@ -23,7 +22,7 @@ function showNavigation(currentModule: CourseModule, completedModuleUuids: Array
     <CourseNavigation
       courseUuid="course-uuid"
       currentModule={currentModule}
-      courseStructure={courseStructure}
+      modules={modules}
       enrollment={enrollment}
       completedModuleUuids={new Set(completedModuleUuids)}
       mutateEnrollment={vi.fn(async () => {})}
@@ -76,7 +75,7 @@ describe('CourseNavigation', () => {
       <CourseNavigation
         courseUuid="course-uuid"
         currentModule={optionalModules[3]}
-        courseStructure={{ ...courseStructure, modules: optionalModules }}
+        modules={optionalModules}
         enrollment={enrollment}
         completedModuleUuids={new Set(['m0'])}
         mutateEnrollment={vi.fn(async () => {})}

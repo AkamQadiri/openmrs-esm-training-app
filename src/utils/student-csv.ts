@@ -1,11 +1,5 @@
-import { type CheckedStudentRow, type StudentRecord } from '../types';
+import { type CheckedStudentRow, type ParsedStudentRow } from '../types';
 import { parseCSV } from './csv-parser';
-
-export interface ParsedStudentRow {
-  /** The student's row in the spreadsheet. */
-  row: number;
-  student: StudentRecord;
-}
 
 /** What core's user validator accepts: 2 to 50 ASCII letters, digits, underscores, hyphens and periods. */
 const usernamePattern = /^\w[\w.-]{1,49}$/;
@@ -41,7 +35,7 @@ export function validateStudents(
 
   return rows.map(({ row, student }) => {
     const errors: string[] = [];
-    const username = student.username?.trim() ?? '';
+    const username = student.username.trim();
 
     if (!username) {
       errors.push(t('usernameRequired', 'Username is required'));
@@ -57,7 +51,7 @@ export function validateStudents(
     }
     usernames.add(username.toLowerCase());
 
-    if (!student.givenName?.trim()) {
+    if (!student.givenName.trim()) {
       errors.push(t('givenNameRequired', 'Given name is required'));
     } else if (student.givenName.trim().length > maxNameLength) {
       errors.push(t('givenNameTooLong', 'Given name is longer than 50 characters'));
@@ -67,7 +61,7 @@ export function validateStudents(
       errors.push(t('familyNameTooLong', 'Family name is longer than 50 characters'));
     }
 
-    if (!['M', 'F'].includes(student.gender?.toUpperCase())) {
+    if (!['M', 'F'].includes(student.gender.toUpperCase())) {
       errors.push(t('genderMustBeMOrF', 'Gender must be M or F'));
     }
 

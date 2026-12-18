@@ -5,13 +5,13 @@ import { type ContentBlock } from '../../../types';
 import LessonContentBlock from './lesson-content-block.component';
 
 describe('LessonContentBlock', () => {
-  it('shows an uploaded image from the obs that stores it', () => {
+  it('shows an uploaded image from the training media endpoint', () => {
     const block = { type: 'image', properties: { uuid: 'media-uuid', alt: { en: 'Diagram' } } } as ContentBlock;
     render(<LessonContentBlock block={block} />);
 
     expect(screen.getByRole('img', { name: 'Diagram' })).toHaveAttribute(
       'src',
-      expect.stringMatching(/\/obs\/media-uuid\/value$/),
+      expect.stringMatching(/\/training\/media\/media-uuid$/),
     );
   });
 

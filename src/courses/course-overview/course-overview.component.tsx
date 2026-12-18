@@ -3,9 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import classNames from 'classnames';
 import { Button, InlineNotification, SkeletonText, Tag } from '@carbon/react';
-import { InProgress, Locked } from '@carbon/react/icons';
 import {
-  CheckmarkFilledIcon,
   ConfigurableLink,
   DownloadIcon,
   PenIcon,
@@ -14,12 +12,19 @@ import {
   userHasAccess,
   useSession,
 } from '@openmrs/esm-framework';
-import { CourseProgress, CourseTags, DurationDisplay, ModuleTypeTag, SectionCard } from '../../components';
+import {
+  CourseProgress,
+  CourseTags,
+  DurationDisplay,
+  ModuleStatusIcon,
+  ModuleTypeTag,
+  SectionCard,
+} from '../../components';
 import { PRIVILEGE_MANAGE_COURSES } from '../../constants/privileges';
 import { getCourseArchiveUrl, useCourseStructure } from '../../resources/course.resource';
 import { useEnrollment } from '../../resources/enrollment.resource';
 import { useExerciseTypeLabels } from '../../utils/exercise-types';
-import { canOpenModule, getModuleUrl, getResumeModule } from '../../utils/helpers';
+import { canOpenModule, getCourseActionLabel, getModuleUrl, getResumeModule } from '../../utils/helpers';
 import EnrollButton from './enroll-button.component';
 import styles from './course-overview.scss';
 
@@ -68,7 +73,7 @@ const CourseOverview: React.FC = () => {
   const resumeModule = enrollment
     ? getResumeModule(modules, enrollment, completedModuleUuids, startedModuleUuids)
     : null;
-  const upNextModule = enrollment?.completedAt == null ? resumeModule : null;
+  const upNextModule = enrollment?.dateCompleted == null ? resumeModule : null;
 
   const handleContinueCourse = () => {
     navigate({ to: getModuleUrl(courseUuid, resumeModule) });
@@ -88,11 +93,7 @@ const CourseOverview: React.FC = () => {
           <CourseProgress enrollment={enrollment} />
           {enrollment ? (
             <Button kind="primary" onClick={handleContinueCourse} disabled={modules.length === 0}>
-              {enrollment.completedAt
-                ? t('reviewCourse', 'Review course')
-                : enrollment.progressPercentage > 0
-                  ? t('continueCourse', 'Continue course')
-                  : t('startCourse', 'Start course')}
+              {getCourseActionLabel(t, enrollment)}
             </Button>
           ) : (
             // A draft cannot be enrolled in, so its managers see only the buttons to edit and export it.
@@ -131,8 +132,6 @@ const CourseOverview: React.FC = () => {
             const isStarted = !isCompleted && startedModuleUuids.has(module.uuid);
             const isLocked = isModuleLocked(index);
             const isUpNext = module === upNextModule;
-            const isLesson = module.moduleType === 'LESSON';
-            const name = isLesson ? module.lesson.name : module.exercise.name;
 
             return (
               <li
@@ -142,10 +141,10 @@ const CourseOverview: React.FC = () => {
                 <span className={styles.moduleNumber}>{index + 1}</span>
                 {enrollment && !isLocked ? (
                   <ConfigurableLink to={getModuleUrl(courseUuid, module)} className={styles.moduleLink}>
-                    {name}
+                    {module.display}
                   </ConfigurableLink>
                 ) : (
-                  <span className={styles.moduleName}>{name}</span>
+                  <span className={styles.moduleName}>{module.display}</span>
                 )}
                 <span className={styles.moduleDetails}>
                   {isUpNext && (
@@ -169,24 +168,13 @@ const CourseOverview: React.FC = () => {
                 {module.lesson?.estimatedMinutes > 0 && (
                   <DurationDisplay minutes={module.lesson.estimatedMinutes} className={styles.moduleDuration} />
                 )}
-                {/* Framework icons drop aria-label, so a wrapper names each icon. */}
-                {/* A completed module is locked again when a required module is added before it. The lock says
-                    why its row has no link. */}
-                {isLocked ? (
-                  <span role="img" aria-label={t('locked', 'Locked')} className={styles.lockedIcon}>
-                    <Locked size={20} />
-                  </span>
-                ) : isCompleted ? (
-                  <span role="img" aria-label={t('completed', 'Completed')} className={styles.completedIcon}>
-                    <CheckmarkFilledIcon size={20} />
-                  </span>
-                ) : (
-                  isStarted && (
-                    <span role="img" aria-label={t('inProgress', 'In progress')} className={styles.startedIcon}>
-                      <InProgress size={20} />
-                    </span>
-                  )
-                )}
+                <ModuleStatusIcon
+                  isLocked={isLocked}
+                  isCompleted={isCompleted}
+                  isStarted={isStarted}
+                  size={20}
+                  className={styles.statusIcon}
+                />
               </li>
             );
           })}

@@ -95,7 +95,7 @@ describe('CourseOverview', () => {
   });
 
   it('offers to review a completed course', () => {
-    showCourseOverview(['m0', 'm1', 'm2', 'm3'], { ...enrollment, completedAt: '2026-12-18T10:00:00.000+0000' });
+    showCourseOverview(['m0', 'm1', 'm2', 'm3'], { ...enrollment, dateCompleted: '2026-12-18T10:00:00.000+0000' });
 
     expect(screen.getByRole('button', { name: 'Review course' })).toBeInTheDocument();
   });

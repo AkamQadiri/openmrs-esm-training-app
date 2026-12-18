@@ -10,10 +10,10 @@ import {
 } from '../../types';
 import ListEditor from '../list-editor.component';
 import LocalizedTextInput from '../localized-text-input.component';
-import { type ExerciseFormProps } from './exercise-content';
+import { type ExerciseTypeFormProps } from './exercise-content';
 import styles from '../editor-page.scss';
 
-type FormCreationFormProps = ExerciseFormProps<FormCreationContent>;
+type FormCreationFormProps = ExerciseTypeFormProps<FormCreationContent>;
 
 /**
  * Whether the form has an encounter type and a description. The form builder requires both, and an empty requirement
@@ -58,7 +58,7 @@ const FormCreationForm: React.FC<FormCreationFormProps> = ({ id, content, onChan
           />
           <LocalizedTextInput
             id={`${key}-id`}
-            labelText={t('questionId', 'Question id')}
+            labelText={t('questionId', 'Question ID')}
             value={question.id}
             onChange={(questionId) => onQuestionChange({ ...question, id: questionId })}
           />
@@ -66,7 +66,7 @@ const FormCreationForm: React.FC<FormCreationFormProps> = ({ id, content, onChan
         <div className={styles.row}>
           <TextInput
             id={`${key}-type`}
-            labelText={t('questionType', 'Type')}
+            labelText={t('questionType', 'Question type')}
             helperText={t('questionTypeHelper', 'Such as obs')}
             value={question.type}
             onChange={(event) => onQuestionChange({ ...question, type: event.target.value })}
@@ -166,7 +166,7 @@ const FormCreationForm: React.FC<FormCreationFormProps> = ({ id, content, onChan
           onChange={(sections) => onPageChange({ ...page, sections })}
           createItem={() => ({ label: {}, questions: [] })}
           addLabel={t('addSection', 'Add section')}
-          itemLabel={(index) => t('sectionNumber', 'Section {{number}}', { number: index + 1 })}
+          itemLabel={(index) => t('section', 'Section {{number}}', { number: index + 1 })}
         >
           {(section, onSectionChange, index) => sectionFields(section, onSectionChange, `${key}-section-${index}`)}
         </ListEditor>
@@ -235,7 +235,7 @@ const FormCreationForm: React.FC<FormCreationFormProps> = ({ id, content, onChan
           onChange={(pages) => change({ pages })}
           createItem={() => ({ label: {}, sections: [] })}
           addLabel={t('addPage', 'Add page')}
-          itemLabel={(index) => t('pageNumber', 'Page {{number}}', { number: index + 1 })}
+          itemLabel={(index) => t('page', 'Page {{number}}', { number: index + 1 })}
         >
           {(page, onPageChange, index) => pageFields(page, onPageChange, `${id}-page-${index}`)}
         </ListEditor>

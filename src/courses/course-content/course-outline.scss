@@ -1,6 +1,7 @@
 @use '@carbon/layout';
 @use '@carbon/type';
 @use '@openmrs/esm-styleguide/src/vars' as *;
+@use '../../mixins';
 
 .progress {
   padding: 0 layout.$spacing-05 layout.$spacing-04;
@@ -49,31 +50,7 @@
 }
 
 .moduleLink {
-  text-decoration: none;
-
-  // Stretches the link over the whole row, so the row is the click target.
-  &::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-  }
-
-  &:focus {
-    outline: none;
-  }
-
-  &:focus::after {
-    outline: 2px solid $interactive-01;
-    outline-offset: -2px;
-  }
-}
-
-.completedIcon {
-  color: $support-02;
-}
-
-.startedIcon {
-  color: $interactive-01;
+  @include mixins.stretched-link;
 }
 
 .locked {
@@ -81,8 +58,4 @@
   .moduleName {
     color: $text-03;
   }
-}
-
-.lockedIcon {
-  color: $text-03;
 }

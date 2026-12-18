@@ -52,4 +52,19 @@ describe('BulkStudentCreation', () => {
     expect(results[0]).toHaveTextContent('Created');
     expect(results[1]).toHaveTextContent('FailedtakenTakenUserMUsername taken is already in use.');
   });
+
+  it('shows each value as the file has it', async () => {
+    const user = userEvent.setup();
+    render(<BulkStudentCreation />);
+
+    await user.upload(
+      screen.getByLabelText(/Drag and drop a CSV file/),
+      new File(['username,givenName,gender\njdoe,Jane,male'], 'students.csv', { type: 'text/csv' }),
+    );
+
+    const [row] = within(screen.getByRole('table', { name: 'students.csv' }))
+      .getAllByRole('row')
+      .slice(1);
+    expect(within(row).getAllByRole('cell')[5]).toHaveTextContent(/^male$/);
+  });
 });

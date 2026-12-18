@@ -5,7 +5,6 @@ export type ModuleType = 'LESSON' | 'EXERCISE';
 
 export interface Course {
   uuid: string;
-  display: string;
   name: string;
   description?: string;
   estimatedMinutes?: number;

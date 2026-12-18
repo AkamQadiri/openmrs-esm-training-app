@@ -1,7 +1,7 @@
 @use '@carbon/layout';
 @use '@carbon/type';
-@use '@carbon/colors';
 @use '@openmrs/esm-styleguide/src/vars' as *;
+@use '../../../mixins';
 
 .exerciseContainer {
   display: flex;
@@ -45,10 +45,7 @@
 }
 
 .unknownType {
-  padding: layout.$spacing-04;
-  background-color: colors.$yellow-20;
-  color: $ui-05;
-  border-left: 4px solid colors.$yellow-50;
+  @include mixins.unknown-type-notice;
 }
 
 .previewNote {

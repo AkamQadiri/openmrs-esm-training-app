@@ -114,7 +114,7 @@ const CourseFeedback: React.FC = () => {
           <h1>{title}</h1>
         </header>
 
-        {!enrollment?.completedAt || existingFeedback ? (
+        {!enrollment?.dateCompleted || existingFeedback ? (
           <InlineNotification
             kind="info"
             title={

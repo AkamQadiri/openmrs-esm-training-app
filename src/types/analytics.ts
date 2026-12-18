@@ -41,9 +41,9 @@ export interface CourseStudent {
   uuid: string;
   user: User & { person: { display: string } };
   progressPercentage: number;
-  enrolledAt: string;
-  lastAccessedAt?: string;
-  completedAt?: string;
+  dateEnrolled: string;
+  dateLastAccessed?: string;
+  dateCompleted?: string;
 }
 
 export interface FeedbackSummary {
@@ -59,8 +59,8 @@ export interface FeedbackSummary {
 export interface CourseDetail {
   courseUuid: string;
   courseName: string;
-  enrolledAt: number;
-  completedAt?: number;
-  lastAccessedAt?: number;
+  dateEnrolled: number;
+  dateCompleted?: number;
+  dateLastAccessed?: number;
   progressPercentage: number;
 }

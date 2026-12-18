@@ -21,6 +21,8 @@ export const root = getAsyncLifecycle(() => import('./root.component'), options)
 
 export const trainingLink = getSyncLifecycle(TrainingLink, options);
 
+export const removeModuleModal = getAsyncLifecycle(() => import('./authoring/remove-module.modal'), options);
+
 // The links translate their key at runtime, so these comments are how the extractor finds them.
 // t('dashboard', 'Dashboard')
 export const dashboardLeftPanelLink = getSyncLifecycle(

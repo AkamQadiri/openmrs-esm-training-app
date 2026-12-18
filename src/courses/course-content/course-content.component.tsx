@@ -120,7 +120,7 @@ const CourseContent: React.FC = () => {
           <CourseNavigation
             courseUuid={courseUuid}
             currentModule={currentModule}
-            courseStructure={courseStructure}
+            modules={courseStructure.modules}
             enrollment={enrollment}
             completedModuleUuids={completedModuleUuids}
             mutateEnrollment={mutateEnrollment}

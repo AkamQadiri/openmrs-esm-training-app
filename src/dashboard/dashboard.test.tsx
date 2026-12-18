@@ -6,7 +6,7 @@ import { navigate } from '@openmrs/esm-framework';
 import { useUserAnalytics } from '../resources/analytics.resource';
 import { useCourseStructure } from '../resources/course.resource';
 import { useEnrollment } from '../resources/enrollment.resource';
-import { type CourseEnrollment, type CourseModule, type CourseStructure, type UserAnalytics } from '../types';
+import { type CourseEnrollment, type CourseModule, type CourseStructure } from '../types';
 import Dashboard from './dashboard.component';
 
 vi.mock('../resources/analytics.resource', () => ({ useUserAnalytics: vi.fn() }));
@@ -14,8 +14,8 @@ vi.mock('../resources/course.resource', () => ({ useCourseStructure: vi.fn() }))
 vi.mock('../resources/enrollment.resource', () => ({ useEnrollment: vi.fn() }));
 
 const modules = [
-  { uuid: 'm0', moduleType: 'LESSON', lesson: { uuid: 'l0', name: 'Basics' }, required: true },
-  { uuid: 'm1', moduleType: 'EXERCISE', exercise: { uuid: 'e1', name: 'Quiz' }, required: true },
+  { uuid: 'm0', display: 'Basics', moduleType: 'LESSON', lesson: { uuid: 'l0', name: 'Basics' }, required: true },
+  { uuid: 'm1', display: 'Quiz', moduleType: 'EXERCISE', exercise: { uuid: 'e1', name: 'Quiz' }, required: true },
 ] as Array<CourseModule>;
 
 const courseDetails = [
@@ -23,30 +23,30 @@ const courseDetails = [
   {
     courseUuid: 'done',
     courseName: 'Done',
-    enrolledAt: Date.parse('2026-11-01T10:00:00.000+0000'),
-    lastAccessedAt: Date.parse('2026-12-10T10:00:00.000+0000'),
-    completedAt: Date.parse('2026-12-10T10:00:00.000+0000'),
+    dateEnrolled: Date.parse('2026-11-01T10:00:00.000+0000'),
+    dateLastAccessed: Date.parse('2026-12-10T10:00:00.000+0000'),
+    dateCompleted: Date.parse('2026-12-10T10:00:00.000+0000'),
     progressPercentage: 100,
   },
   {
     courseUuid: 'older',
     courseName: 'Older',
-    enrolledAt: Date.parse('2026-11-01T10:00:00.000+0000'),
-    lastAccessedAt: Date.parse('2026-12-01T10:00:00.000+0000'),
+    dateEnrolled: Date.parse('2026-11-01T10:00:00.000+0000'),
+    dateLastAccessed: Date.parse('2026-12-01T10:00:00.000+0000'),
     progressPercentage: 20,
   },
   // Never opened, so it counts from when the student enrolled.
   {
     courseUuid: 'latest',
     courseName: 'Latest',
-    enrolledAt: Date.parse('2026-12-05T10:00:00.000+0000'),
+    dateEnrolled: Date.parse('2026-12-05T10:00:00.000+0000'),
     progressPercentage: 0,
   },
 ];
 
 function showDashboard(emptyCourseUuids: Array<string> = []) {
   vi.mocked(useUserAnalytics).mockReturnValue({
-    userAnalytics: { courseDetails } as UserAnalytics,
+    userAnalytics: { totalCoursesEnrolled: 3, coursesCompleted: 1, coursesInProgress: 2, courseDetails },
     isLoading: false,
   } as ReturnType<typeof useUserAnalytics>);
   vi.mocked(useCourseStructure).mockImplementation(

@@ -28,9 +28,9 @@ const CourseStudents: React.FC<{ courseUuid: string }> = ({ courseUuid }) => {
     { key: 'name', header: t('student', 'Student') },
     { key: 'username', header: t('username', 'Username') },
     { key: 'progress', header: t('progress', 'Progress') },
-    { key: 'enrolledAt', header: t('enrolledDate', 'Enrolled date') },
-    { key: 'lastAccessedAt', header: t('lastAccessed', 'Last accessed') },
-    { key: 'completedAt', header: t('completedDate', 'Completed date') },
+    { key: 'dateEnrolled', header: t('enrolledDate', 'Enrolled date') },
+    { key: 'dateLastAccessed', header: t('lastAccessed', 'Last accessed') },
+    { key: 'dateCompleted', header: t('completedDate', 'Completed date') },
   ];
 
   const rows = students.map((student) => ({
@@ -38,9 +38,9 @@ const CourseStudents: React.FC<{ courseUuid: string }> = ({ courseUuid }) => {
     name: student.user.person.display,
     username: student.user.display,
     progress: <CourseProgress enrollment={student} />,
-    enrolledAt: formatOptionalDate(student.enrolledAt),
-    lastAccessedAt: formatOptionalDate(student.lastAccessedAt),
-    completedAt: formatOptionalDate(student.completedAt),
+    dateEnrolled: formatOptionalDate(student.dateEnrolled),
+    dateLastAccessed: formatOptionalDate(student.dateLastAccessed),
+    dateCompleted: formatOptionalDate(student.dateCompleted),
   }));
 
   return (

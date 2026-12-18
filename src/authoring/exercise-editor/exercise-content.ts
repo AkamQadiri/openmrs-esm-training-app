@@ -2,7 +2,7 @@ import { type ExerciseType } from '../../types';
 import { type EditableExercise } from '../authoring.resource';
 
 /** The props of the form for one exercise type, which edits the content and the correct answer together. */
-export interface ExerciseFormProps<C, V = undefined> {
+export interface ExerciseTypeFormProps<C, V = undefined> {
   id: string;
   content: C;
   validation: V;

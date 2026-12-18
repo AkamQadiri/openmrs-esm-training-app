@@ -12,6 +12,7 @@ import {
   addModule,
   type EditableExercise,
   type EditableModule,
+  nextSortWeight,
   saveExercise,
   useEditableCourse,
   useEditableExercise,
@@ -43,7 +44,7 @@ const ExerciseEditor: React.FC = () => {
     return <InlineLoading description={t('loading', 'Loading...')} />;
   }
   return (
-    <ExerciseForm
+    <ExerciseEditorForm
       key={exerciseUuid}
       courseUuid={courseUuid}
       modules={courseState.course?.modules ?? []}
@@ -53,7 +54,7 @@ const ExerciseEditor: React.FC = () => {
   );
 };
 
-interface ExerciseFormProps {
+interface ExerciseEditorFormProps {
   courseUuid: string;
   modules: EditableModule[];
   /** The exercise to edit, or nothing for a new one. */
@@ -62,7 +63,7 @@ interface ExerciseFormProps {
   onSaved: () => Promise<unknown>;
 }
 
-const ExerciseForm: React.FC<ExerciseFormProps> = ({ courseUuid, modules, exercise, onSaved }) => {
+const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, modules, exercise, onSaved }) => {
   const { t } = useTranslation();
   const exerciseTypeLabels = useExerciseTypeLabels();
   const [draft, setDraft] = useState<EditableExercise>(() =>
@@ -119,8 +120,12 @@ const ExerciseForm: React.FC<ExerciseFormProps> = ({ courseUuid, modules, exerci
       // A retry after a failure updates the exercise instead of creating another, and adds its module only once.
       setDraft((current) => ({ ...current, uuid: data.uuid }));
       if (!exercise && !moduleAdded.current) {
-        const sortWeight = Math.max(-1, ...modules.map((module) => module.sortWeight)) + 1;
-        await addModule(courseUuid, { moduleType: 'EXERCISE', exercise: data.uuid, sortWeight, required: true });
+        await addModule(courseUuid, {
+          moduleType: 'EXERCISE',
+          exercise: data.uuid,
+          sortWeight: nextSortWeight(modules),
+          required: true,
+        });
         moduleAdded.current = true;
       }
       await onSaved();

@@ -6,11 +6,6 @@ import { useAllCourses } from '../resources/course.resource';
 import { type CourseAnalytics } from '../types';
 import CourseAnalyticsPanel from './course-analytics-panel.component';
 
-// The framework mock has no formatDuration.
-vi.mock('@openmrs/esm-framework', async (importOriginal) => ({
-  ...(await importOriginal()),
-  formatDuration: vi.fn(),
-}));
 vi.mock('../resources/analytics.resource', () => ({ useCourseAnalytics: vi.fn(), useCourseStudents: vi.fn() }));
 vi.mock('../resources/course.resource', () => ({ useAllCourses: vi.fn() }));
 
@@ -76,7 +71,7 @@ function showPanel() {
         uuid: 'enrollment-uuid',
         user: { uuid: 'user-uuid', display: 'nadia', person: { display: 'Nadia Rahman' } },
         progressPercentage: 85,
-        enrolledAt: '2025-02-01T10:00:00.000+0000',
+        dateEnrolled: '2025-02-01T10:00:00.000+0000',
       },
     ],
     isLoading: false,

@@ -1,0 +1,11 @@
+@use '@carbon/layout';
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-05;
+}
+
+.filter {
+  max-width: 25rem;
+}

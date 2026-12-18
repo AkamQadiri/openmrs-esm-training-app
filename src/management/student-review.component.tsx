@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, ContentSwitcher, InlineNotification, ProgressBar, Switch, Tag } from '@carbon/react';
 import { DataTableWrapper, SectionCard } from '../components';
 import { type CheckedStudentRow } from '../types';
+import { getStudentCells, getStudentHeaders } from './student-columns';
 import styles from './bulk-student-creation.scss';
 
 type RowFilter = 'all' | 'needsFixes' | 'ready';
@@ -10,23 +11,17 @@ type RowFilter = 'all' | 'needsFixes' | 'ready';
 interface StudentReviewProps {
   fileName: string;
   rows: CheckedStudentRow[];
-  /** How many students have been sent so far, or null before creation starts. */
-  createdCount: number | null;
+  /** How many students have been sent so far, including those that failed, or null before creation starts. */
+  sentCount: number | null;
   onChooseAnotherFile: () => void;
   onCreate: () => void;
 }
 
 /** Shows every row of the file with what stops it from being created, and creates the rows that are ready. */
-const StudentReview: React.FC<StudentReviewProps> = ({
-  fileName,
-  rows,
-  createdCount,
-  onChooseAnotherFile,
-  onCreate,
-}) => {
+const StudentReview: React.FC<StudentReviewProps> = ({ fileName, rows, sentCount, onChooseAnotherFile, onCreate }) => {
   const { t } = useTranslation();
   const [filter, setFilter] = useState<RowFilter>('all');
-  const isCreating = createdCount !== null;
+  const isCreating = sentCount !== null;
   const readyCount = rows.filter((row) => row.errors.length === 0).length;
   const needsFixesCount = rows.length - readyCount;
 
@@ -35,21 +30,12 @@ const StudentReview: React.FC<StudentReviewProps> = ({
     return filter === 'all' || (filter === 'ready' ? isReady : !isReady);
   });
 
-  const headers = [
-    { key: 'row', header: t('row', 'Row') },
-    { key: 'status', header: t('status', 'Status') },
-    { key: 'username', header: t('username', 'Username') },
-    { key: 'givenName', header: t('givenName', 'Given name') },
-    { key: 'familyName', header: t('familyName', 'Family name') },
-    { key: 'gender', header: t('gender', 'Gender') },
-    { key: 'issues', header: t('issues', 'Issues') },
-  ];
+  const headers = [...getStudentHeaders(t), { key: 'issues', header: t('issues', 'Issues') }];
 
-  const tableRows = shownRows.map(({ row, student, errors }) => ({
-    id: String(row),
-    row,
+  const tableRows = shownRows.map((row) => ({
+    ...getStudentCells(row),
     status:
-      errors.length === 0 ? (
+      row.errors.length === 0 ? (
         <Tag type="green" size="sm">
           {t('ready', 'Ready')}
         </Tag>
@@ -58,11 +44,7 @@ const StudentReview: React.FC<StudentReviewProps> = ({
           {t('needsFixes', 'Needs fixes')}
         </Tag>
       ),
-    username: student.username || '-',
-    givenName: student.givenName || '-',
-    familyName: student.familyName || '-',
-    gender: student.gender || '-',
-    issues: errors.length > 0 ? errors.join('; ') : '-',
+    issues: row.errors.length > 0 ? row.errors.join('; ') : '-',
   }));
 
   const filters: Array<{ name: RowFilter; text: string }> = [
@@ -126,8 +108,8 @@ const StudentReview: React.FC<StudentReviewProps> = ({
       {isCreating ? (
         <ProgressBar
           label={t('creatingStudents', 'Creating students')}
-          helperText={t('progressCount', '{{done}} of {{total}}', { done: createdCount, total: readyCount })}
-          value={createdCount}
+          helperText={t('progressCount', '{{done}} of {{total}}', { done: sentCount, total: readyCount })}
+          value={sentCount}
           max={readyCount}
         />
       ) : (

@@ -12,7 +12,7 @@ export function useCourseAnalytics(courseUuid: string) {
 /** Fetches every enrollment in the course, with the student's name. */
 export function useCourseStudents(courseUuid: string) {
   const url = courseUuid
-    ? `${restBaseUrl}/training/enrollment?course=${courseUuid}&v=custom:(uuid,user:(uuid,display,person:(display)),progressPercentage,enrolledAt,lastAccessedAt,completedAt)`
+    ? `${restBaseUrl}/training/enrollment?course=${courseUuid}&v=custom:(uuid,user:(uuid,display,person:(display)),progressPercentage,dateEnrolled,dateLastAccessed,dateCompleted)`
     : null;
 
   const { data, ...rest } = useOpenmrsFetchAll<CourseStudent>(url);

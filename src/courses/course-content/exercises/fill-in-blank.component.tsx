@@ -15,9 +15,8 @@ interface FillInBlankProps {
   readOnly?: boolean;
 }
 
-/** Blanks are written in the text as {1}, {2} and so on. */
-const blankPattern = /\{([1-9][0-9]*)\}/;
-const blankSeparator = /(\{[1-9][0-9]*\})/;
+/** A blank, which the text marks as {1}, {2} and so on, capturing its id. */
+export const blankPattern = /\{([1-9][0-9]*)\}/g;
 
 const FillInBlank: React.FC<FillInBlankProps> = ({
   content,
@@ -27,8 +26,9 @@ const FillInBlank: React.FC<FillInBlankProps> = ({
 }) => {
   const { t } = useTranslation();
   const language = useContentLanguage();
-  const parts = getLocalizedText(language, content.text).split(blankSeparator);
-  const blankIds = parts.map((part) => part.match(blankPattern)?.[1]).filter(Boolean);
+  // Splitting on the blanks puts the id of each blank at an odd index, between the texts around it.
+  const parts = getLocalizedText(language, content.text).split(blankPattern);
+  const blankIds = parts.filter((_, index) => index % 2 === 1);
   const optionTexts = content.options.map((option) => getLocalizedText(language, option));
   // The index of the option chosen for each blank id. Each option fills one blank at most.
   const [answers, setAnswers] = useState<Record<string, number>>(() =>
@@ -64,10 +64,10 @@ const FillInBlank: React.FC<FillInBlankProps> = ({
   return (
     <div className={styles.text}>
       {parts.map((part, index) => {
-        const blankId = part.match(blankPattern)?.[1];
-        if (!blankId) {
+        if (index % 2 === 0) {
           return <span key={index}>{part}</span>;
         }
+        const blankId = part;
 
         const usedByOtherBlanks = Object.entries(answers)
           .filter(([id]) => id !== blankId)

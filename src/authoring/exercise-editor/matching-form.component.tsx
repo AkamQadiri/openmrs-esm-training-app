@@ -4,12 +4,12 @@ import { Select, SelectItem } from '@carbon/react';
 import { type MatchingContent } from '../../types';
 import ListEditor from '../list-editor.component';
 import LocalizedTextInput from '../localized-text-input.component';
-import { useEditingLanguage } from '../editing-language';
+import { useEditingLanguage } from '../editing-language.component';
 import { getLocalizedText } from '../../utils/helpers';
-import { type ExerciseFormProps, nextLetterId, nextNumberId } from './exercise-content';
+import { type ExerciseTypeFormProps, nextLetterId, nextNumberId } from './exercise-content';
 
 type Matches = { correctMatches: Record<string, string> };
-type MatchingFormProps = ExerciseFormProps<MatchingContent, Matches>;
+type MatchingFormProps = ExerciseTypeFormProps<MatchingContent, Matches>;
 
 /** Each item on the left is matched to an item on the right; a right item can match several or none. */
 const MatchingForm: React.FC<MatchingFormProps> = ({ id, content, validation, onChange }) => {

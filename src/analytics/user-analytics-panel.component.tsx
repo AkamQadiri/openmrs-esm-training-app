@@ -4,6 +4,7 @@ import { InlineLoading, Layer, Search } from '@carbon/react';
 import { ErrorState, useDebounce } from '@openmrs/esm-framework';
 import { UserProgress } from '../components';
 import { useUserAnalytics, useUserByUsername } from '../resources/analytics.resource';
+import panelStyles from './analytics-panel.scss';
 import styles from './user-analytics-panel.scss';
 
 const UserAnalyticsPanel: React.FC = () => {
@@ -40,9 +41,9 @@ const UserAnalyticsPanel: React.FC = () => {
   }
 
   return (
-    <section className={styles.panel}>
+    <section className={panelStyles.panel}>
       {/* The layer gives the field the white background it needs on the gray page. */}
-      <Layer className={styles.filter}>
+      <Layer className={panelStyles.filter}>
         <Search
           id="user-search"
           labelText={t('searchUser', 'Search user')}

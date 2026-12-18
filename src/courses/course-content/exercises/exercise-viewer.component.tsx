@@ -48,6 +48,14 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({ exerciseUuid, enrollmen
     isLoading: isLoadingAttempts,
     error: attemptsError,
   } = useExerciseAttempts(enrollment.uuid, exerciseUuid);
+  // An author can change the exercise while the student has it open. The answer then starts over, since its
+  // items may no longer exist.
+  const contentKey = exercise ? JSON.stringify(exercise.content) : '';
+  const [answeredContentKey, setAnsweredContentKey] = useState(contentKey);
+  if (contentKey !== answeredContentKey) {
+    setAnsweredContentKey(contentKey);
+    setResponse(null);
+  }
   const isLoading = isLoadingExercise || isLoadingAttempts;
   const error = exerciseError ?? attemptsError;
 
@@ -119,8 +127,8 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({ exerciseUuid, enrollmen
     }
   };
 
-  const instructions = getLocalizedText(language, exercise.content?.instructions);
-  const hint = getLocalizedText(language, exercise.content?.hint);
+  const instructions = getLocalizedText(language, exercise.content.instructions);
+  const hint = getLocalizedText(language, exercise.content.hint);
 
   return (
     <article className={styles.exerciseContainer}>
@@ -134,9 +142,9 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({ exerciseUuid, enrollmen
 
       {isStarted && (
         <section className={styles.exerciseSection}>
-          <ExerciseForm
-            // A new attempt, or the finished one, starts the inputs over from its own answer.
-            key={isFinished ? lastCompleted?.uuid : openAttemptUuid}
+          <ExerciseInputs
+            // A new attempt, the finished one or changed content starts the inputs over.
+            key={`${isFinished ? lastCompleted?.uuid : openAttemptUuid}:${contentKey}`}
             exercise={exercise}
             onResponseChange={setResponse}
             submittedResponse={isFinished ? lastCompleted?.response : undefined}
@@ -211,7 +219,7 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({ exerciseUuid, enrollmen
 export const ExercisePreview: React.FC<{ exercise: Exercise }> = ({ exercise }) => {
   const { t } = useTranslation();
   const language = useContentLanguage();
-  const instructions = getLocalizedText(language, exercise.content?.instructions);
+  const instructions = getLocalizedText(language, exercise.content.instructions);
 
   return (
     <article className={styles.exerciseContainer}>
@@ -222,14 +230,19 @@ export const ExercisePreview: React.FC<{ exercise: Exercise }> = ({ exercise }) 
         </section>
       )}
       <section className={styles.exerciseSection}>
-        <ExerciseForm exercise={exercise} onResponseChange={() => {}} submittedResponse={undefined} readOnly={false} />
+        <ExerciseInputs
+          exercise={exercise}
+          onResponseChange={() => {}}
+          submittedResponse={undefined}
+          readOnly={false}
+        />
       </section>
       <p className={styles.previewNote}>{t('previewNotGraded', 'Answers are not checked in the preview.')}</p>
     </article>
   );
 };
 
-interface ExerciseFormProps {
+interface ExerciseInputsProps {
   exercise: Exercise;
   onResponseChange: (response: unknown) => void;
   /** The answer saved with the finished attempt, in the shape the exercise's type gives. */
@@ -239,12 +252,7 @@ interface ExerciseFormProps {
 }
 
 /** Renders the inputs for the exercise's type. */
-export const ExerciseForm: React.FC<ExerciseFormProps> = ({
-  exercise,
-  onResponseChange,
-  submittedResponse,
-  readOnly,
-}) => {
+const ExerciseInputs: React.FC<ExerciseInputsProps> = ({ exercise, onResponseChange, submittedResponse, readOnly }) => {
   const { t } = useTranslation();
   // Kept as a string for exercise types this version does not know, which the API may still return.
   const exerciseType: string = exercise.exerciseType;

@@ -6,10 +6,14 @@ OpenMRS 3.x microfrontend for managing and delivering training courses.
 
 The Training App is a learning module for OpenMRS, featuring:
 
+* **Courses**: Lessons and exercises in order, some of them optional. A module opens once the required modules before it are completed. Students rate a course and leave a comment when they finish it
+* **Lessons**: Headings, paragraphs, lists, alerts, images, videos and tables
 * **Exercises**: Multiple choice, true/false, fill-in-blank, matching, ordering, concept creation, and form creation exercises
-* **Progress Tracking**: Monitor learner progress and completion rates
-* **Analytics Dashboard**: View course and user performance metrics
-* **Bulk User Creation**: Import students via CSV
+* **Course Editor**: Create courses as drafts and publish them, and write their lessons and exercises in every language the server allows, with a preview of each as students see it
+* **Course Import and Export**: Download a course as a ZIP archive and import it on another server
+* **Progress Tracking**: A dashboard where students continue the course they worked on last and see their progress
+* **Analytics Dashboard**: Enrollments, completion rates, statistics for each module, feedback and the students of each course, and the progress of each user
+* **Bulk Student Creation**: Create students from a CSV file, after a review that shows which rows need fixes
 
 ## Getting Started
 
@@ -82,10 +86,6 @@ https://github.com/akamqadiri/openmrs-module-training
 ## Deployment
 
 See the [deployment guide](https://o3-docs.openmrs.org/) for information on deploying frontend modules.
-
-## Future Features
-
-* **Course Management**: Create and organize courses with lessons and exercises
 
 ## Resources
 

@@ -22,7 +22,7 @@ export function useCourseStructure(courseUuid: string) {
 }
 
 /** The fields of a course the app reads; searches would otherwise return only uuid and display. */
-const courseRepresentation = 'custom:(uuid,display,name,description,estimatedMinutes,version,published)';
+const courseRepresentation = 'custom:(uuid,name,description,estimatedMinutes,version,published)';
 
 /**
  * Fetches courses page by page, optionally filtered by name. The backend gives students only published courses;

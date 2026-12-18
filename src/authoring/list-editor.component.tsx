@@ -37,7 +37,10 @@ function ListEditor<T>({ items, onChange, createItem, addLabel, itemLabel, child
               <IconButton
                 kind="ghost"
                 size="sm"
-                label={t('moveUpItem', 'Move {{item}} up', { item: itemLabel(index) })}
+                label={t('moveUpItem', 'Move {{item}} up', {
+                  item: itemLabel(index),
+                  interpolation: { escapeValue: false },
+                })}
                 disabled={index === 0}
                 onClick={() => move(index, -1)}
               >
@@ -46,7 +49,10 @@ function ListEditor<T>({ items, onChange, createItem, addLabel, itemLabel, child
               <IconButton
                 kind="ghost"
                 size="sm"
-                label={t('moveDownItem', 'Move {{item}} down', { item: itemLabel(index) })}
+                label={t('moveDownItem', 'Move {{item}} down', {
+                  item: itemLabel(index),
+                  interpolation: { escapeValue: false },
+                })}
                 disabled={index === items.length - 1}
                 onClick={() => move(index, 1)}
               >
@@ -55,7 +61,10 @@ function ListEditor<T>({ items, onChange, createItem, addLabel, itemLabel, child
               <IconButton
                 kind="ghost"
                 size="sm"
-                label={t('removeItem', 'Remove {{item}}', { item: itemLabel(index) })}
+                label={t('removeItem', 'Remove {{item}}', {
+                  item: itemLabel(index),
+                  interpolation: { escapeValue: false },
+                })}
                 onClick={() => onChange(items.filter((_, i) => i !== index))}
               >
                 <TrashCanIcon size={16} />

@@ -11,7 +11,8 @@ vi.mock('react-router-dom', async (importOriginal) => ({
   useParams: () => ({ courseUuid: 'c1', lessonUuid: 'new' }),
 }));
 
-vi.mock('../authoring.resource', () => ({
+vi.mock('../authoring.resource', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../authoring.resource')>()),
   addModule: vi.fn(),
   saveLesson: vi.fn(),
   useEditableCourse: vi.fn(),
@@ -49,7 +50,8 @@ describe('LessonEditor', () => {
     );
 
     await userEvent.type(screen.getByLabelText('Name'), 'Why it matters');
-    await userEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    // The framework mock's icons add their names to the button's.
+    await userEvent.click(screen.getByRole('button', { name: /^Preview/ }));
 
     expect(screen.getByRole('heading', { level: 1, name: 'Why it matters' })).toBeInTheDocument();
     expect(saveLesson).not.toHaveBeenCalled();

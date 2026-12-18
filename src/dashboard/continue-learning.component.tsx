@@ -44,12 +44,11 @@ const ContinueLearning: React.FC<ContinueLearningProps> = ({ courseUuids }) => {
 
   const modules = courseStructure?.modules ?? [];
   // The analytics may still list a course the student has just completed.
-  if (!enrollment || enrollment.completedAt != null || modules.length === 0) {
+  if (!enrollment || enrollment.dateCompleted != null || modules.length === 0) {
     return otherCourseUuids.length > 0 ? <ContinueLearning courseUuids={otherCourseUuids} /> : null;
   }
 
   const resumeModule = getResumeModule(modules, enrollment, completedModuleUuids, startedModuleUuids);
-  const moduleName = resumeModule.moduleType === 'LESSON' ? resumeModule.lesson?.name : resumeModule.exercise?.name;
 
   return (
     <SectionCard title={title} padded>
@@ -57,7 +56,7 @@ const ContinueLearning: React.FC<ContinueLearningProps> = ({ courseUuids }) => {
         <h5>{courseStructure.name}</h5>
         <p>
           {t('continueWith', 'Continue with {{module}}', {
-            module: moduleName,
+            module: resumeModule.display,
             interpolation: { escapeValue: false },
           })}
         </p>

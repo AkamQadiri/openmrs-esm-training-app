@@ -1,7 +1,7 @@
 @use '@carbon/layout';
-@use '@carbon/colors';
 @use '@carbon/type';
 @use '@openmrs/esm-styleguide/src/vars' as *;
+@use '../../../mixins';
 
 .contentHeading {
   @include type.type-style('heading-compact-02');
@@ -62,8 +62,5 @@ h3.contentHeading {
 }
 
 .unknownBlock {
-  padding: layout.$spacing-04;
-  background-color: colors.$yellow-20;
-  color: $ui-05;
-  border-left: 4px solid colors.$yellow-50;
+  @include mixins.unknown-type-notice;
 }

@@ -94,6 +94,24 @@ describe('ExerciseViewer', () => {
     expect(screen.queryByText('No attempts left')).not.toBeInTheDocument();
   });
 
+  it('starts the answer over when the exercise changes while it is open', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <ExerciseViewer exerciseUuid={exercise.uuid} enrollment={enrollment} mutateEnrollment={vi.fn()} />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Start exercise' }));
+    await user.click(screen.getByRole('radio', { name: 'True' }));
+    expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled();
+
+    // An author edits the exercise, and the student's page loads the new version.
+    const edited = { ...exercise, content: { ...exercise.content, statement: { en: 'OpenMRS is free.' } } } as Exercise;
+    mockUseExercise.mockReturnValue({ exercise: edited, isLoading: false } as ReturnType<typeof useExercise>);
+    rerender(<ExerciseViewer exerciseUuid={exercise.uuid} enrollment={enrollment} mutateEnrollment={vi.fn()} />);
+
+    expect(screen.getByRole('radio', { name: 'True' })).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+  });
+
   it('keeps the answer from changing while it is submitted', async () => {
     const user = userEvent.setup();
     mockSubmitExerciseAttempt.mockReturnValue(new Promise(() => {}));

@@ -1,3 +1,4 @@
+import { type TFunction } from 'i18next';
 import { formatDate, formatDuration, parseDate, restBaseUrl } from '@openmrs/esm-framework';
 import { type CourseEnrollment, type CourseModule, type LocalizedText } from '../types';
 
@@ -33,7 +34,7 @@ export function formatMinutes(minutes: number): string {
  * Returns the text in the language, such as "fr-CA", or else in its base language, such as "fr", which is the one
  * the backend grades against, or else in English, or else in any language there is.
  */
-export function getLocalizedText(language: string, localizedContent: LocalizedText): string {
+export function getLocalizedText(language: string, localizedContent: LocalizedText | undefined): string {
   if (!localizedContent) {
     return '';
   }
@@ -48,9 +49,9 @@ export function getLocalizedText(language: string, localizedContent: LocalizedTe
   );
 }
 
-/** The address of a lesson's media file. Uploaded media is stored as a complex obs, whose file the REST module serves. */
+/** The address of a lesson's media file: an uploaded file by its uuid, or else an external URL. */
 export function getMediaUrl({ uuid, url }: { uuid?: string; url?: string }) {
-  return uuid ? `${window.openmrsBase}${restBaseUrl}/obs/${uuid}/value` : url;
+  return uuid ? `${window.openmrsBase}${restBaseUrl}/training/media/${uuid}` : url;
 }
 
 export function isValidUUID(value: string): boolean {
@@ -94,6 +95,17 @@ export function shuffle<T>(items: T[]): T[] {
   return shuffled;
 }
 
+/** The label of the button that opens a course the student is enrolled in. */
+export function getCourseActionLabel(
+  t: TFunction,
+  enrollment: Pick<CourseEnrollment, 'dateCompleted' | 'progressPercentage'>,
+): string {
+  if (enrollment.dateCompleted) {
+    return t('reviewCourse', 'Review course');
+  }
+  return enrollment.progressPercentage > 0 ? t('continueCourse', 'Continue course') : t('startCourse', 'Start course');
+}
+
 export function getModuleUrl(courseUuid: string, module: CourseModule) {
   const contentUuid = module.moduleType === 'LESSON' ? module.lesson?.uuid : module.exercise?.uuid;
   return `${window.spaBase}/training/courses/${courseUuid}/${module.moduleType.toLowerCase()}/${contentUuid}`;
@@ -107,11 +119,11 @@ export function getModuleUrl(courseUuid: string, module: CourseModule) {
  */
 export function getResumeModule(
   modules: CourseModule[],
-  enrollment: Pick<CourseEnrollment, 'lastAccessedModule' | 'completedAt'>,
+  enrollment: Pick<CourseEnrollment, 'lastAccessedModule' | 'dateCompleted'>,
   completedModuleUuids: Set<string>,
   startedModuleUuids: Set<string>,
 ) {
-  if (enrollment.completedAt != null) {
+  if (enrollment.dateCompleted != null) {
     return modules[0];
   }
   const lastIndex = modules.findIndex((module) => module.uuid === enrollment.lastAccessedModule?.uuid);

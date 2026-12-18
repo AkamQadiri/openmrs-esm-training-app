@@ -4,9 +4,9 @@ import { type OrderingContent } from '../../types';
 import ListEditor from '../list-editor.component';
 import { type EditableExercise } from '../authoring.resource';
 import LocalizedTextInput from '../localized-text-input.component';
-import { type ExerciseFormProps, nextNumberId } from './exercise-content';
+import { type ExerciseTypeFormProps, nextNumberId } from './exercise-content';
 
-type OrderingFormProps = ExerciseFormProps<OrderingContent, { correctOrder: string[] }>;
+type OrderingFormProps = ExerciseTypeFormProps<OrderingContent, { correctOrder: string[] }>;
 
 /**
  * Puts the items of an ordering exercise in the order of its answer, which the form shows them in. An exercise made

@@ -1,0 +1,52 @@
+@use '@carbon/colors';
+@use '@carbon/layout';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+// Statistic tiles side by side, as many as fit.
+@mixin statistics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: layout.$spacing-05;
+}
+
+// A link back to a course, colored like a link and underlined on hover.
+@mixin course-link {
+  color: $interactive-01;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus {
+    outline: 2px solid $interactive-01;
+  }
+}
+
+// Stretches the link over its row, whose position must be relative, so the row is the click target.
+@mixin stretched-link {
+  text-decoration: none;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  &:focus {
+    outline: none;
+  }
+
+  &:focus::after {
+    outline: 2px solid $interactive-01;
+    outline-offset: -2px;
+  }
+}
+
+// Stands in for content of a type this version does not know.
+@mixin unknown-type-notice {
+  padding: layout.$spacing-04;
+  background-color: colors.$yellow-20;
+  color: $ui-05;
+  border-left: 4px solid colors.$yellow-50;
+}

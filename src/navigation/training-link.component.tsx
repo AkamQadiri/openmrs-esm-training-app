@@ -1,16 +1,13 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ConfigurableLink, useSession, userHasAccess } from '@openmrs/esm-framework';
-import { PRIVILEGE_MANAGE_COURSES, PRIVILEGE_TAKE_COURSES, PRIVILEGE_VIEW_ANALYTICS } from '../constants/privileges';
+import { ConfigurableLink } from '@openmrs/esm-framework';
+import { useTrainingAccess } from '../utils/training-access';
 
 const TrainingLink: React.FC = () => {
   const { t } = useTranslation();
-  const session = useSession();
-  const canParticipate = userHasAccess(PRIVILEGE_TAKE_COURSES, session?.user);
-  const canManage = userHasAccess(PRIVILEGE_MANAGE_COURSES, session?.user);
-  const canViewAnalytics = userHasAccess(PRIVILEGE_VIEW_ANALYTICS, session?.user);
+  const { hasAnyAccess } = useTrainingAccess();
 
-  if (!canParticipate && !canManage && !canViewAnalytics) {
+  if (!hasAnyAccess) {
     return null;
   }
 

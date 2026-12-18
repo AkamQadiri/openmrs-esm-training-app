@@ -122,6 +122,42 @@ describe('getResumeModule', () => {
     expect(getResumeModule(modules, enrollment, completed, completed)).toBe(modules[0]);
   });
 
+  it('resumes after a completed module the student opened again, past the optional modules they skipped', () => {
+    const withOptional = [
+      { uuid: 'm0', moduleType: 'EXERCISE', required: false },
+      ...modules.slice(1),
+      { uuid: 'm3', moduleType: 'EXERCISE', required: true },
+    ] as Array<CourseModule>;
+    const completed = new Set(['m1', 'm2']);
+    expect(getResumeModule(withOptional, { lastAccessedModule: { uuid: 'm1' } }, completed, completed)).toBe(
+      withOptional[3],
+    );
+  });
+
+  it('resumes past a re-read module at the one the student was working on, not at an optional one they skipped', () => {
+    const withOptional = [
+      modules[0],
+      { uuid: 'o1', moduleType: 'EXERCISE', required: false },
+      modules[2],
+    ] as Array<CourseModule>;
+    const completed = new Set(['m0']);
+    expect(
+      getResumeModule(withOptional, { lastAccessedModule: { uuid: 'm0' } }, completed, new Set(['m0', 'm2'])),
+    ).toBe(withOptional[2]);
+  });
+
+  it('does not resume past a re-read module at a module that is still locked', () => {
+    // The started lesson before the re-read exercise completes only when the student leaves it.
+    const lessonFirst = [
+      { uuid: 'l0', moduleType: 'LESSON', required: true },
+      ...modules.slice(1),
+    ] as Array<CourseModule>;
+    const completed = new Set(['m1']);
+    expect(getResumeModule(lessonFirst, { lastAccessedModule: { uuid: 'm1' } }, completed, new Set(['l0', 'm1']))).toBe(
+      lessonFirst[0],
+    );
+  });
+
   it('resumes at the first incomplete module when a new required module locked the one opened last', () => {
     // m1 was added after the student completed m0 and opened m2.
     const completed = new Set(['m0', 'm2']);

@@ -100,8 +100,10 @@ export function getModuleUrl(courseUuid: string, module: CourseModule) {
 }
 
 /**
- * The module a student continues a course with: the one they opened last, or, when that has left the course or is
- * locked again, the first they have not completed. A review of a completed course starts at the first module.
+ * The module a student continues a course with: the one they opened last while it is not completed. Once it is, the
+ * next one after it that they started or must do, without the optional ones they skipped, if it is open. Otherwise,
+ * as when the module opened last has left the course or is locked again, the first one they have not completed. A
+ * review of a completed course starts at the first module.
  */
 export function getResumeModule(
   modules: CourseModule[],
@@ -113,10 +115,21 @@ export function getResumeModule(
     return modules[0];
   }
   const lastIndex = modules.findIndex((module) => module.uuid === enrollment.lastAccessedModule?.uuid);
+  const isIncomplete = (module: CourseModule) => !completedModuleUuids.has(module.uuid);
   if (lastIndex !== -1 && canOpenModule(modules, lastIndex, completedModuleUuids, startedModuleUuids)) {
-    return modules[lastIndex];
+    const last = modules[lastIndex];
+    if (isIncomplete(last)) {
+      return last;
+    }
+    const nextIndex = modules.findIndex(
+      (module, index) =>
+        index > lastIndex && isIncomplete(module) && (module.required || startedModuleUuids.has(module.uuid)),
+    );
+    if (nextIndex !== -1 && canOpenModule(modules, nextIndex, completedModuleUuids, startedModuleUuids)) {
+      return modules[nextIndex];
+    }
   }
-  return modules.find((module) => !completedModuleUuids.has(module.uuid)) ?? modules[0];
+  return modules.find(isIncomplete) ?? modules[0];
 }
 
 /**

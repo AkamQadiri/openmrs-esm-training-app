@@ -96,7 +96,7 @@ const CourseCatalog: React.FC = () => {
 
   return (
     <article className={styles.catalogContainer}>
-      <PageHeader>
+      <PageHeader className={styles.header}>
         <PageHeaderContent title={title} illustration={<CoursesPictogram />} />
         {canManageCourses && (
           <div className={styles.headerActions}>

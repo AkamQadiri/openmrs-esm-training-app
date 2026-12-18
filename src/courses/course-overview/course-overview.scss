@@ -2,10 +2,14 @@
 @use '@carbon/type';
 @use '@openmrs/esm-styleguide/src/vars' as *;
 
+// As wide as the course's module pages, which have the course outline where the overview has its action column.
 .overviewContainer {
   display: flex;
   flex-direction: column;
   gap: layout.$spacing-05;
+  width: 100%;
+  max-width: 80rem;
+  margin: 0 auto;
   // The header splits in two only where the page has room for it, which the left navigation takes part of.
   container-type: inline-size;
 }

@@ -23,8 +23,18 @@
   flex: 0 1 32rem;
 }
 
+// On a phone the buttons go below the title, and below each other when they don't fit side by side, so the
+// header grows from the framework's fixed height to hold them.
+.catalogContainer .header {
+  flex-wrap: wrap;
+  gap: layout.$spacing-05;
+  height: auto;
+  min-height: layout.$spacing-12;
+}
+
 .headerActions {
   display: flex;
+  flex-wrap: wrap;
   align-self: center;
   gap: layout.$spacing-03;
 }

@@ -26,3 +26,9 @@
     color: $ui-05;
   }
 }
+
+// On a phone the label goes above the value, so the value has the whole width.
+:global(.omrs-breakpoint-lt-tablet) .requirementField {
+  grid-template-columns: minmax(0, 1fr);
+  gap: layout.$spacing-02;
+}

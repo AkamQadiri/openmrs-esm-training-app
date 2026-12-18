@@ -73,7 +73,8 @@
   padding: layout.$spacing-05;
 }
 
-// Carbon caps a notification's width; on the card it lines up with the content around it.
+// Carbon gives a notification a minimum and a maximum width; on the card it lines up with the content around it.
 .viewerSection :global(.cds--inline-notification) {
+  min-inline-size: 0;
   max-inline-size: none;
 }

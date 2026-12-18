@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Checkbox, InlineLoading, Select, SelectItem } from '@carbon/react';
 import { ErrorState, navigate, showSnackbar } from '@openmrs/esm-framework';
 import { SectionCard } from '../../components';
-import { type ExerciseType, type FillInBlankContent } from '../../types';
+import { type ExerciseType, type FillInBlankContent, type FormCreationContent } from '../../types';
 import { useExerciseTypeLabels } from '../../utils/exercise-types';
 import { getErrorMessage } from '../../utils/helpers';
 import {
@@ -20,7 +20,7 @@ import LocalizedTextInput from '../localized-text-input.component';
 import ConceptCreationForm from './concept-creation-form.component';
 import { createExerciseContent } from './exercise-content';
 import FillInBlankForm, { hasAnswerForEveryBlank, withAnswersForBlanks } from './fill-in-blank-form.component';
-import FormCreationForm from './form-creation-form.component';
+import FormCreationForm, { hasEncounterTypeAndDescription } from './form-creation-form.component';
 import MatchingForm from './matching-form.component';
 import MultipleChoiceForm from './multiple-choice-form.component';
 import OrderingForm, { withItemsInAnswerOrder } from './ordering-form.component';
@@ -74,15 +74,33 @@ const ExerciseForm: React.FC<ExerciseFormProps> = ({ courseUuid, modules, exerci
   const changeAnswer = (content: unknown, validation: unknown) =>
     change({ content: content as EditableExercise['content'], validation: validation as object });
 
-  const handleSave = async () => {
+  /** Why no student could get the exercise right, if that is so. */
+  const getUnpassableReason = () => {
     if (
       draft.exerciseType === 'FILL_IN_BLANK' &&
       !hasAnswerForEveryBlank(draft.content as FillInBlankContent, draft.validation as never)
     ) {
+      return t('chooseAnswerForEveryBlank', 'Choose the correct answer for every blank.');
+    }
+    if (
+      draft.exerciseType === 'FORM_CREATION' &&
+      !hasEncounterTypeAndDescription(draft.content as FormCreationContent)
+    ) {
+      return t(
+        'enterEncounterTypeAndDescription',
+        'Enter the encounter type and the English description of the form. The form builder requires both, so students cannot leave them empty.',
+      );
+    }
+    return undefined;
+  };
+
+  const handleSave = async () => {
+    const unpassableReason = getUnpassableReason();
+    if (unpassableReason) {
       showSnackbar({
         kind: 'error',
         title: t('exerciseNotSaved', 'The exercise could not be saved'),
-        subtitle: t('chooseAnswerForEveryBlank', 'Choose the correct answer for every blank.'),
+        subtitle: unpassableReason,
       });
       return;
     }

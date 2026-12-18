@@ -15,6 +15,14 @@ import styles from '../editor-page.scss';
 
 type FormCreationFormProps = ExerciseFormProps<FormCreationContent>;
 
+/**
+ * Whether the form has an encounter type and a description. The form builder requires both, and an empty requirement
+ * means the form must not have it, so without them no student could build the form.
+ */
+export function hasEncounterTypeAndDescription({ requirements }: FormCreationContent) {
+  return Boolean(requirements.encounterType?.trim() && requirements.description?.en?.trim());
+}
+
 const renderings = ['text', 'textarea', 'number', 'date', 'datetime', 'select', 'radio', 'checkbox', 'toggle'];
 
 const newQuestion = (): FormQuestion => ({
@@ -25,7 +33,10 @@ const newQuestion = (): FormQuestion => ({
   questionOptions: { rendering: 'text', concept: { id: '', name: {} }, min: '', max: '' },
 });
 
-/** The form the student must build: its details, and its pages, sections and questions in order. */
+/**
+ * The form the student must build: its details, and its pages, sections and questions in order. A field left empty
+ * means the form must not have it, except a name or label, which is then not checked.
+ */
 const FormCreationForm: React.FC<FormCreationFormProps> = ({ id, content, onChange }) => {
   const { t } = useTranslation();
   const requirements = content.requirements;
@@ -178,7 +189,12 @@ const FormCreationForm: React.FC<FormCreationFormProps> = ({ id, content, onChan
         value={content.hint}
         onChange={(hint) => onChange({ ...content, hint }, undefined)}
       />
-      <h3 className="cds--label">{t('formToCreate', 'The form the student must build')}</h3>
+      <h3 className="cds--label">
+        {t(
+          'formToCreate',
+          'The form the student must build. A field left empty means the form must not have it, except a name or label, which is then not checked.',
+        )}
+      </h3>
       <LocalizedTextInput
         id={`${id}-form-name`}
         labelText={t('name', 'Name')}

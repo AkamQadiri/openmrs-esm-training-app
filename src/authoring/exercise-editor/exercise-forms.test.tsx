@@ -4,12 +4,15 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import {
   type FillInBlankContent,
+  type FormCreationContent,
   type MatchingContent,
   type MultipleChoiceContent,
   type OrderingContent,
 } from '../../types';
 import { type ExerciseFormProps } from './exercise-content';
 import FillInBlankForm, { hasAnswerForEveryBlank, withAnswersForBlanks } from './fill-in-blank-form.component';
+import { createExerciseContent } from './exercise-content';
+import { hasEncounterTypeAndDescription } from './form-creation-form.component';
 import MatchingForm from './matching-form.component';
 import MultipleChoiceForm from './multiple-choice-form.component';
 import { withItemsInAnswerOrder } from './ordering-form.component';
@@ -102,5 +105,17 @@ describe('exercise forms', () => {
     });
 
     expect((exercise.content as OrderingContent).items.map((item) => item.id)).toEqual(['2', '3', '1']);
+  });
+
+  it('asks for the encounter type and description that the form builder requires', () => {
+    const { content } = createExerciseContent('FORM_CREATION');
+    const requirements = {
+      ...(content as FormCreationContent).requirements,
+      encounterType: 'Vitals',
+      description: { en: 'Vital signs' },
+    };
+
+    expect(hasEncounterTypeAndDescription(content as FormCreationContent)).toBe(false);
+    expect(hasEncounterTypeAndDescription({ ...content, requirements } as FormCreationContent)).toBe(true);
   });
 });

@@ -23,6 +23,10 @@
   flex: 0 1 32rem;
 }
 
+.statusFilter {
+  flex: 0 1 24rem;
+}
+
 // On a phone the buttons go below the title, and below each other when they don't fit side by side, so the
 // header grows from the framework's fixed height to hold them.
 .catalogContainer .header {

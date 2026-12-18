@@ -17,6 +17,14 @@
   gap: layout.$spacing-03 layout.$spacing-05;
 }
 
+// The language to edit and the preview, at the right of the title.
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: layout.$spacing-05;
+}
+
 .backButton {
   grid-column: 1 / -1;
   justify-self: start;

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useContentLanguage } from '../../../utils/content-language';
 import { Button } from '@carbon/react';
 import { ArrowDownIcon, ArrowUpIcon } from '@openmrs/esm-framework';
 import { type OrderingContent, type OrderingResponse } from '../../../types';
@@ -15,7 +16,8 @@ interface OrderingProps {
 }
 
 const Ordering: React.FC<OrderingProps> = ({ content, onResponseChange, submittedResponse, readOnly = false }) => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const language = useContentLanguage();
   const [order, setOrder] = useState(() => {
     const itemIds = content.items.map((item) => item.id);
     // Items removed from the exercise since the answer was submitted are left out.
@@ -40,7 +42,7 @@ const Ordering: React.FC<OrderingProps> = ({ content, onResponseChange, submitte
 
         return (
           <li key={itemId} className={styles.orderItem}>
-            <span className={styles.itemText}>{getLocalizedText(i18n.language, item?.text)}</span>
+            <span className={styles.itemText}>{getLocalizedText(language, item?.text)}</span>
             <Button
               kind="ghost"
               size="sm"

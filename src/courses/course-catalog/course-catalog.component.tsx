@@ -24,6 +24,10 @@ import styles from './course-catalog.scss';
 const progressFilters = ['all', 'inProgress', 'completed', 'notStarted'] as const;
 type ProgressFilter = (typeof progressFilters)[number];
 
+/** Managers also see the unpublished courses, which students do not. */
+const statusFilters = ['all', 'published', 'unpublished'] as const;
+type StatusFilter = (typeof statusFilters)[number];
+
 function getProgress(enrollment: CourseEnrollment | undefined): ProgressFilter {
   if (!enrollment) {
     return 'notStarted';
@@ -35,6 +39,7 @@ const CourseCatalog: React.FC = () => {
   const { t } = useTranslation();
   const [courseFilter, setCourseFilter] = useState('');
   const [progressFilter, setProgressFilter] = useState<ProgressFilter>('all');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const canManageCourses = userHasAccess(PRIVILEGE_MANAGE_COURSES, useSession()?.user);
   const debouncedCourseFilter = useDebounce(courseFilter, 500);
   const {
@@ -51,7 +56,9 @@ const CourseCatalog: React.FC = () => {
   const findEnrollment = (courseUuid: string) =>
     enrollments.find((enrollment) => enrollment.course.uuid === courseUuid);
   const shownCourses = courses.filter(
-    (course) => progressFilter === 'all' || getProgress(findEnrollment(course.uuid)) === progressFilter,
+    (course) =>
+      (progressFilter === 'all' || getProgress(findEnrollment(course.uuid)) === progressFilter) &&
+      (statusFilter === 'all' || course.published === (statusFilter === 'published')),
   );
 
   // The observer reports a visible end again on every render, so a page already loading is not asked for again.
@@ -136,6 +143,19 @@ const CourseCatalog: React.FC = () => {
           <Switch name="completed" text={t('completed', 'Completed')} />
           <Switch name="notStarted" text={t('notStarted', 'Not started')} />
         </ContentSwitcher>
+        {canManageCourses && (
+          <ContentSwitcher
+            className={styles.statusFilter}
+            aria-label={t('filterCoursesByStatus', 'Filter courses by status')}
+            size="lg"
+            selectedIndex={statusFilters.indexOf(statusFilter)}
+            onChange={({ name }) => setStatusFilter(name as StatusFilter)}
+          >
+            <Switch name="all" text={t('all', 'All')} />
+            <Switch name="published" text={t('published', 'Published')} />
+            <Switch name="unpublished" text={t('unpublished', 'Unpublished')} />
+          </ContentSwitcher>
+        )}
       </div>
 
       {/* Says how many courses a search or a filter left, for those who cannot see the cards change. */}

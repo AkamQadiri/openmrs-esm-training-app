@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useContentLanguage } from '../../../utils/content-language';
 import { RadioButton, RadioButtonGroup } from '@carbon/react';
 import { type TrueFalseContent, type TrueFalseResponse } from '../../../types';
 import { getLocalizedText } from '../../../utils/helpers';
@@ -13,7 +14,8 @@ interface TrueFalseProps {
 }
 
 const TrueFalse: React.FC<TrueFalseProps> = ({ content, onResponseChange, submittedResponse, readOnly = false }) => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const language = useContentLanguage();
   const [selectedAnswer, setSelectedAnswer] = useState(submittedResponse ? String(submittedResponse.answer) : '');
 
   const handleChange = (value: string) => {
@@ -23,7 +25,7 @@ const TrueFalse: React.FC<TrueFalseProps> = ({ content, onResponseChange, submit
 
   return (
     <>
-      <h2>{getLocalizedText(i18n.language, content.statement)}</h2>
+      <h2>{getLocalizedText(language, content.statement)}</h2>
 
       <RadioButtonGroup
         legendText={t('selectAnAnswer', 'Select an answer')}

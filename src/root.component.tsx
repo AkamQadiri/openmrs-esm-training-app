@@ -50,6 +50,10 @@ const Root: React.FC = () => {
           {canManage && <Route path="/courses/:courseUuid/edit" element={<CourseEditor />} />}
           {canManage && <Route path="/courses/:courseUuid/edit/lessons/:lessonUuid" element={<LessonEditor />} />}
           {canManage && <Route path="/courses/:courseUuid/edit/exercises/:exerciseUuid" element={<ExerciseEditor />} />}
+          {/* An unknown address, or a page the user has no privilege for, goes to the start page. Without any access
+              the start page is not a route either, so it would redirect to itself; the effect above sends such users
+              out of the app. */}
+          {hasAnyAccess && <Route path="*" element={<Navigate to={defaultPage} replace />} />}
         </Routes>
       </main>
     </BrowserRouter>

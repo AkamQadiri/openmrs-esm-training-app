@@ -4,9 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { Checkbox, InlineLoading, Select, SelectItem } from '@carbon/react';
 import { ErrorState, navigate, showSnackbar } from '@openmrs/esm-framework';
 import { SectionCard } from '../../components';
-import { type ExerciseType, type FillInBlankContent, type FormCreationContent } from '../../types';
+import { ExercisePreview } from '../../courses/course-content/exercises/exercise-viewer.component';
+import { type Exercise, type ExerciseType, type FillInBlankContent, type FormCreationContent } from '../../types';
 import { useExerciseTypeLabels } from '../../utils/exercise-types';
-import { getErrorMessage } from '../../utils/helpers';
+import { getErrorMessage, getLocalizedText } from '../../utils/helpers';
 import {
   addModule,
   type EditableExercise,
@@ -158,6 +159,18 @@ const ExerciseForm: React.FC<ExerciseFormProps> = ({ courseUuid, modules, exerci
       backLabel={t('backToCourseEditor', 'Back to the course editor')}
       isSaving={isSaving}
       onSave={handleSave}
+      renderPreview={(language) => (
+        <ExercisePreview
+          exercise={
+            {
+              uuid: draft.uuid,
+              name: getLocalizedText(language, draft.names),
+              exerciseType: draft.exerciseType,
+              content: draft.content,
+            } as Exercise
+          }
+        />
+      )}
     >
       <SectionCard title={t('details', 'Details')} padded>
         <LocalizedTextInput

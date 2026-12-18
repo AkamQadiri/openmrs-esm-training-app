@@ -1,5 +1,6 @@
 import React from 'react';
 import { Trans, useTranslation } from 'react-i18next';
+import { useContentLanguage } from '../../../utils/content-language';
 import { Accordion, AccordionItem, Link } from '@carbon/react';
 import { useSession } from '@openmrs/esm-framework';
 import { type ConceptCreationContent, type ConceptCreationResponse, type LocalizedText } from '../../../types';
@@ -23,11 +24,12 @@ const ConceptCreation: React.FC<ConceptCreationProps> = ({
   submittedResponse,
   readOnly = false,
 }) => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const language = useContentLanguage();
   const session = useSession();
   const { requirements } = content;
   const numericProperties = requirements.numericProperties;
-  const localize = (text: LocalizedText) => getLocalizedText(i18n.language, text);
+  const localize = (text: LocalizedText) => getLocalizedText(language, text);
   const yesOrNo = (value: boolean) => (value ? t('yes', 'Yes') : t('no', 'No'));
 
   return (

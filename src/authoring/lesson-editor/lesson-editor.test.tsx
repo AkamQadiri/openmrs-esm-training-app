@@ -38,4 +38,20 @@ describe('LessonEditor', () => {
     expect(saveLesson).toHaveBeenCalledTimes(2);
     expect(addModule).toHaveBeenCalledTimes(1);
   });
+
+  it('previews the lesson as it is in the editor, before it is saved', async () => {
+    vi.mocked(useEditableLesson).mockReturnValue({ lesson: undefined, mutate: vi.fn() } as never);
+    vi.mocked(useEditableCourse).mockReturnValue({ course: { modules: [] }, mutate: vi.fn() } as never);
+    render(
+      <MemoryRouter>
+        <LessonEditor />
+      </MemoryRouter>,
+    );
+
+    await userEvent.type(screen.getByLabelText('Name'), 'Why it matters');
+    await userEvent.click(screen.getByRole('button', { name: 'Preview' }));
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Why it matters' })).toBeInTheDocument();
+    expect(saveLesson).not.toHaveBeenCalled();
+  });
 });

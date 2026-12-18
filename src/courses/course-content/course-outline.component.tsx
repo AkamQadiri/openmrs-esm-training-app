@@ -1,7 +1,7 @@
 import React from 'react';
 import classNames from 'classnames';
 import { useTranslation } from 'react-i18next';
-import { Locked } from '@carbon/react/icons';
+import { InProgress, Locked } from '@carbon/react/icons';
 import { CheckmarkFilledIcon, ConfigurableLink } from '@openmrs/esm-framework';
 import { CourseProgress, SectionCard } from '../../components';
 import { type CourseEnrollment, type CourseModule } from '../../types';
@@ -66,10 +66,14 @@ const CourseOutline: React.FC<CourseOutlineProps> = ({
                   <span role="img" aria-label={t('locked', 'Locked')} className={styles.lockedIcon}>
                     <Locked size={16} />
                   </span>
+                ) : completedModuleUuids.has(module.uuid) ? (
+                  <span role="img" aria-label={t('completed', 'Completed')} className={styles.completedIcon}>
+                    <CheckmarkFilledIcon size={16} />
+                  </span>
                 ) : (
-                  completedModuleUuids.has(module.uuid) && (
-                    <span role="img" aria-label={t('completed', 'Completed')} className={styles.completedIcon}>
-                      <CheckmarkFilledIcon size={16} />
+                  startedModuleUuids.has(module.uuid) && (
+                    <span role="img" aria-label={t('inProgress', 'In progress')} className={styles.startedIcon}>
+                      <InProgress size={16} />
                     </span>
                   )
                 )}

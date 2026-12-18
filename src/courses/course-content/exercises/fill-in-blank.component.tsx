@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useContentLanguage } from '../../../utils/content-language';
 import { Select, SelectItem } from '@carbon/react';
 import { type FillInBlankContent, type FillInBlankResponse } from '../../../types';
 import { getLocalizedText } from '../../../utils/helpers';
@@ -24,10 +25,11 @@ const FillInBlank: React.FC<FillInBlankProps> = ({
   submittedResponse,
   readOnly = false,
 }) => {
-  const { t, i18n } = useTranslation();
-  const parts = getLocalizedText(i18n.language, content.text).split(blankSeparator);
+  const { t } = useTranslation();
+  const language = useContentLanguage();
+  const parts = getLocalizedText(language, content.text).split(blankSeparator);
   const blankIds = parts.map((part) => part.match(blankPattern)?.[1]).filter(Boolean);
-  const optionTexts = content.options.map((option) => getLocalizedText(i18n.language, option));
+  const optionTexts = content.options.map((option) => getLocalizedText(language, option));
   // The index of the option chosen for each blank id. Each option fills one blank at most.
   const [answers, setAnswers] = useState<Record<string, number>>(() =>
     Object.fromEntries(

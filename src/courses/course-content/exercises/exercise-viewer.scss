@@ -50,3 +50,8 @@
   color: $ui-05;
   border-left: 4px solid colors.$yellow-50;
 }
+
+.previewNote {
+  @include type.type-style('helper-text-01');
+  color: $text-02;
+}

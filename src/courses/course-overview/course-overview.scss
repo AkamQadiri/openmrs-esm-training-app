@@ -179,8 +179,18 @@
 
 // The icon is taller than the name, so it spans the name and the tags instead of making the first line taller.
 .completedIcon,
+.startedIcon,
 .lockedIcon {
   grid-area: 1 / 4 / span 2;
+}
+
+.startedIcon {
+  color: $interactive-01;
+}
+
+// A bar on the left edge marks the module that Continue course opens.
+.upNext {
+  box-shadow: inset 3px 0 0 $brand-01;
 }
 
 .completedIcon {

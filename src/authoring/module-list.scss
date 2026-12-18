@@ -2,6 +2,12 @@
 @use '@carbon/type';
 @use '@openmrs/esm-styleguide/src/vars' as *;
 
+.note {
+  @include type.type-style('body-compact-01');
+  color: $text-02;
+  padding: 0 layout.$spacing-05 layout.$spacing-04;
+}
+
 .empty {
   @include type.type-style('body-01');
   color: $text-02;

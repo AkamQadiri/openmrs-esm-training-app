@@ -4,6 +4,7 @@ import { InlineNotification, SkeletonText } from '@carbon/react';
 import { ErrorState } from '@openmrs/esm-framework';
 import { DurationDisplay } from '../../../components';
 import { useLesson } from '../../../resources/lesson.resource';
+import { type Lesson } from '../../../types';
 import LessonContentBlock from './lesson-content-block.component';
 import styles from './lesson-viewer.scss';
 
@@ -33,6 +34,13 @@ const LessonViewer: React.FC<LessonViewerProps> = ({ lessonUuid }) => {
       <InlineNotification kind="error" title={t('lessonNotFound', 'Lesson not found')} lowContrast hideCloseButton />
     );
   }
+
+  return <LessonBody lesson={lesson} />;
+};
+
+/** The lesson as students read it, which authors also see in its preview. */
+export const LessonBody: React.FC<{ lesson: Omit<Lesson, 'uuid'> }> = ({ lesson }) => {
+  const { t } = useTranslation();
 
   return (
     <article className={styles.lessonContainer}>

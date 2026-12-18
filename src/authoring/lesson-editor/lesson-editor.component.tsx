@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { InlineLoading, MenuButton, MenuItem, NumberInput } from '@carbon/react';
 import { ErrorState, navigate, showSnackbar } from '@openmrs/esm-framework';
 import { SectionCard } from '../../components';
-import { getErrorMessage } from '../../utils/helpers';
+import { LessonBody } from '../../courses/course-content/lessons/lesson-viewer.component';
+import { getErrorMessage, getLocalizedText } from '../../utils/helpers';
 import {
   addModule,
   type EditableLesson,
@@ -95,6 +96,15 @@ const LessonForm: React.FC<LessonFormProps> = ({ courseUuid, modules, lesson, on
       isSaving={isSaving}
       isLocked={isUploading}
       onSave={handleSave}
+      renderPreview={(language) => (
+        <LessonBody
+          lesson={{
+            name: getLocalizedText(language, draft.names),
+            estimatedMinutes: draft.estimatedMinutes ?? undefined,
+            content: draft.content,
+          }}
+        />
+      )}
     >
       <SectionCard title={t('details', 'Details')} padded>
         <LocalizedTextInput

@@ -66,6 +66,7 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
 
   return (
     <SectionCard title={t('courseContent', 'Course content')}>
+      <p className={styles.note}>{t('contentSavesAtOnce', 'Changes to the content are saved as you make them.')}</p>
       {modules.length === 0 ? (
         <p className={styles.empty}>{t('noModulesYet', 'The course has no lessons or exercises yet.')}</p>
       ) : (
@@ -81,7 +82,7 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
                   <ModuleTypeTag moduleType={module.moduleType} />
                   {module.exercise && (
                     <Tag type="gray" size="sm">
-                      {exerciseTypeLabels[module.exercise.exerciseType]}
+                      {exerciseTypeLabels[module.exercise.exerciseType] ?? module.exercise.exerciseType}
                     </Tag>
                   )}
                 </div>

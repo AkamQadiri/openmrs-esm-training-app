@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import classNames from 'classnames';
 import { Button, InlineNotification, SkeletonText, Tag } from '@carbon/react';
-import { Locked } from '@carbon/react/icons';
+import { InProgress, Locked } from '@carbon/react/icons';
 import {
   CheckmarkFilledIcon,
   ConfigurableLink,
@@ -18,6 +18,7 @@ import { CourseProgress, CourseTags, DurationDisplay, ModuleTypeTag, SectionCard
 import { PRIVILEGE_MANAGE_COURSES } from '../../constants/privileges';
 import { getCourseArchiveUrl, useCourseStructure } from '../../resources/course.resource';
 import { useEnrollment } from '../../resources/enrollment.resource';
+import { useExerciseTypeLabels } from '../../utils/exercise-types';
 import { canOpenModule, getModuleUrl, getResumeModule } from '../../utils/helpers';
 import EnrollButton from './enroll-button.component';
 import styles from './course-overview.scss';
@@ -36,6 +37,7 @@ const CourseOverview: React.FC = () => {
   } = useEnrollment(courseUuid);
   const error = courseError ?? enrollmentError;
   const canManageCourses = userHasAccess(PRIVILEGE_MANAGE_COURSES, useSession()?.user);
+  const exerciseTypeLabels = useExerciseTypeLabels();
 
   if (isLoadingCourse || isLoadingEnrollment) {
     return (
@@ -62,10 +64,14 @@ const CourseOverview: React.FC = () => {
     enrollment != null && !canOpenModule(modules, index, completedModuleUuids, startedModuleUuids);
   const hasLockedModules = modules.some((_, index) => isModuleLocked(index));
 
+  // The module the button opens, which the list marks for a course in progress.
+  const resumeModule = enrollment
+    ? getResumeModule(modules, enrollment, completedModuleUuids, startedModuleUuids)
+    : null;
+  const upNextModule = enrollment?.completedAt == null ? resumeModule : null;
+
   const handleContinueCourse = () => {
-    navigate({
-      to: getModuleUrl(courseUuid, getResumeModule(modules, enrollment, completedModuleUuids, startedModuleUuids)),
-    });
+    navigate({ to: getModuleUrl(courseUuid, resumeModule) });
   };
 
   return (
@@ -122,12 +128,17 @@ const CourseOverview: React.FC = () => {
         <ol className={styles.moduleList}>
           {modules.map((module, index) => {
             const isCompleted = completedModuleUuids.has(module.uuid);
+            const isStarted = !isCompleted && startedModuleUuids.has(module.uuid);
             const isLocked = isModuleLocked(index);
+            const isUpNext = module === upNextModule;
             const isLesson = module.moduleType === 'LESSON';
             const name = isLesson ? module.lesson.name : module.exercise.name;
 
             return (
-              <li key={module.uuid} className={classNames(styles.module, { [styles.locked]: isLocked })}>
+              <li
+                key={module.uuid}
+                className={classNames(styles.module, { [styles.locked]: isLocked, [styles.upNext]: isUpNext })}
+              >
                 <span className={styles.moduleNumber}>{index + 1}</span>
                 {enrollment && !isLocked ? (
                   <ConfigurableLink to={getModuleUrl(courseUuid, module)} className={styles.moduleLink}>
@@ -137,7 +148,17 @@ const CourseOverview: React.FC = () => {
                   <span className={styles.moduleName}>{name}</span>
                 )}
                 <span className={styles.moduleDetails}>
+                  {isUpNext && (
+                    <Tag type="teal" size="sm">
+                      {t('upNext', 'Up next')}
+                    </Tag>
+                  )}
                   <ModuleTypeTag moduleType={module.moduleType} className={styles.moduleType} />
+                  {module.exercise && (
+                    <Tag type="gray" size="sm">
+                      {exerciseTypeLabels[module.exercise.exerciseType] ?? module.exercise.exerciseType}
+                    </Tag>
+                  )}
                   {!module.required && (
                     <Tag type="gray" size="sm">
                       {t('optional', 'Optional')}
@@ -155,10 +176,14 @@ const CourseOverview: React.FC = () => {
                   <span role="img" aria-label={t('locked', 'Locked')} className={styles.lockedIcon}>
                     <Locked size={20} />
                   </span>
+                ) : isCompleted ? (
+                  <span role="img" aria-label={t('completed', 'Completed')} className={styles.completedIcon}>
+                    <CheckmarkFilledIcon size={20} />
+                  </span>
                 ) : (
-                  isCompleted && (
-                    <span role="img" aria-label={t('completed', 'Completed')} className={styles.completedIcon}>
-                      <CheckmarkFilledIcon size={20} />
+                  isStarted && (
+                    <span role="img" aria-label={t('inProgress', 'In progress')} className={styles.startedIcon}>
+                      <InProgress size={20} />
                     </span>
                   )
                 )}

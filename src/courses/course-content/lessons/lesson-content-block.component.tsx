@@ -1,5 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import { useContentLanguage } from '../../../utils/content-language';
 import { InlineNotification, UnorderedList, OrderedList, ListItem } from '@carbon/react';
 import { DataTableWrapper } from '../../../components';
 import { type ContentBlock, type LocalizedText } from '../../../types';
@@ -12,8 +13,9 @@ interface LessonContentBlockProps {
 
 /* Rows and cells have no ids, and a lesson's blocks do not change while it is shown, so they are keyed by index. */
 const LessonContentBlock: React.FC<LessonContentBlockProps> = ({ block }) => {
-  const { t, i18n } = useTranslation();
-  const localize = (text: LocalizedText | undefined) => getLocalizedText(i18n.language, text);
+  const { t } = useTranslation();
+  const language = useContentLanguage();
+  const localize = (text: LocalizedText | undefined) => getLocalizedText(language, text);
   const blockType: string = block.type;
 
   switch (block.type) {

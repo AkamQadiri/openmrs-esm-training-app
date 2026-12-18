@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { useCourseStructure } from '../../resources/course.resource';
@@ -16,7 +16,13 @@ vi.mock('../../resources/course.resource', () => ({ useCourseStructure: vi.fn() 
 const modules = [
   { uuid: 'm0', display: 'Basics', moduleType: 'LESSON', lesson: { uuid: 'l0', name: 'Basics' }, required: true },
   { uuid: 'm1', display: 'Extra', moduleType: 'EXERCISE', exercise: { uuid: 'e1', name: 'Extra' }, required: false },
-  { uuid: 'm2', display: 'Quiz', moduleType: 'EXERCISE', exercise: { uuid: 'e2', name: 'Quiz' }, required: true },
+  {
+    uuid: 'm2',
+    display: 'Quiz',
+    moduleType: 'EXERCISE',
+    exercise: { uuid: 'e2', name: 'Quiz', exerciseType: 'MULTIPLE_CHOICE' },
+    required: true,
+  },
   { uuid: 'm3', display: 'Wrap-up', moduleType: 'LESSON', lesson: { uuid: 'l3', name: 'Wrap-up' }, required: true },
 ] as Array<CourseModule>;
 const courseStructure = { name: 'Course', modules } as CourseStructure;
@@ -92,5 +98,19 @@ describe('CourseOverview', () => {
     showCourseOverview(['m0', 'm1', 'm2', 'm3'], { ...enrollment, completedAt: '2026-12-18T10:00:00.000+0000' });
 
     expect(screen.getByRole('button', { name: 'Review course' })).toBeInTheDocument();
+  });
+
+  it('marks the module that Continue course opens and the modules started but not finished', () => {
+    showCourseOverview(['m0'], { ...enrollment, lastAccessedModule: { uuid: 'm2' } } as CourseEnrollment, [
+      'm0',
+      'm1',
+      'm2',
+    ]);
+
+    const quiz = screen.getAllByRole('listitem').find((item) => within(item).queryByRole('link', { name: 'Quiz' }));
+    expect(within(quiz).getByText('Up next')).toBeInTheDocument();
+    expect(within(quiz).getByText('Multiple choice')).toBeInTheDocument();
+    expect(screen.getAllByText('Up next')).toHaveLength(1);
+    expect(screen.getAllByLabelText('In progress')).toHaveLength(2);
   });
 });

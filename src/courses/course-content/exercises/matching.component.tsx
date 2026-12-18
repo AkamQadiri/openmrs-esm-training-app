@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import classNames from 'classnames';
 import { useTranslation } from 'react-i18next';
+import { useContentLanguage } from '../../../utils/content-language';
 import { type MatchingContent, type MatchingResponse } from '../../../types';
 import { getLocalizedText, shuffle } from '../../../utils/helpers';
 import styles from './matching.scss';
@@ -20,7 +21,8 @@ interface Position {
 }
 
 const Matching: React.FC<MatchingProps> = ({ content, onResponseChange, submittedResponse, readOnly = false }) => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const language = useContentLanguage();
   const [matches, setMatches] = useState<MatchingResponse>(() =>
     // Matches with items removed from the exercise since the answer was submitted are left out.
     Object.fromEntries(
@@ -118,11 +120,11 @@ const Matching: React.FC<MatchingProps> = ({ content, onResponseChange, submitte
                   [styles.selected]: selectedLeft === item.id,
                 })}
               >
-                {getLocalizedText(i18n.language, item.text)}
+                {getLocalizedText(language, item.text)}
                 {matchedRightId && (
                   <span className="cds--visually-hidden">
                     {t('matchedWith', 'Matched with {{item}}', {
-                      item: getLocalizedText(i18n.language, matchedRightItem?.text),
+                      item: getLocalizedText(language, matchedRightItem?.text),
                       interpolation: { escapeValue: false },
                     })}
                   </span>
@@ -166,7 +168,7 @@ const Matching: React.FC<MatchingProps> = ({ content, onResponseChange, submitte
                 type="button"
                 className={classNames(styles.matchButton, { [styles.matched]: isMatched })}
               >
-                {getLocalizedText(i18n.language, item.text)}
+                {getLocalizedText(language, item.text)}
               </button>
             </li>
           );

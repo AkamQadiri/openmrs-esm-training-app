@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useContentLanguage } from '../../../utils/content-language';
 import { Button, InlineNotification, SkeletonText } from '@carbon/react';
 import { ErrorState, showSnackbar } from '@openmrs/esm-framework';
 import { startExerciseAttempt, submitExerciseAttempt, useExerciseAttempts } from '../../../resources/attempt.resource';
@@ -33,7 +34,8 @@ interface ExerciseViewerProps {
 }
 
 const ExerciseViewer: React.FC<ExerciseViewerProps> = ({ exerciseUuid, enrollment, mutateEnrollment }) => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const language = useContentLanguage();
   // The student's answer, or null until it is complete enough to submit.
   const [response, setResponse] = useState<unknown>(null);
   // The reply to the last submission, which alone lists why the answer is wrong.
@@ -117,8 +119,8 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({ exerciseUuid, enrollmen
     }
   };
 
-  const instructions = getLocalizedText(i18n.language, exercise.content?.instructions);
-  const hint = getLocalizedText(i18n.language, exercise.content?.hint);
+  const instructions = getLocalizedText(language, exercise.content?.instructions);
+  const hint = getLocalizedText(language, exercise.content?.hint);
 
   return (
     <article className={styles.exerciseContainer}>
@@ -205,6 +207,28 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({ exerciseUuid, enrollmen
   );
 };
 
+/** The exercise as students see it once they start it, for an author's preview. Nothing is submitted or graded. */
+export const ExercisePreview: React.FC<{ exercise: Exercise }> = ({ exercise }) => {
+  const { t } = useTranslation();
+  const language = useContentLanguage();
+  const instructions = getLocalizedText(language, exercise.content?.instructions);
+
+  return (
+    <article className={styles.exerciseContainer}>
+      <h1>{exercise.name}</h1>
+      {instructions && (
+        <section className={styles.instructionsSection}>
+          <p className={styles.instructions}>{instructions}</p>
+        </section>
+      )}
+      <section className={styles.exerciseSection}>
+        <ExerciseForm exercise={exercise} onResponseChange={() => {}} submittedResponse={undefined} readOnly={false} />
+      </section>
+      <p className={styles.previewNote}>{t('previewNotGraded', 'Answers are not checked in the preview.')}</p>
+    </article>
+  );
+};
+
 interface ExerciseFormProps {
   exercise: Exercise;
   onResponseChange: (response: unknown) => void;
@@ -215,7 +239,12 @@ interface ExerciseFormProps {
 }
 
 /** Renders the inputs for the exercise's type. */
-const ExerciseForm: React.FC<ExerciseFormProps> = ({ exercise, onResponseChange, submittedResponse, readOnly }) => {
+export const ExerciseForm: React.FC<ExerciseFormProps> = ({
+  exercise,
+  onResponseChange,
+  submittedResponse,
+  readOnly,
+}) => {
   const { t } = useTranslation();
   // Kept as a string for exercise types this version does not know, which the API may still return.
   const exerciseType: string = exercise.exerciseType;

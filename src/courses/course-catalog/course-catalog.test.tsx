@@ -1,8 +1,8 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { useDebounce, useOnVisible } from '@openmrs/esm-framework';
+import { useDebounce, useOnVisible, userHasAccess } from '@openmrs/esm-framework';
 import { useCourses } from '../../resources/course.resource';
 import { useEnrollments } from '../../resources/enrollment.resource';
 import { type Course, type CourseEnrollment } from '../../types';
@@ -12,9 +12,9 @@ vi.mock('../../resources/course.resource', () => ({ useCourses: vi.fn() }));
 vi.mock('../../resources/enrollment.resource', () => ({ useEnrollments: vi.fn() }));
 
 const courses = [
-  { uuid: 'c1', name: 'Finished course' },
-  { uuid: 'c2', name: 'Started course' },
-  { uuid: 'c3', name: 'New course' },
+  { uuid: 'c1', name: 'Finished course', published: true },
+  { uuid: 'c2', name: 'Started course', published: true },
+  { uuid: 'c3', name: 'New course', published: false },
 ] as Array<Course>;
 const enrollments = [
   { uuid: 'n1', course: { uuid: 'c1' }, progressPercentage: 100, completedAt: '2026-12-01T10:00:00.000+0000' },
@@ -72,5 +72,18 @@ describe('CourseCatalog', () => {
     expect(screen.queryByText('No courses found')).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
     expect(screen.getByText('Loading...')).toBeInTheDocument();
+  });
+
+  it('lets managers show only the published or only the unpublished courses', async () => {
+    const user = userEvent.setup();
+    vi.mocked(userHasAccess).mockReturnValue(true);
+    showCatalog();
+    const statusFilter = screen.getByRole('tablist', { name: 'Filter courses by status' });
+
+    await user.click(within(statusFilter).getByRole('tab', { name: 'Unpublished' }));
+    expect(shownCourseNames()).toEqual(['New course']);
+
+    await user.click(within(statusFilter).getByRole('tab', { name: 'Published' }));
+    expect(shownCourseNames()).toEqual(['Finished course', 'Started course']);
   });
 });

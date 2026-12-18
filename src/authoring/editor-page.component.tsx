@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ButtonSet, InlineLoading } from '@carbon/react';
+import { Button, ButtonSet, InlineLoading, Modal } from '@carbon/react';
+import { View } from '@carbon/react/icons';
 import { ArrowLeftIcon, navigate } from '@openmrs/esm-framework';
+import { ContentLanguageProvider } from '../utils/content-language';
 import { EditingLanguageProvider, LanguageSwitcher } from './editing-language';
 import styles from './editor-page.scss';
 
@@ -16,8 +18,10 @@ interface EditorPageProps {
   onSave: () => void;
   /** The fields that saving sends. */
   children: React.ReactNode;
-  /** What follows the form, which saves on its own. */
+  /** What follows the form, which saves on its own. The save button then says that it saves the details. */
   after?: React.ReactNode;
+  /** Shows the unsaved draft as students would see it, in the language being edited. */
+  renderPreview?: (language: string) => React.ReactNode;
 }
 
 /** The frame of an authoring page: a way back, the language to edit in, the form and its save button. */
@@ -30,9 +34,11 @@ const EditorPage: React.FC<EditorPageProps> = ({
   onSave,
   children,
   after,
+  renderPreview,
 }) => {
   const { t } = useTranslation();
   const [language, setLanguage] = useState('en');
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const goBack = () => navigate({ to: `${window.spaBase}/training${backTo}` });
 
   // The app keeps the scroll position when it moves between pages, which would open a long editor halfway down.
@@ -48,7 +54,14 @@ const EditorPage: React.FC<EditorPageProps> = ({
             {backLabel}
           </Button>
           <h1 className={styles.title}>{title}</h1>
-          <LanguageSwitcher language={language} onChange={setLanguage} />
+          <div className={styles.headerActions}>
+            <LanguageSwitcher language={language} onChange={setLanguage} />
+            {renderPreview && (
+              <Button kind="tertiary" size="md" renderIcon={View} onClick={() => setIsPreviewOpen(true)}>
+                {t('preview', 'Preview')}
+              </Button>
+            )}
+          </div>
         </header>
         <form
           onSubmit={(event) => {
@@ -63,13 +76,33 @@ const EditorPage: React.FC<EditorPageProps> = ({
                 {t('cancel', 'Cancel')}
               </Button>
               <Button kind="primary" type="submit" disabled={isSaving}>
-                {isSaving ? <InlineLoading description={t('saving', 'Saving') + '...'} /> : t('save', 'Save')}
+                {isSaving ? (
+                  <InlineLoading description={t('saving', 'Saving') + '...'} />
+                ) : after ? (
+                  t('saveDetails', 'Save details')
+                ) : (
+                  t('save', 'Save')
+                )}
               </Button>
             </ButtonSet>
           </fieldset>
         </form>
         {after}
       </article>
+      {renderPreview && (
+        <Modal
+          open={isPreviewOpen}
+          passiveModal
+          size="lg"
+          modalHeading={t('preview', 'Preview')}
+          onRequestClose={() => setIsPreviewOpen(false)}
+        >
+          {/* Mounted only while open, so the preview starts from the draft as it is when opened. */}
+          {isPreviewOpen && (
+            <ContentLanguageProvider value={language}>{renderPreview(language)}</ContentLanguageProvider>
+          )}
+        </Modal>
+      )}
     </EditingLanguageProvider>
   );
 };

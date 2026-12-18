@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useContentLanguage } from '../../../utils/content-language';
 import { RadioButton, RadioButtonGroup } from '@carbon/react';
 import { type MultipleChoiceContent, type MultipleChoiceResponse } from '../../../types';
 import { getLocalizedText } from '../../../utils/helpers';
@@ -18,7 +19,8 @@ const MultipleChoice: React.FC<MultipleChoiceProps> = ({
   submittedResponse,
   readOnly = false,
 }) => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const language = useContentLanguage();
   const [selectedOption, setSelectedOption] = useState(submittedResponse?.selectedOption ?? '');
 
   const handleChange = (value: string) => {
@@ -28,7 +30,7 @@ const MultipleChoice: React.FC<MultipleChoiceProps> = ({
 
   return (
     <>
-      <h2>{getLocalizedText(i18n.language, content.question)}</h2>
+      <h2>{getLocalizedText(language, content.question)}</h2>
 
       <RadioButtonGroup
         legendText={t('selectAnAnswer', 'Select an answer')}
@@ -42,7 +44,7 @@ const MultipleChoice: React.FC<MultipleChoiceProps> = ({
           <RadioButton
             key={option.id}
             id={`option-${option.id}`}
-            labelText={getLocalizedText(i18n.language, option.text)}
+            labelText={getLocalizedText(language, option.text)}
             value={option.id}
           />
         ))}

@@ -3,12 +3,12 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { useDebounce, useOnVisible } from '@openmrs/esm-framework';
-import { usePublishedCourses } from '../../resources/course.resource';
+import { useCourses } from '../../resources/course.resource';
 import { useEnrollments } from '../../resources/enrollment.resource';
 import { type Course, type CourseEnrollment } from '../../types';
 import CourseCatalog from './course-catalog.component';
 
-vi.mock('../../resources/course.resource', () => ({ usePublishedCourses: vi.fn() }));
+vi.mock('../../resources/course.resource', () => ({ useCourses: vi.fn() }));
 vi.mock('../../resources/enrollment.resource', () => ({ useEnrollments: vi.fn() }));
 
 const courses = [
@@ -24,9 +24,7 @@ const enrollments = [
 function showCatalog(hasMore = false, shownEnrollments = enrollments) {
   vi.mocked(useDebounce).mockImplementation((value) => value);
   vi.mocked(useOnVisible).mockReturnValue({ current: null });
-  vi.mocked(usePublishedCourses).mockReturnValue({ courses, isLoading: false, hasMore } as ReturnType<
-    typeof usePublishedCourses
-  >);
+  vi.mocked(useCourses).mockReturnValue({ courses, isLoading: false, hasMore } as ReturnType<typeof useCourses>);
   vi.mocked(useEnrollments).mockReturnValue({ enrollments: shownEnrollments, isLoading: false } as ReturnType<
     typeof useEnrollments
   >);

@@ -6,6 +6,7 @@ import { DataTableWrapper, SectionCard, StatisticTile } from '../components';
 import { useCourseAnalytics } from '../resources/analytics.resource';
 import { useAllCourses } from '../resources/course.resource';
 import { type CourseAnalytics } from '../types';
+import { useExerciseTypeLabels } from '../utils/exercise-types';
 import { formatMinutes } from '../utils/helpers';
 import styles from './course-analytics-panel.scss';
 
@@ -73,15 +74,7 @@ const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ cour
   const { exerciseStatistics = [], feedbackSummary } = courseAnalytics;
   const exerciseStatisticsTitle = t('exerciseStatistics', 'Exercise statistics');
   const feedbackSummaryTitle = t('feedbackSummary', 'Feedback summary');
-  const exerciseTypeLabels: Record<string, string> = {
-    MULTIPLE_CHOICE: t('multipleChoice', 'Multiple choice'),
-    TRUE_FALSE: t('trueFalse', 'True or false'),
-    FILL_IN_BLANK: t('fillInBlank', 'Fill in the blank'),
-    MATCHING: t('matching', 'Matching'),
-    ORDERING: t('ordering', 'Ordering'),
-    CONCEPT_CREATION: t('conceptCreation', 'Concept creation'),
-    FORM_CREATION: t('formCreation', 'Form creation'),
-  };
+  const exerciseTypeLabels: Record<string, string> = useExerciseTypeLabels();
 
   const exerciseStatisticsHeaders = [
     { key: 'exerciseName', header: t('exerciseName', 'Exercise name') },

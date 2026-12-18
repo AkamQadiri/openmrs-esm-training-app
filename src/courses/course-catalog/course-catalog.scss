@@ -23,6 +23,18 @@
   flex: 0 1 32rem;
 }
 
+.headerActions {
+  display: flex;
+  align-self: center;
+  gap: layout.$spacing-03;
+}
+
+.coursesGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: layout.$spacing-05;
+}
+
 // On a phone the four labels don't fit side by side, so they sit two by two instead of being cut off.
 :global(.omrs-breakpoint-lt-tablet) {
   .progressFilter {

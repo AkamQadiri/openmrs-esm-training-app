@@ -1,0 +1,108 @@
+import React, { useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { InlineLoading, NumberInput, Toggle } from '@carbon/react';
+import { ErrorState, navigate, showSnackbar } from '@openmrs/esm-framework';
+import { SectionCard } from '../components';
+import { getErrorMessage } from '../utils/helpers';
+import { type EditableCourse, saveCourse, useEditableCourse } from './authoring.resource';
+import EditorPage from './editor-page.component';
+import LocalizedTextInput from './localized-text-input.component';
+import ModuleList from './module-list.component';
+import styles from './editor-page.scss';
+
+/** Creates a course, or edits one and the order of its lessons and exercises. */
+const CourseEditor: React.FC = () => {
+  const { t } = useTranslation();
+  const { courseUuid } = useParams();
+  const { course, error, isLoading, mutate } = useEditableCourse(courseUuid);
+
+  if (error) {
+    return <ErrorState headerTitle={t('course', 'Course')} error={error} />;
+  }
+  if (isLoading) {
+    return <InlineLoading description={t('loading', 'Loading...')} />;
+  }
+  return <CourseForm key={course?.uuid} course={course} onSaved={mutate} />;
+};
+
+interface CourseFormProps {
+  course: EditableCourse | undefined;
+  onSaved: () => Promise<unknown>;
+}
+
+const CourseForm: React.FC<CourseFormProps> = ({ course, onSaved }) => {
+  const { t } = useTranslation();
+  const [draft, setDraft] = useState<EditableCourse>(course ?? { names: {} });
+  const [isSaving, setIsSaving] = useState(false);
+  const change = (changes: Partial<EditableCourse>) => setDraft((current) => ({ ...current, ...changes }));
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      const { data } = await saveCourse(draft);
+      showSnackbar({ kind: 'success', isLowContrast: true, title: t('courseSaved', 'Course saved') });
+      if (course) {
+        onSaved();
+      } else {
+        navigate({ to: `${window.spaBase}/training/courses/${data.uuid}/edit` });
+      }
+    } catch (error) {
+      showSnackbar({
+        kind: 'error',
+        title: t('courseNotSaved', 'The course could not be saved'),
+        subtitle: getErrorMessage(error, t('unknownError', 'An unknown error occurred')),
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <EditorPage
+      title={course ? t('editCourse', 'Edit course') : t('newCourse', 'New course')}
+      backTo={course ? `/courses/${course.uuid}` : '/courses'}
+      backLabel={course ? t('backToCourse', 'Back to course') : t('backToCourses', 'Back to courses')}
+      isSaving={isSaving}
+      onSave={handleSave}
+      after={course && <ModuleList courseUuid={course.uuid} modules={course.modules ?? []} onChange={onSaved} />}
+    >
+      <SectionCard title={t('details', 'Details')} padded>
+        <LocalizedTextInput
+          id="course-name"
+          labelText={t('name', 'Name')}
+          value={draft.names}
+          onChange={(names) => change({ names: names ?? {} })}
+        />
+        <LocalizedTextInput
+          id="course-description"
+          labelText={t('description', 'Description')}
+          value={draft.descriptions}
+          onChange={(descriptions) => change({ descriptions: descriptions ?? {} })}
+          multiline
+        />
+        <div className={styles.row}>
+          <NumberInput
+            id="course-minutes"
+            label={t('estimatedMinutes', 'Estimated minutes')}
+            min={0}
+            allowEmpty
+            hideSteppers
+            value={draft.estimatedMinutes ?? ''}
+            onChange={(_, { value }) => change({ estimatedMinutes: value === '' ? null : Number(value) })}
+          />
+          <Toggle
+            id="course-published"
+            labelText={t('published', 'Published')}
+            labelA={t('no', 'No')}
+            labelB={t('yes', 'Yes')}
+            toggled={draft.published ?? false}
+            onToggle={(published) => change({ published })}
+          />
+        </div>
+      </SectionCard>
+    </EditorPage>
+  );
+};
+
+export default CourseEditor;

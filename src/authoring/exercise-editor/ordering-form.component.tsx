@@ -1,0 +1,69 @@
+import React from 'react';
+import { useTranslation } from 'react-i18next';
+import { type OrderingContent } from '../../types';
+import ListEditor from '../list-editor.component';
+import { type EditableExercise } from '../authoring.resource';
+import LocalizedTextInput from '../localized-text-input.component';
+import { type ExerciseFormProps, nextNumberId } from './exercise-content';
+
+type OrderingFormProps = ExerciseFormProps<OrderingContent, { correctOrder: string[] }>;
+
+/**
+ * Puts the items of an ordering exercise in the order of its answer, which the form shows them in. An exercise made
+ * elsewhere, such as through REST, can store them in another order.
+ */
+export function withItemsInAnswerOrder(exercise: EditableExercise): EditableExercise {
+  if (exercise.exerciseType !== 'ORDERING') {
+    return exercise;
+  }
+  const content = exercise.content as OrderingContent;
+  const order = (exercise.validation as { correctOrder?: string[] })?.correctOrder ?? [];
+  const position = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
+  return {
+    ...exercise,
+    content: { ...content, items: [...content.items].sort((a, b) => position(a.id) - position(b.id)) },
+  };
+}
+
+/** The items are written in the right order, which is the answer; students get them shuffled. */
+const OrderingForm: React.FC<OrderingFormProps> = ({ id, content, onChange }) => {
+  const { t } = useTranslation();
+  const itemLabel = (index: number) => t('itemNumber', 'Item {{number}}', { number: index + 1 });
+
+  return (
+    <>
+      <LocalizedTextInput
+        id={`${id}-instructions`}
+        labelText={t('instructions', 'Instructions')}
+        value={content.instructions}
+        onChange={(instructions) =>
+          onChange({ ...content, instructions }, { correctOrder: content.items.map((item) => item.id) })
+        }
+        multiline
+      />
+      <fieldset>
+        <legend className="cds--label">
+          {t('itemsInRightOrder', 'The items in the right order. Students get them shuffled.')}
+        </legend>
+        <ListEditor
+          items={content.items}
+          onChange={(items) => onChange({ ...content, items }, { correctOrder: items.map((item) => item.id) })}
+          createItem={() => ({ id: nextNumberId(content.items.map((item) => item.id)), text: {} })}
+          addLabel={t('addListItem', 'Add item')}
+          itemLabel={itemLabel}
+        >
+          {(item, onItemChange, index) => (
+            <LocalizedTextInput
+              id={`${id}-item-${index}`}
+              labelText={itemLabel(index)}
+              value={item.text}
+              onChange={(text) => onItemChange({ ...item, text })}
+            />
+          )}
+        </ListEditor>
+      </fieldset>
+    </>
+  );
+};
+
+export default OrderingForm;

@@ -1,0 +1,57 @@
+@use '@carbon/layout';
+@use '@carbon/type';
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-05;
+  max-inline-size: 64rem;
+  padding: layout.$spacing-05;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: layout.$spacing-03;
+}
+
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: layout.$spacing-05;
+  inline-size: 100%;
+}
+
+.title {
+  @include type.type-style('heading-04');
+}
+
+.form {
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-05;
+}
+
+.buttons {
+  justify-content: flex-end;
+
+  // Carbon gives each button a fixed width, which is more than half a phone screen.
+  > * {
+    flex: 0 1 auto;
+  }
+}
+
+// Fields that sit side by side while there is room, such as a number next to a choice.
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: layout.$spacing-05;
+
+  > * {
+    flex: 1 1 12rem;
+  }
+}

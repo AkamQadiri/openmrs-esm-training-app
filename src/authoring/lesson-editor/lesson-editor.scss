@@ -1,0 +1,56 @@
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+.blockType {
+  @include type.type-style('heading-compact-01');
+}
+
+.addBlock {
+  align-self: flex-start;
+}
+
+.media {
+  display: flex;
+  flex-wrap: wrap;
+  gap: layout.$spacing-05;
+}
+
+.preview {
+  max-block-size: 8rem;
+  max-inline-size: 12rem;
+  object-fit: contain;
+  border: 1px solid $ui-03;
+}
+
+.mediaSource {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: layout.$spacing-05;
+
+  > :last-child {
+    align-self: stretch;
+  }
+}
+
+.tableScroll {
+  overflow-x: auto;
+}
+
+.table {
+  border-collapse: collapse;
+
+  th,
+  td {
+    min-inline-size: 10rem;
+    padding: layout.$spacing-02;
+    vertical-align: bottom;
+  }
+}
+
+.cell {
+  display: flex;
+  align-items: flex-end;
+}

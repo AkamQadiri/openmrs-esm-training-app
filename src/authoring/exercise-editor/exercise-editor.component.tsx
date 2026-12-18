@@ -1,0 +1,191 @@
+import React, { useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { Checkbox, InlineLoading, Select, SelectItem } from '@carbon/react';
+import { ErrorState, navigate, showSnackbar } from '@openmrs/esm-framework';
+import { SectionCard } from '../../components';
+import { type ExerciseType, type FillInBlankContent } from '../../types';
+import { useExerciseTypeLabels } from '../../utils/exercise-types';
+import { getErrorMessage } from '../../utils/helpers';
+import {
+  addModule,
+  type EditableExercise,
+  type EditableModule,
+  saveExercise,
+  useEditableCourse,
+  useEditableExercise,
+} from '../authoring.resource';
+import EditorPage from '../editor-page.component';
+import LocalizedTextInput from '../localized-text-input.component';
+import ConceptCreationForm from './concept-creation-form.component';
+import { createExerciseContent } from './exercise-content';
+import FillInBlankForm, { hasAnswerForEveryBlank, withAnswersForBlanks } from './fill-in-blank-form.component';
+import FormCreationForm from './form-creation-form.component';
+import MatchingForm from './matching-form.component';
+import MultipleChoiceForm from './multiple-choice-form.component';
+import OrderingForm, { withItemsInAnswerOrder } from './ordering-form.component';
+import TrueFalseForm from './true-false-form.component';
+
+/** Creates an exercise at the end of a course, or edits one, which changes it in every course that uses it. */
+const ExerciseEditor: React.FC = () => {
+  const { t } = useTranslation();
+  const { courseUuid, exerciseUuid } = useParams();
+  const isNew = exerciseUuid === 'new';
+  const exerciseState = useEditableExercise(isNew ? undefined : exerciseUuid);
+  const courseState = useEditableCourse(courseUuid);
+
+  const error = exerciseState.error ?? courseState.error;
+  if (error) {
+    return <ErrorState headerTitle={t('exercise', 'Exercise')} error={error} />;
+  }
+  if (exerciseState.isLoading || courseState.isLoading) {
+    return <InlineLoading description={t('loading', 'Loading...')} />;
+  }
+  return (
+    <ExerciseForm
+      key={exerciseUuid}
+      courseUuid={courseUuid}
+      modules={courseState.course?.modules ?? []}
+      exercise={exerciseState.exercise}
+      onSaved={() => Promise.all([exerciseState.mutate(), courseState.mutate()])}
+    />
+  );
+};
+
+interface ExerciseFormProps {
+  courseUuid: string;
+  modules: EditableModule[];
+  /** The exercise to edit, or nothing for a new one. */
+  exercise: EditableExercise | undefined;
+  /** Loads the exercise and the course again, so that the editors do not open the copies from before the save. */
+  onSaved: () => Promise<unknown>;
+}
+
+const ExerciseForm: React.FC<ExerciseFormProps> = ({ courseUuid, modules, exercise, onSaved }) => {
+  const { t } = useTranslation();
+  const exerciseTypeLabels = useExerciseTypeLabels();
+  const [draft, setDraft] = useState<EditableExercise>(() =>
+    exercise
+      ? withItemsInAnswerOrder(exercise)
+      : { names: {}, allowRetry: true, ...createExerciseContent('MULTIPLE_CHOICE') },
+  );
+  const [isSaving, setIsSaving] = useState(false);
+  const change = (changes: Partial<EditableExercise>) => setDraft((current) => ({ ...current, ...changes }));
+  const changeAnswer = (content: unknown, validation: unknown) =>
+    change({ content: content as EditableExercise['content'], validation: validation as object });
+
+  const handleSave = async () => {
+    if (
+      draft.exerciseType === 'FILL_IN_BLANK' &&
+      !hasAnswerForEveryBlank(draft.content as FillInBlankContent, draft.validation as never)
+    ) {
+      showSnackbar({
+        kind: 'error',
+        title: t('exerciseNotSaved', 'The exercise could not be saved'),
+        subtitle: t('chooseAnswerForEveryBlank', 'Choose the correct answer for every blank.'),
+      });
+      return;
+    }
+    setIsSaving(true);
+    try {
+      const { data } = await saveExercise(
+        draft.exerciseType === 'FILL_IN_BLANK'
+          ? {
+              ...draft,
+              validation: withAnswersForBlanks(draft.content as FillInBlankContent, draft.validation as never),
+            }
+          : draft,
+      );
+      // A retry after the module could not be added updates the exercise instead of creating another.
+      setDraft((current) => ({ ...current, uuid: data.uuid }));
+      if (!exercise) {
+        const sortWeight = Math.max(-1, ...modules.map((module) => module.sortWeight)) + 1;
+        await addModule(courseUuid, { moduleType: 'EXERCISE', exercise: data.uuid, sortWeight, required: true });
+      }
+      await onSaved();
+      showSnackbar({ kind: 'success', isLowContrast: true, title: t('exerciseSaved', 'Exercise saved') });
+      navigate({ to: `${window.spaBase}/training/courses/${courseUuid}/edit` });
+    } catch (error) {
+      showSnackbar({
+        kind: 'error',
+        title: t('exerciseNotSaved', 'The exercise could not be saved'),
+        subtitle: getErrorMessage(error, t('unknownError', 'An unknown error occurred')),
+      });
+      setIsSaving(false);
+    }
+  };
+
+  const formProps = {
+    id: 'exercise',
+    content: draft.content as never,
+    validation: draft.validation as never,
+    onChange: changeAnswer,
+  };
+  const typeForms: Record<ExerciseType, React.ReactNode> = {
+    MULTIPLE_CHOICE: <MultipleChoiceForm {...formProps} />,
+    TRUE_FALSE: <TrueFalseForm {...formProps} />,
+    FILL_IN_BLANK: <FillInBlankForm {...formProps} />,
+    MATCHING: <MatchingForm {...formProps} />,
+    ORDERING: <OrderingForm {...formProps} />,
+    CONCEPT_CREATION: <ConceptCreationForm {...formProps} />,
+    FORM_CREATION: <FormCreationForm {...formProps} />,
+  };
+
+  return (
+    <EditorPage
+      title={exercise ? t('editExercise', 'Edit exercise') : t('newExercise', 'New exercise')}
+      backTo={`/courses/${courseUuid}/edit`}
+      backLabel={t('backToCourseEditor', 'Back to the course editor')}
+      isSaving={isSaving}
+      onSave={handleSave}
+    >
+      <SectionCard title={t('details', 'Details')} padded>
+        <LocalizedTextInput
+          id="exercise-name"
+          labelText={t('name', 'Name')}
+          value={draft.names}
+          onChange={(names) => change({ names: names ?? {} })}
+        />
+        <Select
+          id="exercise-type"
+          labelText={t('exerciseType', 'Exercise type')}
+          helperText={exercise && t('exerciseTypeFixed', 'The type of a saved exercise cannot change.')}
+          value={draft.exerciseType}
+          disabled={Boolean(exercise)}
+          onChange={(event) => change(createExerciseContent(event.target.value as ExerciseType))}
+        >
+          {(Object.keys(exerciseTypeLabels) as ExerciseType[]).map((type) => (
+            <SelectItem key={type} value={type} text={exerciseTypeLabels[type]} />
+          ))}
+        </Select>
+      </SectionCard>
+      <SectionCard title={t('questionAndAnswer', 'Question and answer')} padded>
+        {typeForms[draft.exerciseType]}
+      </SectionCard>
+      <SectionCard title={t('feedback', 'Feedback')} padded>
+        <LocalizedTextInput
+          id="exercise-correct"
+          labelText={t('feedbackCorrect', 'Message for a correct answer (optional)')}
+          value={draft.feedback?.correct}
+          onChange={(correct) => change({ feedback: { ...draft.feedback, correct } })}
+          multiline
+        />
+        <LocalizedTextInput
+          id="exercise-incorrect"
+          labelText={t('feedbackIncorrect', 'Message for a wrong answer (optional)')}
+          value={draft.feedback?.incorrect}
+          onChange={(incorrect) => change({ feedback: { ...draft.feedback, incorrect } })}
+          multiline
+        />
+        <Checkbox
+          id="exercise-retry"
+          labelText={t('allowRetry', 'Students can try again after a wrong answer')}
+          checked={draft.allowRetry ?? true}
+          onChange={(_, { checked }) => change({ allowRetry: checked })}
+        />
+      </SectionCard>
+    </EditorPage>
+  );
+};
+
+export default ExerciseEditor;

@@ -1,0 +1,35 @@
+import React from 'react';
+import { useTranslation } from 'react-i18next';
+import { RadioButton, RadioButtonGroup } from '@carbon/react';
+import { type TrueFalseContent } from '../../types';
+import LocalizedTextInput from '../localized-text-input.component';
+import { type ExerciseFormProps } from './exercise-content';
+
+type TrueFalseFormProps = ExerciseFormProps<TrueFalseContent, { correctAnswer: boolean }>;
+
+const TrueFalseForm: React.FC<TrueFalseFormProps> = ({ id, content, validation, onChange }) => {
+  const { t } = useTranslation();
+
+  return (
+    <>
+      <LocalizedTextInput
+        id={`${id}-statement`}
+        labelText={t('statement', 'Statement')}
+        value={content.statement}
+        onChange={(statement) => onChange({ ...content, statement }, validation)}
+        multiline
+      />
+      <RadioButtonGroup
+        name={`${id}-correct`}
+        legendText={t('theStatementIs', 'The statement is')}
+        valueSelected={String(validation.correctAnswer)}
+        onChange={(value) => onChange(content, { correctAnswer: value === 'true' })}
+      >
+        <RadioButton id={`${id}-true`} labelText={t('true', 'True')} value="true" />
+        <RadioButton id={`${id}-false`} labelText={t('false', 'False')} value="false" />
+      </RadioButtonGroup>
+    </>
+  );
+};
+
+export default TrueFalseForm;

@@ -1,0 +1,75 @@
+import React from 'react';
+import { useTranslation } from 'react-i18next';
+import { RadioButton } from '@carbon/react';
+import { type MultipleChoiceContent } from '../../types';
+import ListEditor from '../list-editor.component';
+import LocalizedTextInput from '../localized-text-input.component';
+import { type ExerciseFormProps, nextLetterId } from './exercise-content';
+
+/** The most options the multiple choice schema allows. */
+const MAX_OPTIONS = 10;
+
+type MultipleChoiceFormProps = ExerciseFormProps<MultipleChoiceContent, { correctAnswer: string }>;
+
+const MultipleChoiceForm: React.FC<MultipleChoiceFormProps> = ({ id, content, validation, onChange }) => {
+  const { t } = useTranslation();
+  const optionLabel = (index: number) => t('optionNumber', 'Option {{number}}', { number: index + 1 });
+
+  return (
+    <>
+      <LocalizedTextInput
+        id={`${id}-question`}
+        labelText={t('question', 'Question')}
+        value={content.question}
+        onChange={(question) => onChange({ ...content, question }, validation)}
+        multiline
+      />
+      <fieldset>
+        <legend className="cds--label">{t('optionsAndCorrectAnswer', 'Options, with the correct one chosen')}</legend>
+        <ListEditor
+          items={content.options}
+          onChange={(options) => {
+            const ids = options.map((option) => option.id);
+            onChange(
+              { ...content, options },
+              { correctAnswer: ids.includes(validation.correctAnswer) ? validation.correctAnswer : ids[0] },
+            );
+          }}
+          createItem={
+            content.options.length < MAX_OPTIONS
+              ? () => ({ id: nextLetterId(content.options.map((option) => option.id)), text: {} })
+              : undefined
+          }
+          addLabel={t('addOption', 'Add option')}
+          itemLabel={optionLabel}
+        >
+          {(option, onOptionChange, index) => (
+            <>
+              <LocalizedTextInput
+                id={`${id}-option-${index}`}
+                labelText={optionLabel(index)}
+                value={option.text}
+                onChange={(text) => onOptionChange({ ...option, text })}
+              />
+              <RadioButton
+                id={`${id}-correct-${index}`}
+                name={`${id}-correct`}
+                labelText={t('correctAnswerLabel', 'The correct answer')}
+                checked={validation.correctAnswer === option.id}
+                onChange={() => onChange(content, { correctAnswer: option.id })}
+              />
+            </>
+          )}
+        </ListEditor>
+      </fieldset>
+      <LocalizedTextInput
+        id={`${id}-hint`}
+        labelText={t('hintOptional', 'Hint (optional)')}
+        value={content.hint}
+        onChange={(hint) => onChange({ ...content, hint }, validation)}
+      />
+    </>
+  );
+};
+
+export default MultipleChoiceForm;

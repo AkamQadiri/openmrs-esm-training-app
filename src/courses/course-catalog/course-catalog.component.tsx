@@ -1,12 +1,24 @@
 import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ContentSwitcher, InlineLoading, Layer, Search, Switch } from '@carbon/react';
-import { ErrorState, PageHeader, useDebounce, useOnVisible } from '@openmrs/esm-framework';
+import { Button, ContentSwitcher, InlineLoading, Layer, Search, Switch } from '@carbon/react';
+import {
+  AddIcon,
+  ErrorState,
+  navigate,
+  PageHeader,
+  PageHeaderContent,
+  useDebounce,
+  useOnVisible,
+  userHasAccess,
+  useSession,
+} from '@openmrs/esm-framework';
 import { CoursesPictogram } from '../../components';
-import { usePublishedCourses } from '../../resources/course.resource';
+import { PRIVILEGE_MANAGE_COURSES } from '../../constants/privileges';
+import { useCourses } from '../../resources/course.resource';
 import { useEnrollments } from '../../resources/enrollment.resource';
 import { type CourseEnrollment } from '../../types';
 import CourseCard from './course-card.component';
+import ImportCourseButton from './import-course-button.component';
 import styles from './course-catalog.scss';
 
 const progressFilters = ['all', 'inProgress', 'completed', 'notStarted'] as const;
@@ -23,6 +35,7 @@ const CourseCatalog: React.FC = () => {
   const { t } = useTranslation();
   const [courseFilter, setCourseFilter] = useState('');
   const [progressFilter, setProgressFilter] = useState<ProgressFilter>('all');
+  const canManageCourses = userHasAccess(PRIVILEGE_MANAGE_COURSES, useSession()?.user);
   const debouncedCourseFilter = useDebounce(courseFilter, 500);
   const {
     courses,
@@ -31,7 +44,7 @@ const CourseCatalog: React.FC = () => {
     hasMore,
     loadMore,
     isValidating,
-  } = usePublishedCourses(debouncedCourseFilter);
+  } = useCourses(debouncedCourseFilter, !canManageCourses);
   const { enrollments, isLoading: isLoadingEnrollments, error: enrollmentsError } = useEnrollments();
   const title = t('courses', 'Courses');
   const error = coursesError ?? enrollmentsError;
@@ -83,7 +96,21 @@ const CourseCatalog: React.FC = () => {
 
   return (
     <article className={styles.catalogContainer}>
-      <PageHeader title={title} illustration={<CoursesPictogram />} />
+      <PageHeader>
+        <PageHeaderContent title={title} illustration={<CoursesPictogram />} />
+        {canManageCourses && (
+          <div className={styles.headerActions}>
+            <ImportCourseButton />
+            <Button
+              kind="primary"
+              renderIcon={AddIcon}
+              onClick={() => navigate({ to: `${window.spaBase}/training/courses/new` })}
+            >
+              {t('newCourse', 'New course')}
+            </Button>
+          </div>
+        )}
+      </PageHeader>
 
       <div className={styles.toolbar}>
         {/* The layer gives the field the white background it needs on the gray page. */}

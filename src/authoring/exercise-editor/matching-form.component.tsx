@@ -1,0 +1,103 @@
+import React from 'react';
+import { useTranslation } from 'react-i18next';
+import { Select, SelectItem } from '@carbon/react';
+import { type MatchingContent } from '../../types';
+import ListEditor from '../list-editor.component';
+import LocalizedTextInput from '../localized-text-input.component';
+import { useEditingLanguage } from '../editing-language';
+import { getLocalizedText } from '../../utils/helpers';
+import { type ExerciseFormProps, nextLetterId, nextNumberId } from './exercise-content';
+
+type Matches = { correctMatches: Record<string, string> };
+type MatchingFormProps = ExerciseFormProps<MatchingContent, Matches>;
+
+/** Each item on the left is matched to an item on the right; a right item can match several or none. */
+const MatchingForm: React.FC<MatchingFormProps> = ({ id, content, validation, onChange }) => {
+  const { t } = useTranslation();
+  const language = useEditingLanguage();
+  const leftLabel = (index: number) => t('leftItemNumber', 'Left item {{number}}', { number: index + 1 });
+  const rightLabel = (index: number) => t('rightItemNumber', 'Right item {{number}}', { number: index + 1 });
+
+  // Matches of items that were removed are dropped, since the backend checks every match it has.
+  const update = (changed: MatchingContent, matches: Record<string, string>) => {
+    const leftIds = changed.leftItems.map((item) => item.id);
+    const rightIds = changed.rightItems.map((item) => item.id);
+    const correctMatches = Object.fromEntries(
+      Object.entries(matches).filter(([left, right]) => leftIds.includes(left) && rightIds.includes(right)),
+    );
+    onChange(changed, { correctMatches });
+  };
+
+  return (
+    <>
+      <LocalizedTextInput
+        id={`${id}-instructions`}
+        labelText={t('instructions', 'Instructions')}
+        value={content.instructions}
+        onChange={(instructions) => update({ ...content, instructions }, validation.correctMatches)}
+        multiline
+      />
+      <fieldset>
+        <legend className="cds--label">{t('rightItems', 'Items on the right')}</legend>
+        <ListEditor
+          items={content.rightItems}
+          onChange={(rightItems) => update({ ...content, rightItems }, validation.correctMatches)}
+          createItem={
+            content.rightItems.length < 26
+              ? () => ({ id: nextLetterId(content.rightItems.map((item) => item.id)), text: {} })
+              : undefined
+          }
+          addLabel={t('addListItem', 'Add item')}
+          itemLabel={rightLabel}
+        >
+          {(item, onItemChange, index) => (
+            <LocalizedTextInput
+              id={`${id}-right-${index}`}
+              labelText={rightLabel(index)}
+              value={item.text}
+              onChange={(text) => onItemChange({ ...item, text })}
+            />
+          )}
+        </ListEditor>
+      </fieldset>
+      <fieldset>
+        <legend className="cds--label">{t('leftItemsWithMatches', 'Items on the left, with their matches')}</legend>
+        <ListEditor
+          items={content.leftItems}
+          onChange={(leftItems) => update({ ...content, leftItems }, validation.correctMatches)}
+          createItem={() => ({ id: nextNumberId(content.leftItems.map((item) => item.id)), text: {} })}
+          addLabel={t('addListItem', 'Add item')}
+          itemLabel={leftLabel}
+        >
+          {(item, onItemChange, index) => (
+            <>
+              <LocalizedTextInput
+                id={`${id}-left-${index}`}
+                labelText={leftLabel(index)}
+                value={item.text}
+                onChange={(text) => onItemChange({ ...item, text })}
+              />
+              <Select
+                id={`${id}-match-${index}`}
+                labelText={t('matchesWith', 'Matches')}
+                value={validation.correctMatches[item.id] ?? ''}
+                onChange={(event) => update(content, { ...validation.correctMatches, [item.id]: event.target.value })}
+              >
+                <SelectItem value="" text={t('chooseOption', 'Choose an option')} disabled />
+                {content.rightItems.map((right, rightIndex) => (
+                  <SelectItem
+                    key={right.id}
+                    value={right.id}
+                    text={getLocalizedText(language, right.text) || rightLabel(rightIndex)}
+                  />
+                ))}
+              </Select>
+            </>
+          )}
+        </ListEditor>
+      </fieldset>
+    </>
+  );
+};
+
+export default MatchingForm;

@@ -1,0 +1,128 @@
+import React from 'react';
+import { useTranslation } from 'react-i18next';
+import { Select, SelectItem } from '@carbon/react';
+import { type FillInBlankContent, type LocalizedText } from '../../types';
+import ListEditor from '../list-editor.component';
+import LocalizedTextInput from '../localized-text-input.component';
+import { type ExerciseFormProps } from './exercise-content';
+
+type Answers = { correctAnswers: Record<string, string> };
+type FillInBlankFormProps = ExerciseFormProps<FillInBlankContent, Answers>;
+
+/** The blank ids in the English text, which marks each blank as {1}, {2} and so on. */
+function getBlankIds(content: FillInBlankContent) {
+  return [...new Set([...(content.text?.en ?? '').matchAll(/\{([1-9][0-9]*)\}/g)].map((match) => match[1]))];
+}
+
+/** Whether every blank in the text has an answer. A blank without one is not graded, so any answer would pass. */
+export function hasAnswerForEveryBlank(content: FillInBlankContent, { correctAnswers }: Answers) {
+  return getBlankIds(content).every((blank) => correctAnswers[blank]);
+}
+
+/**
+ * Keeps only the answers of blanks that are in the text, since the backend checks every answer it has. The form keeps
+ * the others while the text is edited, so that an answer is not lost while its blank is being retyped.
+ */
+export function withAnswersForBlanks(content: FillInBlankContent, { correctAnswers }: Answers): Answers {
+  const blanks = getBlankIds(content);
+  return {
+    correctAnswers: Object.fromEntries(Object.entries(correctAnswers).filter(([blank]) => blanks.includes(blank))),
+  };
+}
+
+/**
+ * The correct answer of a blank is the English text of an option, which the backend grades against. Answers are kept
+ * only for options that still exist.
+ */
+const FillInBlankForm: React.FC<FillInBlankFormProps> = ({ id, content, validation, onChange }) => {
+  const { t } = useTranslation();
+  const optionLabel = (index: number) => t('optionNumber', 'Option {{number}}', { number: index + 1 });
+  const blankIds = getBlankIds(content);
+  const optionTexts = content.options.map((option) => option.en).filter(Boolean);
+
+  const update = (changed: FillInBlankContent, answers: Record<string, string>) => {
+    const texts = changed.options.map((option) => option.en);
+    const correctAnswers = Object.fromEntries(Object.entries(answers).filter(([, answer]) => texts.includes(answer)));
+    onChange(changed, { correctAnswers });
+  };
+
+  // An option's answers follow it when its English text changes.
+  const changeOption = (index: number, text: LocalizedText) => {
+    const previous = content.options[index].en;
+    const answers = Object.fromEntries(
+      Object.entries(validation.correctAnswers).map(([blank, answer]) => [
+        blank,
+        answer === previous ? text.en : answer,
+      ]),
+    );
+    update({ ...content, options: content.options.map((option, i) => (i === index ? text : option)) }, answers);
+  };
+
+  return (
+    <>
+      <LocalizedTextInput
+        id={`${id}-instructions`}
+        labelText={t('instructionsOptional', 'Instructions (optional)')}
+        value={content.instructions}
+        onChange={(instructions) => update({ ...content, instructions }, validation.correctAnswers)}
+      />
+      <LocalizedTextInput
+        id={`${id}-text`}
+        labelText={t('textWithBlanks', 'Text with blanks')}
+        helperText={t('textWithBlanksHelper', 'Write {1}, {2} and so on where the blanks go.')}
+        value={content.text}
+        onChange={(text) => update({ ...content, text }, validation.correctAnswers)}
+        multiline
+      />
+      <fieldset>
+        <legend className="cds--label">{t('blankOptions', 'Options students choose from')}</legend>
+        <ListEditor
+          items={content.options}
+          onChange={(options) => update({ ...content, options }, validation.correctAnswers)}
+          createItem={() => ({})}
+          addLabel={t('addOption', 'Add option')}
+          itemLabel={optionLabel}
+        >
+          {(option, _, index) => (
+            <LocalizedTextInput
+              id={`${id}-option-${index}`}
+              labelText={optionLabel(index)}
+              value={option}
+              onChange={(text) => changeOption(index, text ?? {})}
+            />
+          )}
+        </ListEditor>
+      </fieldset>
+      {blankIds.map((blank) => (
+        <Select
+          key={blank}
+          id={`${id}-answer-${blank}`}
+          labelText={t('answerForBlank', 'Correct answer for {{blank}}', { blank: `{${blank}}` })}
+          value={validation.correctAnswers[blank] ?? ''}
+          onChange={(event) => update(content, { ...validation.correctAnswers, [blank]: event.target.value })}
+        >
+          <SelectItem value="" text={t('chooseOption', 'Choose an option')} disabled />
+          {/* Students can put an option in one blank only, so an option another blank has is not offered. */}
+          {optionTexts.map((text) => (
+            <SelectItem
+              key={text}
+              value={text}
+              text={text}
+              disabled={Object.entries(validation.correctAnswers).some(
+                ([otherBlank, answer]) => otherBlank !== blank && blankIds.includes(otherBlank) && answer === text,
+              )}
+            />
+          ))}
+        </Select>
+      ))}
+      <LocalizedTextInput
+        id={`${id}-hint`}
+        labelText={t('hintOptional', 'Hint (optional)')}
+        value={content.hint}
+        onChange={(hint) => update({ ...content, hint }, validation.correctAnswers)}
+      />
+    </>
+  );
+};
+
+export default FillInBlankForm;

@@ -15,6 +15,14 @@ export type Exercise =
   | (ExerciseBase & { exerciseType: 'CONCEPT_CREATION'; content: ConceptCreationContent })
   | (ExerciseBase & { exerciseType: 'FORM_CREATION'; content: FormCreationContent });
 
+export type ExerciseType = Exercise['exerciseType'];
+
+/** The messages a student sees after a correct or an incorrect answer. */
+export interface ExerciseFeedback {
+  correct?: LocalizedText;
+  incorrect?: LocalizedText;
+}
+
 export interface ExerciseAttempt {
   uuid: string;
   exercise: Exercise;

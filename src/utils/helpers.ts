@@ -1,4 +1,4 @@
-import { formatDuration } from '@openmrs/esm-framework';
+import { formatDuration, restBaseUrl } from '@openmrs/esm-framework';
 import { type CourseEnrollment, type CourseModule, type LocalizedText } from '../types';
 
 /** Formats a number of minutes, which may have a fraction, in the user's locale, such as "1 hr, 35 min". */
@@ -35,6 +35,11 @@ export function getLocalizedText(language: string, localizedContent: LocalizedTe
     Object.values(localizedContent)[0] ||
     ''
   );
+}
+
+/** The address of a lesson's media file. Uploaded media is stored as a complex obs, whose file the REST module serves. */
+export function getMediaUrl({ uuid, url }: { uuid?: string; url?: string }) {
+  return uuid ? `${window.openmrsBase}${restBaseUrl}/obs/${uuid}/value` : url;
 }
 
 export function isValidUUID(value: string): boolean {

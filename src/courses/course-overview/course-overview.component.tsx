@@ -4,9 +4,19 @@ import { useParams } from 'react-router-dom';
 import classNames from 'classnames';
 import { Button, InlineNotification, SkeletonText, Tag } from '@carbon/react';
 import { Locked } from '@carbon/react/icons';
-import { CheckmarkFilledIcon, ConfigurableLink, ErrorState, navigate } from '@openmrs/esm-framework';
+import {
+  CheckmarkFilledIcon,
+  ConfigurableLink,
+  DownloadIcon,
+  PenIcon,
+  ErrorState,
+  navigate,
+  userHasAccess,
+  useSession,
+} from '@openmrs/esm-framework';
 import { CourseProgress, CourseTags, DurationDisplay, ModuleTypeTag, SectionCard } from '../../components';
-import { useCourseStructure } from '../../resources/course.resource';
+import { PRIVILEGE_MANAGE_COURSES } from '../../constants/privileges';
+import { getCourseArchiveUrl, useCourseStructure } from '../../resources/course.resource';
 import { useEnrollment } from '../../resources/enrollment.resource';
 import { canOpenModule, getModuleUrl, getResumeModule } from '../../utils/helpers';
 import EnrollButton from './enroll-button.component';
@@ -25,6 +35,7 @@ const CourseOverview: React.FC = () => {
     error: enrollmentError,
   } = useEnrollment(courseUuid);
   const error = courseError ?? enrollmentError;
+  const canManageCourses = userHasAccess(PRIVILEGE_MANAGE_COURSES, useSession()?.user);
 
   if (isLoadingCourse || isLoadingEnrollment) {
     return (
@@ -80,7 +91,26 @@ const CourseOverview: React.FC = () => {
                   : t('startCourse', 'Start course')}
             </Button>
           ) : (
-            <EnrollButton courseUuid={courseUuid} onEnroll={mutateEnrollment} />
+            // A draft cannot be enrolled in, so its managers see only the buttons to edit and export it.
+            courseStructure.published && <EnrollButton courseUuid={courseUuid} onEnroll={mutateEnrollment} />
+          )}
+          {canManageCourses && (
+            <Button
+              kind="ghost"
+              renderIcon={(props) => <PenIcon size={16} {...props} />}
+              onClick={() => navigate({ to: `${window.spaBase}/training/courses/${courseUuid}/edit` })}
+            >
+              {t('editCourse', 'Edit course')}
+            </Button>
+          )}
+          {canManageCourses && (
+            <Button
+              kind="ghost"
+              href={getCourseArchiveUrl(courseUuid)}
+              renderIcon={(props) => <DownloadIcon size={16} {...props} />}
+            >
+              {t('exportCourse', 'Export course')}
+            </Button>
           )}
         </div>
       </header>

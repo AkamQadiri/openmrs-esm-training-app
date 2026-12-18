@@ -1,16 +1,10 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { InlineNotification, UnorderedList, OrderedList, ListItem } from '@carbon/react';
-import { restBaseUrl } from '@openmrs/esm-framework';
 import { DataTableWrapper } from '../../../components';
 import { type ContentBlock, type LocalizedText } from '../../../types';
-import { getLocalizedText } from '../../../utils/helpers';
+import { getLocalizedText, getMediaUrl } from '../../../utils/helpers';
 import styles from './lesson-content-block.scss';
-
-/** Uploaded media is stored as a complex obs, whose file the REST module serves. */
-function getMediaUrl({ uuid, url }: { uuid?: string; url?: string }) {
-  return uuid ? `${window.openmrsBase}${restBaseUrl}/obs/${uuid}/value` : url;
-}
 
 interface LessonContentBlockProps {
   block: ContentBlock;

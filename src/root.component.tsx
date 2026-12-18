@@ -2,6 +2,9 @@ import React, { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { navigate, useLeftNav, userHasAccess, useSession } from '@openmrs/esm-framework';
 import AnalyticsDashboard from './analytics/analytics-dashboard.component';
+import CourseEditor from './authoring/course-editor.component';
+import ExerciseEditor from './authoring/exercise-editor/exercise-editor.component';
+import LessonEditor from './authoring/lesson-editor/lesson-editor.component';
 import { PRIVILEGE_MANAGE_COURSES, PRIVILEGE_TAKE_COURSES, PRIVILEGE_VIEW_ANALYTICS } from './constants/privileges';
 import CourseCatalog from './courses/course-catalog/course-catalog.component';
 import CourseContent from './courses/course-content/course-content.component';
@@ -43,6 +46,10 @@ const Root: React.FC = () => {
           <Route path="/courses/:courseUuid/feedback" element={<CourseFeedback />} />
           {canViewAnalytics && <Route path="/analytics" element={<AnalyticsDashboard />} />}
           {canManage && <Route path="/bulk-create-students" element={<BulkStudentCreation />} />}
+          {canManage && <Route path="/courses/new" element={<CourseEditor />} />}
+          {canManage && <Route path="/courses/:courseUuid/edit" element={<CourseEditor />} />}
+          {canManage && <Route path="/courses/:courseUuid/edit/lessons/:lessonUuid" element={<LessonEditor />} />}
+          {canManage && <Route path="/courses/:courseUuid/edit/exercises/:exerciseUuid" element={<ExerciseEditor />} />}
         </Routes>
       </main>
     </BrowserRouter>

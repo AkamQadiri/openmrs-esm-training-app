@@ -24,9 +24,15 @@ export function useCourseStructure(courseUuid: string) {
 /** The fields of a course the app reads; searches would otherwise return only uuid and display. */
 const courseRepresentation = 'custom:(uuid,display,name,description,estimatedMinutes,version,published)';
 
-/** Fetches published courses page by page, optionally filtered by name. */
-export function usePublishedCourses(query: string) {
-  const params = new URLSearchParams({ published: 'true', v: courseRepresentation });
+/**
+ * Fetches courses page by page, optionally filtered by name. The backend gives students only published courses;
+ * publishedOnly also leaves out the drafts for other users.
+ */
+export function useCourses(query: string, publishedOnly: boolean) {
+  const params = new URLSearchParams({ v: courseRepresentation });
+  if (publishedOnly) {
+    params.append('published', 'true');
+  }
   if (query.trim()) {
     params.append('q', query.trim());
   }
@@ -55,5 +61,20 @@ export function submitCourseFeedback(enrollmentUuid: string, feedback: CourseFee
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: feedback,
+  });
+}
+
+/** The address that downloads the course as a course archive, a ZIP file another server can import. */
+export function getCourseArchiveUrl(courseUuid: string) {
+  return `${window.openmrsBase}${restBaseUrl}/training/coursearchive/${courseUuid}`;
+}
+
+/** Creates a course from a course archive, or from a course.json on its own, as an unpublished draft. */
+export function importCourse(file: File) {
+  const body = new FormData();
+  body.append('file', file);
+  return openmrsFetch<{ uuid: string; name: string }>(`${restBaseUrl}/training/coursearchive`, {
+    method: 'POST',
+    body,
   });
 }

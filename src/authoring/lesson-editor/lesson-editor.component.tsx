@@ -1,0 +1,153 @@
+import React, { useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { InlineLoading, MenuButton, MenuItem, NumberInput } from '@carbon/react';
+import { ErrorState, navigate, showSnackbar } from '@openmrs/esm-framework';
+import { SectionCard } from '../../components';
+import { getErrorMessage } from '../../utils/helpers';
+import {
+  addModule,
+  type EditableLesson,
+  type EditableModule,
+  saveLesson,
+  useEditableCourse,
+  useEditableLesson,
+} from '../authoring.resource';
+import EditorPage from '../editor-page.component';
+import ListEditor from '../list-editor.component';
+import LocalizedTextInput from '../localized-text-input.component';
+import BlockFields, { type BlockType, createBlock, useBlockTypeLabels } from './block-fields.component';
+import styles from './lesson-editor.scss';
+
+/** Creates a lesson at the end of a course, or edits one, which changes it in every course that uses it. */
+const LessonEditor: React.FC = () => {
+  const { t } = useTranslation();
+  const { courseUuid, lessonUuid } = useParams();
+  const isNew = lessonUuid === 'new';
+  const lessonState = useEditableLesson(isNew ? undefined : lessonUuid);
+  const courseState = useEditableCourse(courseUuid);
+
+  const error = lessonState.error ?? courseState.error;
+  if (error) {
+    return <ErrorState headerTitle={t('lesson', 'Lesson')} error={error} />;
+  }
+  if (lessonState.isLoading || courseState.isLoading) {
+    return <InlineLoading description={t('loading', 'Loading...')} />;
+  }
+  return (
+    <LessonForm
+      key={lessonUuid}
+      courseUuid={courseUuid}
+      modules={courseState.course?.modules ?? []}
+      lesson={lessonState.lesson}
+      onSaved={() => Promise.all([lessonState.mutate(), courseState.mutate()])}
+    />
+  );
+};
+
+interface LessonFormProps {
+  courseUuid: string;
+  modules: EditableModule[];
+  /** The lesson to edit, or nothing for a new one. */
+  lesson: EditableLesson | undefined;
+  /** Loads the lesson and the course again, so that the editors do not open the copies from before the save. */
+  onSaved: () => Promise<unknown>;
+}
+
+const LessonForm: React.FC<LessonFormProps> = ({ courseUuid, modules, lesson, onSaved }) => {
+  const { t } = useTranslation();
+  const blockTypeLabels = useBlockTypeLabels();
+  const [draft, setDraft] = useState<EditableLesson>(lesson ?? { names: {}, content: [createBlock('paragraph')] });
+  const [isSaving, setIsSaving] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const change = (changes: Partial<EditableLesson>) => setDraft((current) => ({ ...current, ...changes }));
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      const { data } = await saveLesson(draft);
+      // A retry after the module could not be added updates the lesson instead of creating another.
+      setDraft((current) => ({ ...current, uuid: data.uuid }));
+      if (!lesson) {
+        const sortWeight = Math.max(-1, ...modules.map((module) => module.sortWeight)) + 1;
+        await addModule(courseUuid, { moduleType: 'LESSON', lesson: data.uuid, sortWeight, required: true });
+      }
+      await onSaved();
+      showSnackbar({ kind: 'success', isLowContrast: true, title: t('lessonSaved', 'Lesson saved') });
+      navigate({ to: `${window.spaBase}/training/courses/${courseUuid}/edit` });
+    } catch (error) {
+      showSnackbar({
+        kind: 'error',
+        title: t('lessonNotSaved', 'The lesson could not be saved'),
+        subtitle: getErrorMessage(error, t('unknownError', 'An unknown error occurred')),
+      });
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <EditorPage
+      title={lesson ? t('editLesson', 'Edit lesson') : t('newLesson', 'New lesson')}
+      backTo={`/courses/${courseUuid}/edit`}
+      backLabel={t('backToCourseEditor', 'Back to the course editor')}
+      isSaving={isSaving}
+      isLocked={isUploading}
+      onSave={handleSave}
+    >
+      <SectionCard title={t('details', 'Details')} padded>
+        <LocalizedTextInput
+          id="lesson-name"
+          labelText={t('name', 'Name')}
+          value={draft.names}
+          onChange={(names) => change({ names: names ?? {} })}
+        />
+        <LocalizedTextInput
+          id="lesson-description"
+          labelText={t('description', 'Description')}
+          value={draft.descriptions}
+          onChange={(descriptions) => change({ descriptions: descriptions ?? {} })}
+          multiline
+        />
+        <NumberInput
+          id="lesson-minutes"
+          label={t('estimatedMinutes', 'Estimated minutes')}
+          min={0}
+          allowEmpty
+          hideSteppers
+          value={draft.estimatedMinutes ?? ''}
+          onChange={(_, { value }) => change({ estimatedMinutes: value === '' ? null : Number(value) })}
+        />
+      </SectionCard>
+      <SectionCard title={t('content', 'Content')} padded>
+        <ListEditor
+          items={draft.content}
+          onChange={(content) => change({ content })}
+          itemLabel={(index) => t('blockNumber', 'Block {{number}}', { number: index + 1 })}
+        >
+          {(block, onBlockChange, index) => (
+            <>
+              <h3 className={styles.blockType}>{blockTypeLabels[block.type]}</h3>
+              <BlockFields
+                id={`block-${index}`}
+                block={block}
+                onChange={onBlockChange}
+                onUploadingChange={setIsUploading}
+              />
+            </>
+          )}
+        </ListEditor>
+        <MenuButton kind="tertiary" size="md" label={t('addBlock', 'Add block')} className={styles.addBlock}>
+          {(Object.keys(blockTypeLabels) as BlockType[]).map((type) => (
+            <MenuItem
+              key={type}
+              label={blockTypeLabels[type]}
+              onClick={() => change({ content: [...draft.content, createBlock(type)] })}
+            />
+          ))}
+        </MenuButton>
+      </SectionCard>
+    </EditorPage>
+  );
+};
+
+export default LessonEditor;

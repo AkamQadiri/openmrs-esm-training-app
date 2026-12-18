@@ -4,6 +4,7 @@ import { Tag } from '@carbon/react';
 import { userHasAccess, useSession } from '@openmrs/esm-framework';
 import { PRIVILEGE_MANAGE_COURSES } from '../constants/privileges';
 import { type Course } from '../types';
+import styles from './course-tags.scss';
 
 interface CourseTagsProps {
   course: Pick<Course, 'published' | 'version'>;
@@ -19,7 +20,7 @@ const CourseTags: React.FC<CourseTagsProps> = ({ course }) => {
   }
 
   return (
-    <div>
+    <div className={styles.tags}>
       {course.published ? (
         <Tag type="green" size="sm">
           {t('published', 'Published')}

@@ -1,0 +1,7 @@
+@use '@carbon/layout';
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: layout.$spacing-03;
+}

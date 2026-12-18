@@ -18,6 +18,13 @@
   gap: layout.$spacing-05;
 }
 
+.moduleName {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: layout.$spacing-03;
+}
+
 .comments {
   h5 {
     @include type.type-style('heading-compact-01');

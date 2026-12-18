@@ -1,12 +1,12 @@
 import { type User } from './common';
+import { type ModuleType } from './course';
 
 export interface CourseAnalytics {
   totalEnrollments: number;
-  activeEnrollments: number;
+  inProgressEnrollments: number;
   completedEnrollments: number;
-  averageProgress: number;
   completionRate: number;
-  exerciseStatistics: ExerciseStatistics[];
+  moduleStatistics: ModuleStatistics[];
   feedbackSummary: FeedbackSummary;
 }
 
@@ -15,18 +15,35 @@ export interface UserAnalytics {
   totalCoursesEnrolled: number;
   coursesCompleted: number;
   coursesInProgress: number;
-  overallProgress: number;
   courseDetails: CourseDetail[];
 }
 
-export interface ExerciseStatistics {
-  exerciseName: string;
-  exerciseType: string;
-  totalAttempts: number;
-  uniqueUsers: number;
-  successRate: number;
-  averageAttemptsPerUser: number;
-  averageTimeSpentMinutes: number;
+/**
+ * How many students started and completed a course module and, for an exercise, how the students who answered it did.
+ * An exercise nobody answered has no answer statistics.
+ */
+export interface ModuleStatistics {
+  moduleUuid: string;
+  moduleType: ModuleType;
+  required: boolean;
+  name: string;
+  studentsStarted: number;
+  studentsCompleted: number;
+  exerciseType?: string;
+  studentsAnswered?: number;
+  firstTryPassRate?: number;
+  averageAttempts?: number;
+  medianTimeSpentMinutes?: number;
+}
+
+/** A student's enrollment in a course, as the course analytics list it. Dates are ISO 8601. */
+export interface CourseStudent {
+  uuid: string;
+  user: User & { person: { display: string } };
+  progressPercentage: number;
+  enrolledAt: string;
+  lastAccessedAt?: string;
+  completedAt?: string;
 }
 
 export interface FeedbackSummary {

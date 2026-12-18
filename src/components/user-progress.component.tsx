@@ -1,7 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ConfigurableLink, EmptyCard, formatDate } from '@openmrs/esm-framework';
+import { ConfigurableLink, EmptyCard } from '@openmrs/esm-framework';
 import { type UserAnalytics } from '../types';
+import { formatOptionalDate } from '../utils/helpers';
 import CourseProgress from './course-progress.component';
 import DataTableWrapper from './data-table-wrapper.component';
 import SectionCard from './section-card.component';
@@ -15,10 +16,6 @@ interface UserProgressProps {
    * their own view of the course.
    */
   linkCourses?: boolean;
-}
-
-function formatOptionalDate(date: number | undefined) {
-  return date ? formatDate(new Date(date), { time: false }) : '-';
 }
 
 /** Shows a user's course totals and the progress in each course they are enrolled in. */
@@ -60,10 +57,6 @@ const UserProgress: React.FC<UserProgressProps> = ({ userAnalytics, linkCourses 
         <StatisticTile
           label={t('coursesInProgress', 'Courses in progress')}
           value={userAnalytics.coursesInProgress ?? 0}
-        />
-        <StatisticTile
-          label={t('overallProgress', 'Overall progress')}
-          value={`${Math.round(userAnalytics.overallProgress ?? 0)}%`}
         />
       </dl>
 

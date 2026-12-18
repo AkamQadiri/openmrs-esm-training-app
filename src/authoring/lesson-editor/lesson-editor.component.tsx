@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { InlineLoading, MenuButton, MenuItem, NumberInput } from '@carbon/react';
@@ -59,6 +59,7 @@ const LessonForm: React.FC<LessonFormProps> = ({ courseUuid, modules, lesson, on
   const blockTypeLabels = useBlockTypeLabels();
   const [draft, setDraft] = useState<EditableLesson>(lesson ?? { names: {}, content: [createBlock('paragraph')] });
   const [isSaving, setIsSaving] = useState(false);
+  const moduleAdded = useRef(false);
   const [isUploading, setIsUploading] = useState(false);
   const change = (changes: Partial<EditableLesson>) => setDraft((current) => ({ ...current, ...changes }));
 
@@ -66,11 +67,12 @@ const LessonForm: React.FC<LessonFormProps> = ({ courseUuid, modules, lesson, on
     setIsSaving(true);
     try {
       const { data } = await saveLesson(draft);
-      // A retry after the module could not be added updates the lesson instead of creating another.
+      // A retry after a failure updates the lesson instead of creating another, and adds its module only once.
       setDraft((current) => ({ ...current, uuid: data.uuid }));
-      if (!lesson) {
+      if (!lesson && !moduleAdded.current) {
         const sortWeight = Math.max(-1, ...modules.map((module) => module.sortWeight)) + 1;
         await addModule(courseUuid, { moduleType: 'LESSON', lesson: data.uuid, sortWeight, required: true });
+        moduleAdded.current = true;
       }
       await onSaved();
       showSnackbar({ kind: 'success', isLowContrast: true, title: t('lessonSaved', 'Lesson saved') });

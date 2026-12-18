@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Checkbox, InlineLoading, Select, SelectItem } from '@carbon/react';
@@ -70,6 +70,7 @@ const ExerciseForm: React.FC<ExerciseFormProps> = ({ courseUuid, modules, exerci
       : { names: {}, allowRetry: true, ...createExerciseContent('MULTIPLE_CHOICE') },
   );
   const [isSaving, setIsSaving] = useState(false);
+  const moduleAdded = useRef(false);
   const change = (changes: Partial<EditableExercise>) => setDraft((current) => ({ ...current, ...changes }));
   const changeAnswer = (content: unknown, validation: unknown) =>
     change({ content: content as EditableExercise['content'], validation: validation as object });
@@ -114,11 +115,12 @@ const ExerciseForm: React.FC<ExerciseFormProps> = ({ courseUuid, modules, exerci
             }
           : draft,
       );
-      // A retry after the module could not be added updates the exercise instead of creating another.
+      // A retry after a failure updates the exercise instead of creating another, and adds its module only once.
       setDraft((current) => ({ ...current, uuid: data.uuid }));
-      if (!exercise) {
+      if (!exercise && !moduleAdded.current) {
         const sortWeight = Math.max(-1, ...modules.map((module) => module.sortWeight)) + 1;
         await addModule(courseUuid, { moduleType: 'EXERCISE', exercise: data.uuid, sortWeight, required: true });
+        moduleAdded.current = true;
       }
       await onSaved();
       showSnackbar({ kind: 'success', isLowContrast: true, title: t('exerciseSaved', 'Exercise saved') });

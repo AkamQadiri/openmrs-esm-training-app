@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DataTableSkeleton, Layer, Select, SelectItem, SelectSkeleton } from '@carbon/react';
+import { DataTableSkeleton, Layer, Select, SelectItem, SelectSkeleton, Tag } from '@carbon/react';
 import { EmptyCard, ErrorState } from '@openmrs/esm-framework';
 import { DataTableWrapper, SectionCard, StatisticTile } from '../components';
 import { useCourseAnalytics } from '../resources/analytics.resource';
@@ -8,6 +8,7 @@ import { useAllCourses } from '../resources/course.resource';
 import { type CourseAnalytics } from '../types';
 import { useExerciseTypeLabels } from '../utils/exercise-types';
 import { formatMinutes } from '../utils/helpers';
+import CourseStudents from './course-students.component';
 import styles from './course-analytics-panel.scss';
 
 const CourseAnalyticsPanel: React.FC = () => {
@@ -56,6 +57,7 @@ const CourseAnalyticsPanel: React.FC = () => {
         </Select>
       </Layer>
       {content}
+      <CourseStudents courseUuid={courseUuid} />
     </section>
   );
 };
@@ -71,66 +73,69 @@ function formatRating(value: number) {
 
 const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ courseAnalytics }) => {
   const { t } = useTranslation();
-  const { exerciseStatistics = [], feedbackSummary } = courseAnalytics;
-  const exerciseStatisticsTitle = t('exerciseStatistics', 'Exercise statistics');
+  const { moduleStatistics = [], feedbackSummary } = courseAnalytics;
+  const moduleStatisticsTitle = t('moduleStatistics', 'Module statistics');
   const feedbackSummaryTitle = t('feedbackSummary', 'Feedback summary');
   const exerciseTypeLabels: Record<string, string> = useExerciseTypeLabels();
 
-  const exerciseStatisticsHeaders = [
-    { key: 'exerciseName', header: t('exerciseName', 'Exercise name') },
-    { key: 'exerciseType', header: t('exerciseType', 'Exercise type') },
-    { key: 'totalAttempts', header: t('totalAttempts', 'Total attempts') },
-    { key: 'uniqueUsers', header: t('uniqueUsers', 'Unique users') },
-    { key: 'successRate', header: t('successRate', 'Success rate') },
-    { key: 'averageAttemptsPerUser', header: t('averageAttemptsPerUser', 'Average attempts per user') },
-    { key: 'averageTimeSpent', header: t('averageTimeSpent', 'Average time spent') },
+  const moduleStatisticsHeaders = [
+    { key: 'name', header: t('module', 'Module') },
+    { key: 'type', header: t('type', 'Type') },
+    { key: 'studentsStarted', header: t('started', 'Started') },
+    { key: 'studentsCompleted', header: t('completed', 'Completed') },
+    { key: 'studentsAnswered', header: t('answered', 'Answered') },
+    { key: 'firstTryPassRate', header: t('passedOnFirstTry', 'Passed on first try') },
+    { key: 'averageAttempts', header: t('averageAttempts', 'Average attempts') },
+    { key: 'medianTimeSpent', header: t('medianTime', 'Median time') },
   ];
 
-  // Exercise statistics have no uuid to key them by.
-  const exerciseStatisticsRows = exerciseStatistics.map((stat, index) => {
-    // The server reports zeros for an exercise nobody has attempted, which would read as a 0% success rate.
-    const isAttempted = stat.totalAttempts > 0;
-    return {
-      id: String(index),
-      exerciseName: stat.exerciseName,
-      exerciseType: exerciseTypeLabels[stat.exerciseType] ?? stat.exerciseType,
-      totalAttempts: stat.totalAttempts,
-      uniqueUsers: stat.uniqueUsers,
-      successRate: isAttempted ? formatPercentage(stat.successRate) : '-',
-      averageAttemptsPerUser: isAttempted ? stat.averageAttemptsPerUser.toFixed(1) : '-',
-      averageTimeSpent: isAttempted ? formatMinutes(stat.averageTimeSpentMinutes) : '-',
-    };
-  });
+  // A lesson has no answers, and an exercise nobody answered has no answer statistics.
+  const moduleStatisticsRows = moduleStatistics.map((stat) => ({
+    id: stat.moduleUuid,
+    name: (
+      <span className={styles.moduleName}>
+        {stat.name}
+        {!stat.required && (
+          <Tag type="gray" size="sm">
+            {t('optional', 'Optional')}
+          </Tag>
+        )}
+      </span>
+    ),
+    type:
+      stat.moduleType === 'LESSON'
+        ? t('lesson', 'Lesson')
+        : (exerciseTypeLabels[stat.exerciseType] ?? stat.exerciseType),
+    studentsStarted: stat.studentsStarted,
+    studentsCompleted: stat.studentsCompleted,
+    studentsAnswered: stat.studentsAnswered ?? '-',
+    firstTryPassRate: stat.firstTryPassRate != null ? formatPercentage(stat.firstTryPassRate) : '-',
+    averageAttempts: stat.averageAttempts != null ? stat.averageAttempts.toFixed(1) : '-',
+    medianTimeSpent: stat.medianTimeSpentMinutes != null ? formatMinutes(stat.medianTimeSpentMinutes) : '-',
+  }));
 
   return (
     <>
       <dl className={styles.statisticsGrid}>
         <StatisticTile label={t('totalEnrollments', 'Total enrollments')} value={courseAnalytics.totalEnrollments} />
-        <StatisticTile label={t('activeEnrollments', 'Active enrollments')} value={courseAnalytics.activeEnrollments} />
-        <StatisticTile
-          label={t('completedEnrollments', 'Completed enrollments')}
-          value={courseAnalytics.completedEnrollments}
-        />
-        <StatisticTile
-          label={t('averageProgress', 'Average progress')}
-          value={formatPercentage(courseAnalytics.averageProgress)}
-        />
+        <StatisticTile label={t('inProgress', 'In progress')} value={courseAnalytics.inProgressEnrollments} />
+        <StatisticTile label={t('completed', 'Completed')} value={courseAnalytics.completedEnrollments} />
         <StatisticTile
           label={t('completionRate', 'Completion rate')}
           value={formatPercentage(courseAnalytics.completionRate)}
         />
       </dl>
 
-      {exerciseStatisticsRows.length > 0 ? (
-        <SectionCard title={exerciseStatisticsTitle}>
+      {moduleStatisticsRows.length > 0 ? (
+        <SectionCard title={moduleStatisticsTitle}>
           <DataTableWrapper
-            ariaLabel={exerciseStatisticsTitle}
-            rows={exerciseStatisticsRows}
-            headers={exerciseStatisticsHeaders}
+            ariaLabel={moduleStatisticsTitle}
+            rows={moduleStatisticsRows}
+            headers={moduleStatisticsHeaders}
           />
         </SectionCard>
       ) : (
-        <EmptyCard headerTitle={exerciseStatisticsTitle} displayText={t('exercisesLowercase', 'exercises')} />
+        <EmptyCard headerTitle={moduleStatisticsTitle} displayText={t('modulesLowercase', 'modules')} />
       )}
 
       {feedbackSummary?.totalResponses > 0 ? (

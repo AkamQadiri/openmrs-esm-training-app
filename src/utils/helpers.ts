@@ -1,5 +1,16 @@
-import { formatDuration, restBaseUrl } from '@openmrs/esm-framework';
+import { formatDate, formatDuration, parseDate, restBaseUrl } from '@openmrs/esm-framework';
 import { type CourseEnrollment, type CourseModule, type LocalizedText } from '../types';
+
+/**
+ * Formats a date without its time, or a dash when there is none. REST representations give dates as ISO 8601 text, with
+ * an offset such as "+0000" that not every browser parses, and the analytics give them as epoch milliseconds.
+ */
+export function formatOptionalDate(date: string | number | undefined): string {
+  if (!date) {
+    return '-';
+  }
+  return formatDate(typeof date === 'number' ? new Date(date) : parseDate(date), { time: false });
+}
 
 /** Formats a number of minutes, which may have a fraction, in the user's locale, such as "1 hr, 35 min". */
 export function formatMinutes(minutes: number): string {

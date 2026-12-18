@@ -1,5 +1,5 @@
 import { restBaseUrl, useOpenmrsFetchAll, useOpenmrsSWR } from '@openmrs/esm-framework';
-import { type CourseAnalytics, type User, type UserAnalytics } from '../types';
+import { type CourseAnalytics, type CourseStudent, type User, type UserAnalytics } from '../types';
 
 export function useCourseAnalytics(courseUuid: string) {
   const url = courseUuid ? `${restBaseUrl}/training/analytics/course/${courseUuid}` : null;
@@ -7,6 +7,17 @@ export function useCourseAnalytics(courseUuid: string) {
   const { data, ...rest } = useOpenmrsSWR<CourseAnalytics>(url);
 
   return { courseAnalytics: data?.data, ...rest };
+}
+
+/** Fetches every enrollment in the course, with the student's name. */
+export function useCourseStudents(courseUuid: string) {
+  const url = courseUuid
+    ? `${restBaseUrl}/training/enrollment?course=${courseUuid}&v=custom:(uuid,user:(uuid,display,person:(display)),progressPercentage,enrolledAt,lastAccessedAt,completedAt)`
+    : null;
+
+  const { data, ...rest } = useOpenmrsFetchAll<CourseStudent>(url);
+
+  return { students: data ?? [], ...rest };
 }
 
 export function useUserAnalytics(userUuid: string) {

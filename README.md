@@ -81,6 +81,8 @@ The app supports the following configuration options:
 
 The backend module sets the size and types of media uploads, through the `training.media.maxFileSize` and `training.media.allowedMimeTypes` global properties.
 
+A lesson can also link to an image, video or audio file on another site. The reference application's gateway sends a Content Security Policy that allows only files from the OpenMRS server, so students see a linked file only once the deployment's policy allows its site (`img-src` for images, `media-src` for video and audio). Uploaded files always work.
+
 ## Backend Dependencies
 
 Requires the OpenMRS Training backend module (version 1.0.0 or later) and the REST Web Services module (version 2.44.0 or later):

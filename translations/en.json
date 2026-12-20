@@ -333,6 +333,7 @@
   "lessonNotFound": "Lesson not found",
   "lessonNotSaved": "The lesson could not be saved",
   "lessonSaved": "Lesson saved",
+  "linkedFileHelper": "Students see it only if the server's Content Security Policy allows its site. The reference application allows only its own.",
   "list": "List",
   "loading": "Loading...",
   "locked": "Locked",

@@ -88,6 +88,10 @@ function MediaField<P extends { uuid?: string; url?: string }>({
           <TextInput
             id={`${id}-url`}
             labelText={t('orLinkToFile', 'Or link to a file')}
+            helperText={t(
+              'linkedFileHelper',
+              "Students see it only if the server's Content Security Policy allows its site. The reference application allows only its own.",
+            )}
             type="url"
             placeholder="https://"
             value={uuid ? '' : (url ?? '')}

@@ -338,6 +338,7 @@
   "lessonNotFound": "Leçon non trouvée",
   "lessonNotSaved": "La leçon n'a pas pu être enregistrée",
   "lessonSaved": "Leçon enregistrée",
+  "linkedFileHelper": "Les étudiants le voient seulement si la politique de sécurité du contenu (CSP) du serveur autorise son site. L'application de référence n'autorise que le sien.",
   "list": "Liste",
   "loading": "Chargement...",
   "locked": "Verrouillé",

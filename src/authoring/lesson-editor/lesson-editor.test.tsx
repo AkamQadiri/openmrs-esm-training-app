@@ -26,6 +26,7 @@ vi.mock('../../resources/media.resource', () => ({ useMediaFile: vi.fn() }));
 
 describe('LessonEditor', () => {
   it('adds the module of a new lesson only once when saving is retried', async () => {
+    const user = userEvent.setup();
     vi.mocked(saveLesson).mockResolvedValue({ data: { uuid: 'l1' } } as never);
     vi.mocked(addModule).mockResolvedValue(undefined as never);
     const reload = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined);
@@ -37,15 +38,16 @@ describe('LessonEditor', () => {
       </MemoryRouter>,
     );
 
-    await userEvent.type(screen.getByLabelText('Name'), 'Why it matters');
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await user.type(screen.getByLabelText('Name'), 'Why it matters');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(saveLesson).toHaveBeenCalledTimes(2);
     expect(addModule).toHaveBeenCalledTimes(1);
   });
 
   it('previews the lesson as it is in the editor, before it is saved', async () => {
+    const user = userEvent.setup();
     vi.mocked(useEditableLesson).mockReturnValue({ lesson: undefined, mutate: vi.fn() } as never);
     vi.mocked(useEditableCourse).mockReturnValue({ course: { modules: [] }, mutate: vi.fn() } as never);
     render(
@@ -54,15 +56,16 @@ describe('LessonEditor', () => {
       </MemoryRouter>,
     );
 
-    await userEvent.type(screen.getByLabelText('Name'), 'Why it matters');
+    await user.type(screen.getByLabelText('Name'), 'Why it matters');
     // The framework mock's icons add their names to the button's.
-    await userEvent.click(screen.getByRole('button', { name: /^Preview/ }));
+    await user.click(screen.getByRole('button', { name: /^Preview/ }));
 
     expect(screen.getByRole('heading', { level: 1, name: 'Why it matters' })).toBeInTheDocument();
     expect(saveLesson).not.toHaveBeenCalled();
   });
 
   it('asks before leaving with unsaved changes, and not after saving them', async () => {
+    const user = userEvent.setup();
     vi.mocked(saveLesson).mockResolvedValue({ data: { uuid: 'l1' } } as never);
     vi.mocked(addModule).mockResolvedValue(undefined as never);
     vi.mocked(useEditableLesson).mockReturnValue({ lesson: undefined, mutate: vi.fn() } as never);
@@ -82,17 +85,18 @@ describe('LessonEditor', () => {
     leave();
     expect(showModal).not.toHaveBeenCalled();
 
-    await userEvent.type(screen.getByLabelText('Name'), 'Why it matters');
+    await user.type(screen.getByLabelText('Name'), 'Why it matters');
     leave();
     expect(showModal).toHaveBeenCalledTimes(1);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(navigate).toHaveBeenCalled();
     leave();
     expect(showModal).toHaveBeenCalledTimes(1);
   });
 
   it('adds a PDF file with the uploaded file and its title', async () => {
+    const user = userEvent.setup();
     vi.mocked(saveLesson).mockResolvedValue({ data: { uuid: 'l1' } } as never);
     vi.mocked(uploadMedia).mockResolvedValue('file-uuid');
     vi.mocked(useMediaFile).mockReturnValue({ filename: 'guide.pdf' } as ReturnType<typeof useMediaFile>);
@@ -107,14 +111,14 @@ describe('LessonEditor', () => {
       </MemoryRouter>,
     );
 
-    await userEvent.click(screen.getByRole('button', { name: /^Add block/ }));
-    await userEvent.click(screen.getByRole('menuitem', { name: 'PDF file' }));
+    await user.click(screen.getByRole('button', { name: /^Add block/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'PDF file' }));
     const fileInput = screen.getByLabelText('Upload file');
     expect(fileInput).toHaveAttribute('accept', 'application/pdf');
-    await userEvent.upload(fileInput, new File(['%PDF'], 'guide.pdf', { type: 'application/pdf' }));
+    await user.upload(fileInput, new File(['%PDF'], 'guide.pdf', { type: 'application/pdf' }));
     expect(await screen.findByText('guide.pdf')).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText('Title (optional)'), 'Registration guide');
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await user.type(screen.getByLabelText('Title (optional)'), 'Registration guide');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(saveLesson).toHaveBeenCalledWith(
       expect.objectContaining({

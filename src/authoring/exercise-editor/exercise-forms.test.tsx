@@ -9,9 +9,8 @@ import {
   type MultipleChoiceContent,
   type OrderingContent,
 } from '../../types';
-import { type ExerciseTypeFormProps } from './exercise-content';
+import { createExerciseContent, type ExerciseTypeFormProps } from './exercise-content';
 import FillInBlankForm, { hasAnswerForEveryBlank, withAnswersForBlanks } from './fill-in-blank-form.component';
-import { createExerciseContent } from './exercise-content';
 import { hasEncounterTypeAndDescription } from './form-creation-form.component';
 import MatchingForm from './matching-form.component';
 import MultipleChoiceForm from './multiple-choice-form.component';
@@ -43,23 +42,25 @@ function showForm<C, V>(Form: React.FC<ExerciseTypeFormProps<C, V>>, content: C,
 
 describe('exercise forms', () => {
   it('keeps the answer of a blank on its option when the option is renamed, and saves only answers of blanks in the text', async () => {
+    const user = userEvent.setup();
     const content: FillInBlankContent = {
       text: { en: 'A {1} and a {2}' },
       options: [{ en: 'concept' }, { en: 'form' }],
     };
     const latest = showForm(FillInBlankForm, content, { correctAnswers: { '1': 'concept', '2': 'form' } });
 
-    await userEvent.type(screen.getAllByLabelText('Option {{number}}')[0], 's');
+    await user.type(screen.getAllByLabelText('Option {{number}}')[0], 's');
     expect(latest.validation.correctAnswers).toEqual({ '1': 'concepts', '2': 'form' });
 
-    await userEvent.clear(screen.getByLabelText('Text with blanks'));
-    await userEvent.type(screen.getByLabelText('Text with blanks'), 'Only {{1}');
+    await user.clear(screen.getByLabelText('Text with blanks'));
+    await user.type(screen.getByLabelText('Text with blanks'), 'Only {{1}');
     expect(latest.validation.correctAnswers).toEqual({ '1': 'concepts', '2': 'form' });
     expect(withAnswersForBlanks(latest.content, latest.validation)).toEqual({ correctAnswers: { '1': 'concepts' } });
     expect(hasAnswerForEveryBlank({ ...content, text: { en: '{1} {3}' } }, latest.validation)).toBe(false);
   });
 
   it('drops the matches of a right item that is removed', async () => {
+    const user = userEvent.setup();
     const content: MatchingContent = {
       instructions: { en: 'Match' },
       leftItems: [
@@ -73,12 +74,13 @@ describe('exercise forms', () => {
     };
     const latest = showForm(MatchingForm, content, { correctMatches: { '1': 'a', '2': 'b' } });
 
-    await userEvent.click(removeButtons()[3]);
+    await user.click(removeButtons()[3]);
 
     expect(latest.validation.correctMatches).toEqual({ '1': 'a' });
   });
 
   it('makes the first option correct when the correct one is removed', async () => {
+    const user = userEvent.setup();
     const content: MultipleChoiceContent = {
       question: { en: 'Which?' },
       options: [
@@ -89,10 +91,10 @@ describe('exercise forms', () => {
     };
     const latest = showForm(MultipleChoiceForm, content, { correctAnswer: 'b' });
 
-    await userEvent.click(removeButtons()[1]);
+    await user.click(removeButtons()[1]);
     expect(latest.validation.correctAnswer).toBe('a');
 
-    await userEvent.click(screen.getByRole('button', { name: /Add option/ }));
+    await user.click(screen.getByRole('button', { name: /Add option/ }));
     expect(latest.content.options.map((option) => option.id)).toEqual(['a', 'c', 'b']);
   });
 

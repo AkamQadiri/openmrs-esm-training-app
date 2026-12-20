@@ -1,7 +1,7 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Checkbox, InlineLoading, Select, SelectItem } from '@carbon/react';
+import { Checkbox, InlineLoading, InlineNotification, Select, SelectItem } from '@carbon/react';
 import { ErrorState, navigate, showSnackbar } from '@openmrs/esm-framework';
 import { SectionCard } from '../../components';
 import { ExercisePreview } from '../../courses/course-content/exercises/exercise-viewer.component';
@@ -73,6 +73,8 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
       : { names: {}, allowRetry: true, ...createExerciseContent('MULTIPLE_CHOICE') },
   );
   const [isSaving, setIsSaving] = useState(false);
+  const [blockedSaves, setBlockedSaves] = useState(0);
+  const unpassableNotice = useRef<HTMLDivElement>(null);
   const moduleAdded = useRef(false);
   const setHasUnsavedChanges = useUnsavedChangesPrompt();
   const change = (changes: Partial<EditableExercise>) => {
@@ -102,14 +104,17 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
     return undefined;
   };
 
+  // Once a save was refused, the reason stays in the form until the exercise is fixed.
+  const unpassableReason = blockedSaves > 0 ? getUnpassableReason() : undefined;
+  useEffect(() => {
+    if (blockedSaves > 0) {
+      unpassableNotice.current?.scrollIntoView({ block: 'center' });
+    }
+  }, [blockedSaves]);
+
   const handleSave = async () => {
-    const unpassableReason = getUnpassableReason();
-    if (unpassableReason) {
-      showSnackbar({
-        kind: 'error',
-        title: t('exerciseNotSaved', 'The exercise could not be saved'),
-        subtitle: unpassableReason,
-      });
+    if (getUnpassableReason()) {
+      setBlockedSaves((count) => count + 1);
       return;
     }
     setIsSaving(true);
@@ -196,7 +201,10 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
           helperText={exercise && t('exerciseTypeFixed', 'The type of a saved exercise cannot change.')}
           value={draft.exerciseType}
           disabled={Boolean(exercise)}
-          onChange={(event) => change(createExerciseContent(event.target.value as ExerciseType))}
+          onChange={(event) => {
+            setBlockedSaves(0);
+            change(createExerciseContent(event.target.value as ExerciseType));
+          }}
         >
           {(Object.keys(exerciseTypeLabels) as ExerciseType[]).map((type) => (
             <SelectItem key={type} value={type} text={exerciseTypeLabels[type]} />
@@ -204,6 +212,18 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
         </Select>
       </SectionCard>
       <SectionCard title={t('questionAndAnswer', 'Question and answer')} padded>
+        {unpassableReason && (
+          <div ref={unpassableNotice}>
+            <InlineNotification
+              kind="error"
+              role="alert"
+              lowContrast
+              hideCloseButton
+              title={t('exerciseNotSaved', 'The exercise could not be saved')}
+              subtitle={unpassableReason}
+            />
+          </div>
+        )}
         {typeForms[draft.exerciseType]}
       </SectionCard>
       <SectionCard title={t('feedback', 'Feedback')} padded>

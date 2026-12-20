@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useContentLanguage } from '../../../utils/content-language';
 import { Button, InlineNotification, SkeletonText } from '@carbon/react';
 import { ErrorState, showSnackbar } from '@openmrs/esm-framework';
 import { startExerciseAttempt, submitExerciseAttempt, useExerciseAttempts } from '../../../resources/attempt.resource';
@@ -17,6 +16,7 @@ import {
   type OrderingResponse,
   type TrueFalseResponse,
 } from '../../../types';
+import { useContentLanguage } from '../../../utils/content-language';
 import { getErrorMessage, getLocalizedText } from '../../../utils/helpers';
 import ConceptCreation from './concept-creation.component';
 import CorrectAnswer from './correct-answer.component';

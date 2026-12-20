@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useContentLanguage } from '../../../utils/content-language';
 import { RadioButton, RadioButtonGroup } from '@carbon/react';
 import { type MultipleChoiceContent, type MultipleChoiceResponse } from '../../../types';
+import { useContentLanguage } from '../../../utils/content-language';
 import { getLocalizedText } from '../../../utils/helpers';
 
 interface MultipleChoiceProps {

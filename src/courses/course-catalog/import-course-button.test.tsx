@@ -12,7 +12,7 @@ const archive = new File(['PK'], 'registering-patients.zip', { type: 'applicatio
 
 function chooseArchive() {
   render(<ImportCourseButton />);
-  return userEvent.upload(screen.getByLabelText('Import course'), archive);
+  return userEvent.setup().upload(screen.getByLabelText('Import course'), archive);
 }
 
 describe('ImportCourseButton', () => {

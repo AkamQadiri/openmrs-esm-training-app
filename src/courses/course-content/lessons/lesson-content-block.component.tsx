@@ -1,9 +1,9 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { useContentLanguage } from '../../../utils/content-language';
 import { InlineNotification, UnorderedList, OrderedList, ListItem } from '@carbon/react';
 import { DataTableWrapper } from '../../../components';
 import { type ContentBlock, type LocalizedText } from '../../../types';
+import { useContentLanguage } from '../../../utils/content-language';
 import { getLocalizedText, getMediaUrl } from '../../../utils/helpers';
 import FileBlock from './file-block.component';
 import styles from './lesson-content-block.scss';

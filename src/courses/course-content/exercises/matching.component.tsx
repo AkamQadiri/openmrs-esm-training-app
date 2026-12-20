@@ -1,8 +1,8 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import classNames from 'classnames';
 import { useTranslation } from 'react-i18next';
-import { useContentLanguage } from '../../../utils/content-language';
 import { type MatchingContent, type MatchingResponse } from '../../../types';
+import { useContentLanguage } from '../../../utils/content-language';
 import { getLocalizedText, shuffle } from '../../../utils/helpers';
 import styles from './matching.scss';
 

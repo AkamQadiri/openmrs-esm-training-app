@@ -169,7 +169,7 @@
 
 // A bar on the left edge marks the module that Continue course opens.
 .upNext {
-  box-shadow: inset 3px 0 0 $brand-01;
+  box-shadow: inset 3px 0 0 var(--brand-01);
 }
 
 // Muted like the rest of the row; a lighter gray would fall below the contrast minimum.

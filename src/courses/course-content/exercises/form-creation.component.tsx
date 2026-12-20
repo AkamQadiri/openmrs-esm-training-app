@@ -1,9 +1,9 @@
 import React from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { useContentLanguage } from '../../../utils/content-language';
 import { Accordion, AccordionItem, Link } from '@carbon/react';
 import { useSession } from '@openmrs/esm-framework';
 import { type FormCreationContent, type FormCreationResponse, type LocalizedText } from '../../../types';
+import { useContentLanguage } from '../../../utils/content-language';
 import { getLocalizedText } from '../../../utils/helpers';
 import RequirementField from './requirement-field.component';
 import UuidInput from './uuid-input.component';
@@ -159,10 +159,10 @@ const FormCreation: React.FC<FormCreationProps> = ({
         <AccordionItem title={t('help', 'Help')}>
           <h3>{t('howToNavigateFormBuilder', 'How to navigate to the form builder page')}</h3>
           <ol>
-            <li>{t('formNavigateStep1', 'Click the top right app menu')}</li>
+            <li>{t('openAppMenuStep', 'Click the top right app menu')}</li>
             <li>
               {t(
-                'formNavigateStep2',
+                'openSystemAdministrationStep',
                 "Right-click System Administration and select 'Open in new tab' or 'Open in new window' (opening in a new window allows you to work side-by-side for easier reference)",
               )}
             </li>

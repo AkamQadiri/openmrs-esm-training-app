@@ -9,7 +9,7 @@ The Training App is a learning module for OpenMRS, featuring:
 * **Courses**: Lessons and exercises in order, some of them optional. A module opens once the required modules before it are completed. Students rate a course and leave a comment when they finish it
 * **Lessons**: Headings, paragraphs, lists, alerts, images, videos, audio, PDF files that students open or download, and tables
 * **Exercises**: Multiple choice, true/false, fill-in-blank, matching, ordering, concept creation, and form creation exercises. A wrong answer stays on screen with the feedback, a retry starts from it (except a concept or form creation retry, which finds the student's work by name again), and the correct answer is shown once no attempts are left. An exercise that allows one attempt says so before it starts. Check my work grades a concept or form creation exercise against the concept or form the student created with the required name, or the one whose UUID they enter
-* **Course Editor**: Create unpublished courses and publish them, and write their lessons and exercises in every language the server allows, with a preview of each as students see it. The editors ask before a page with unsaved changes is left, and the editor of a published course says that students see changes right away
+* **Course Editor**: Create unpublished courses and publish them, and write their lessons and exercises in each two-letter language the server allows (a regional locale such as pt_BR uses its base language), with a preview of each as students see it. The editors ask before a page with unsaved changes is left, and the editor of a published course says that students see changes right away
 * **Course Import and Export**: Download a course as a ZIP archive and import it on another server
 * **Progress Tracking**: A dashboard where students continue the course they worked on last and see their progress
 * **Analytics Dashboard**: Enrollments, completion rates, statistics for each module, feedback and the students of each course, in pages that can be searched by name or username, and the progress of each student, found by name or username
@@ -38,6 +38,12 @@ This launches a dev server for the OpenMRS SPA with the Training app. Access it 
 
 ```
 http://localhost:8080/openmrs/spa/training
+```
+
+The dev server sends API requests to dev3.openmrs.org, which doesn't have the Training module. Point it at a server that has the module with `--backend`, and choose another port when that server uses 8080:
+
+```bash
+yarn start --backend http://localhost:8080 --port 8081
 ```
 
 ### Running Tests

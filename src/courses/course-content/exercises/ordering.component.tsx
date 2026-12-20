@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useContentLanguage } from '../../../utils/content-language';
 import { Button } from '@carbon/react';
 import { ArrowDownIcon, ArrowUpIcon } from '@openmrs/esm-framework';
 import { type OrderingContent, type OrderingResponse } from '../../../types';
+import { useContentLanguage } from '../../../utils/content-language';
 import { getLocalizedText, shuffle } from '../../../utils/helpers';
 import styles from './ordering.scss';
 

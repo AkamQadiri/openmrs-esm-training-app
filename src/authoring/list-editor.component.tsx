@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, IconButton } from '@carbon/react';
 import { AddIcon, ArrowDownIcon, ArrowUpIcon, TrashCanIcon } from '@openmrs/esm-framework';
@@ -19,12 +19,29 @@ interface ListEditorProps<T> {
 /** A list whose items can be edited, moved, removed and added to. */
 function ListEditor<T>({ items, onChange, createItem, addLabel, itemLabel, children }: ListEditorProps<T>) {
   const { t } = useTranslation();
+  // Keys move with their items, so that a moved item keeps the focus on its fields and buttons.
+  const nextKey = useRef(0);
+  const keys = useRef<number[]>([]);
+  if (keys.current.length !== items.length) {
+    keys.current = items.map(() => nextKey.current++);
+  }
 
   const replace = (index: number, item: T) => onChange(items.map((current, i) => (i === index ? item : current)));
   const move = (index: number, offset: number) => {
     const moved = [...items];
     [moved[index], moved[index + offset]] = [moved[index + offset], moved[index]];
+    const movedKeys = [...keys.current];
+    [movedKeys[index], movedKeys[index + offset]] = [movedKeys[index + offset], movedKeys[index]];
+    keys.current = movedKeys;
     onChange(moved);
+  };
+  const remove = (index: number) => {
+    keys.current = keys.current.filter((_, i) => i !== index);
+    onChange(items.filter((_, i) => i !== index));
+  };
+  const add = (item: T) => {
+    keys.current = [...keys.current, nextKey.current++];
+    onChange([...items, item]);
   };
 
   return (
@@ -32,7 +49,7 @@ function ListEditor<T>({ items, onChange, createItem, addLabel, itemLabel, child
       {items.length > 0 && (
         <ol className={styles.list}>
           {items.map((item, index) => (
-            <li key={index} className={styles.item}>
+            <li key={keys.current[index]} className={styles.item}>
               <div className={styles.fields}>{children(item, (changed) => replace(index, changed), index)}</div>
               <IconButton
                 kind="ghost"
@@ -65,7 +82,7 @@ function ListEditor<T>({ items, onChange, createItem, addLabel, itemLabel, child
                   item: itemLabel(index),
                   interpolation: { escapeValue: false },
                 })}
-                onClick={() => onChange(items.filter((_, i) => i !== index))}
+                onClick={() => remove(index)}
               >
                 <TrashCanIcon size={16} />
               </IconButton>
@@ -74,7 +91,7 @@ function ListEditor<T>({ items, onChange, createItem, addLabel, itemLabel, child
         </ol>
       )}
       {createItem && (
-        <Button kind="ghost" size="sm" renderIcon={AddIcon} onClick={() => onChange([...items, createItem()])}>
+        <Button kind="ghost" size="sm" renderIcon={AddIcon} onClick={() => add(createItem())}>
           {addLabel}
         </Button>
       )}

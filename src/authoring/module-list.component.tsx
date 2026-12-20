@@ -84,7 +84,7 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
       {modules.length === 0 ? (
         <p className={styles.empty}>{t('noModulesYet', 'The course has no lessons or exercises yet.')}</p>
       ) : (
-        <ol className={styles.modules}>
+        <ol>
           {modules.map((module, index) => {
             const editPath = module.lesson ? `lessons/${module.lesson.uuid}` : `exercises/${module.exercise.uuid}`;
             return (

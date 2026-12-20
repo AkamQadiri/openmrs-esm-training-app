@@ -34,7 +34,7 @@ const CourseOutline: React.FC<CourseOutlineProps> = ({
     <aside className={className}>
       <SectionCard title={t('courseContent', 'Course content')}>
         <CourseProgress enrollment={enrollment} className={styles.progress} />
-        <ol className={styles.moduleList}>
+        <ol>
           {modules.map((module, index) => {
             const isCurrent = module.uuid === currentModuleUuid;
             const isLocked = !canOpenModule(modules, index, completedModuleUuids, startedModuleUuids);

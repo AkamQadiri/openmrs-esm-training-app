@@ -19,13 +19,14 @@ const lesson = (uuid: string, sortWeight: number): EditableModule => ({
 
 describe('ModuleList', () => {
   it('gives every module its new position as its sort weight when one is moved', async () => {
+    const user = userEvent.setup();
     vi.mocked(updateModule).mockResolvedValue(undefined);
     const onChange = vi.fn();
     render(
       <ModuleList courseUuid="c1" modules={[lesson('a', 5), lesson('b', 6), lesson('c', 7)]} onChange={onChange} />,
     );
 
-    await userEvent.click(screen.getAllByRole('button', { name: 'Move {{item}} up' })[2]);
+    await user.click(screen.getAllByRole('button', { name: 'Move {{item}} up' })[2]);
 
     expect(vi.mocked(updateModule).mock.calls).toEqual([
       ['c1', 'a', { sortWeight: 0 }],
@@ -36,11 +37,12 @@ describe('ModuleList', () => {
   });
 
   it('removes a module once the removal is confirmed', async () => {
+    const user = userEvent.setup();
     vi.mocked(removeModule).mockResolvedValue(undefined);
     const onChange = vi.fn();
     render(<ModuleList courseUuid="c1" modules={[lesson('a', 0), lesson('b', 1)]} onChange={onChange} />);
 
-    await userEvent.click(screen.getAllByRole('button', { name: 'Remove {{item}}' })[1]);
+    await user.click(screen.getAllByRole('button', { name: 'Remove {{item}}' })[1]);
 
     expect(showModal).toHaveBeenCalledWith(
       'training-remove-module-modal',
@@ -57,16 +59,17 @@ describe('ModuleList', () => {
   });
 
   it('opens one confirmation at a time', async () => {
+    const user = userEvent.setup();
     render(<ModuleList courseUuid="c1" modules={[lesson('a', 0)]} onChange={vi.fn()} />);
     const removeButton = screen.getByRole('button', { name: 'Remove {{item}}' });
 
-    await userEvent.click(removeButton);
-    await userEvent.click(removeButton);
+    await user.click(removeButton);
+    await user.click(removeButton);
     expect(showModal).toHaveBeenCalledTimes(1);
 
     const onClose = vi.mocked(showModal).mock.calls[0][2];
     onClose();
-    await userEvent.click(removeButton);
+    await user.click(removeButton);
     expect(showModal).toHaveBeenCalledTimes(2);
   });
 });

@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useContentLanguage } from '../../../utils/content-language';
 import { Select, SelectItem } from '@carbon/react';
 import { type FillInBlankContent, type FillInBlankResponse } from '../../../types';
+import { useContentLanguage } from '../../../utils/content-language';
 import { getLocalizedText } from '../../../utils/helpers';
 import styles from './fill-in-blank.scss';
 

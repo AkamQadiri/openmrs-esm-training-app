@@ -1,9 +1,5 @@
 @use '../mixins';
 
-.statisticsGrid {
-  @include mixins.statistics-grid;
-}
-
 .courseLink {
   @include mixins.course-link;
 }

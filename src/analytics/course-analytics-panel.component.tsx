@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ComboBox, DataTableSkeleton, Layer, SelectSkeleton, Tag } from '@carbon/react';
 import { EmptyCard, ErrorState } from '@openmrs/esm-framework';
-import { DataTableWrapper, SectionCard, StatisticTile } from '../components';
+import { DataTableWrapper, SectionCard, StatisticsGrid, StatisticTile } from '../components';
 import { useCourseAnalytics } from '../resources/analytics.resource';
 import { useAllCourses } from '../resources/course.resource';
 import { type Course, type CourseAnalytics, type ModuleStatistics, type User } from '../types';
@@ -136,13 +136,15 @@ const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ cour
 
   return (
     <>
-      <dl className={styles.statisticsGrid}>
+      <StatisticsGrid>
         <StatisticTile label={t('totalEnrollments', 'Total enrollments')} value={courseAnalytics.totalEnrollments} />
         <StatisticTile label={t('inProgress', 'In progress')} value={courseAnalytics.inProgressEnrollments} />
-        <StatisticTile label={t('completed', 'Completed')} value={courseAnalytics.completedEnrollments} />
         <StatisticTile
-          label={t('completionRate', 'Completion rate')}
-          value={formatPercentage(courseAnalytics.completionRate)}
+          label={t('completed', 'Completed')}
+          value={courseAnalytics.completedEnrollments}
+          detail={t('completionRateDetail', '{{rate}} completion rate', {
+            rate: formatPercentage(courseAnalytics.completionRate),
+          })}
         />
         {courseAnalytics.averageScore != null && (
           <StatisticTile
@@ -152,19 +154,21 @@ const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ cour
         )}
         {courseAnalytics.passedEnrollments != null && (
           <StatisticTile
-            label={t('passedWithPassMark', 'Passed (pass mark {{passMark}}%)', {
-              passMark: courseAnalytics.passMark,
-            })}
+            label={t('passed', 'Passed')}
             value={courseAnalytics.passedEnrollments}
+            detail={t('passMarkDetail', 'Pass mark {{passMark}}', {
+              passMark: formatPercentage(courseAnalytics.passMark),
+            })}
           />
         )}
         {courseAnalytics.assignedEnrollments > 0 && (
-          <>
-            <StatisticTile label={t('assigned', 'Assigned')} value={courseAnalytics.assignedEnrollments} />
-            <StatisticTile label={t('overdue', 'Overdue')} value={courseAnalytics.overdueEnrollments} />
-          </>
+          <StatisticTile
+            label={t('assigned', 'Assigned')}
+            value={courseAnalytics.assignedEnrollments}
+            detail={t('overdueCount', '{{number}} overdue', { number: courseAnalytics.overdueEnrollments })}
+          />
         )}
-      </dl>
+      </StatisticsGrid>
 
       {moduleStatisticsRows.length > 0 ? (
         <SectionCard title={moduleStatisticsTitle}>
@@ -182,7 +186,7 @@ const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ cour
 
       {feedbackSummary.totalResponses > 0 ? (
         <SectionCard title={feedbackSummaryTitle} padded>
-          <dl className={styles.statisticsGrid}>
+          <StatisticsGrid>
             <StatisticTile label={t('totalResponses', 'Total responses')} value={feedbackSummary.totalResponses} />
             <StatisticTile
               label={t('averageClarityRating', 'Average clarity rating')}
@@ -200,7 +204,7 @@ const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ cour
               label={t('averageOverallRating', 'Average overall rating')}
               value={formatRating(feedbackSummary.averageOverallRating)}
             />
-          </dl>
+          </StatisticsGrid>
 
           {feedbackSummary.comments.length > 0 && (
             <section className={styles.comments}>

@@ -128,7 +128,7 @@ describe('CourseAnalyticsPanel', () => {
   it('shows percentages to one decimal and ratings out of five', () => {
     showPanel();
 
-    expect(screen.getByText('45.2%')).toBeInTheDocument();
+    expect(screen.getByText('83.3%')).toBeInTheDocument();
     expect(screen.getByText('5.0 / 5')).toBeInTheDocument();
   });
 

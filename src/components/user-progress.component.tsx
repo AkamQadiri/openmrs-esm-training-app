@@ -10,6 +10,7 @@ import DataTableWrapper from './data-table-wrapper.component';
 import EnrollmentTags from './enrollment-tags.component';
 import SectionCard from './section-card.component';
 import StatisticTile from './statistic-tile.component';
+import StatisticsGrid from './statistics-grid.component';
 import styles from './user-progress.scss';
 
 interface UserProgressProps {
@@ -105,14 +106,14 @@ const UserProgress: React.FC<UserProgressProps> = ({ userAnalytics, linkCourses 
 
   return (
     <>
-      <dl className={styles.statisticsGrid}>
+      <StatisticsGrid>
         <StatisticTile
           label={t('totalCoursesEnrolled', 'Total courses enrolled')}
           value={userAnalytics.totalCoursesEnrolled}
         />
         <StatisticTile label={t('coursesCompleted', 'Courses completed')} value={userAnalytics.coursesCompleted} />
         <StatisticTile label={t('coursesInProgress', 'Courses in progress')} value={userAnalytics.coursesInProgress} />
-      </dl>
+      </StatisticsGrid>
 
       {rows.length > 0 ? (
         <SectionCard

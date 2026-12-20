@@ -1,0 +1,40 @@
+@use 'sass:math';
+@use '@carbon/layout';
+
+// The grid follows the width it gets rather than the window's, which the left navigation takes part of.
+.container {
+  container-type: inline-size;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: layout.$spacing-05;
+}
+
+// A tile needs about 8.5rem, with its label on two lines. Four tiles or more that do not fit in one row split over two
+// rows; three that do not fit stack, rather than leave one alone on a second row.
+$tile-width: 8.5rem;
+
+@for $tiles from 2 through 8 {
+  $half: math.ceil(math.div($tiles, 2));
+
+  @if $tiles >= 4 {
+    @container (min-width: #{$half * $tile-width}) {
+      .grid[data-tiles='#{$tiles}'] {
+        grid-template-columns: repeat($half, minmax(0, 1fr));
+      }
+    }
+  }
+
+  @container (min-width: #{$tiles * $tile-width}) {
+    .grid[data-tiles='#{$tiles}'] {
+      grid-template-columns: repeat($tiles, minmax(0, 1fr));
+    }
+  }
+}
+
+// The phone layout wins over the widths above.
+:global(.omrs-breakpoint-lt-tablet) .grid {
+  grid-template-columns: minmax(0, 1fr);
+}

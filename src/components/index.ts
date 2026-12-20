@@ -10,4 +10,5 @@ export { default as ModuleStatusIcon } from './module-status-icon.component';
 export { default as ModuleTypeTag } from './module-type-tag.component';
 export { default as SectionCard } from './section-card.component';
 export { default as StatisticTile } from './statistic-tile.component';
+export { default as StatisticsGrid } from './statistics-grid.component';
 export { default as UserProgress } from './user-progress.component';

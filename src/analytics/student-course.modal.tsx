@@ -12,7 +12,6 @@ import {
   useStudentModuleRecords,
 } from '../resources/enrollment.resource';
 import { type CourseDetail, type CourseModule } from '../types';
-import { showConfirmModal } from '../utils/confirm';
 import { getErrorMessage } from '../utils/helpers';
 import { useTrainingAccess } from '../utils/training-access';
 import styles from './student-course.scss';
@@ -26,9 +25,14 @@ interface StudentCourseModalProps {
   close: () => void;
 }
 
+/** What a reset that waits for the manager's confirmation would reset. */
+type PendingReset = { module: CourseModule; progressUuid: string } | 'course';
+
 /**
  * A student's progress and graded attempts in each module of a course. Course managers can reset a module or the
  * course, so that the student does it again, and take an assignment off.
+ *
+ * A reset is confirmed in this dialog, since the framework lays out a dialog opened over another one off center.
  */
 const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, studentName, onChange, close }) => {
   const { t } = useTranslation();
@@ -55,43 +59,58 @@ const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, student
     }
   };
 
-  const confirmCourseReset = () =>
-    showConfirmModal({
-      title: t('resetCourseQuestion', "Reset {{student}}'s progress in {{course}}?", names),
-      explanation: t(
-        'resetCourseExplanation',
-        'The student starts the course over. Their answers stay in the records but no longer count.',
-      ),
-      confirmLabel: t('resetCourse', 'Reset course'),
-      onConfirm: () =>
-        run(
-          () => resetEnrollment(detail.enrollmentUuid),
-          t('courseReset', 'Course reset'),
-          t('courseNotReset', 'The course could not be reset'),
-        ),
-    });
+  const [pendingReset, setPendingReset] = useState<PendingReset>(null);
 
-  const confirmModuleReset = (module: CourseModule, progressUuid: string) =>
-    showConfirmModal({
-      title: t('resetModuleQuestion', "Reset {{student}}'s progress in {{module}}?", {
-        ...names,
-        module: module.display,
-      }),
-      explanation: t(
-        'resetModuleExplanation',
-        'The student does the module again. Their answers stay in the records but no longer count.',
-      ),
-      confirmLabel: t('resetModule', 'Reset module'),
-      onConfirm: () =>
-        run(
-          () => resetModule(detail.enrollmentUuid, progressUuid),
-          t('moduleReset', 'Module reset'),
-          t('moduleNotReset', 'The module could not be reset'),
-        ),
-    });
+  const confirmReset = () => {
+    setPendingReset(null);
+    if (pendingReset === 'course') {
+      run(
+        () => resetEnrollment(detail.enrollmentUuid),
+        t('courseReset', 'Course reset'),
+        t('courseNotReset', 'The course could not be reset'),
+      );
+    } else {
+      run(
+        () => resetModule(detail.enrollmentUuid, pendingReset.progressUuid),
+        t('moduleReset', 'Module reset'),
+        t('moduleNotReset', 'The module could not be reset'),
+      );
+    }
+  };
 
   let content: React.ReactNode;
-  if (isLoadingCourse || records.isLoading) {
+  if (pendingReset === 'course') {
+    content = (
+      <>
+        <h3 className={styles.question}>
+          {t('resetCourseQuestion', "Reset {{student}}'s progress in {{course}}?", names)}
+        </h3>
+        <p>
+          {t(
+            'resetCourseExplanation',
+            'The student starts the course over. Their answers stay in the records but no longer count.',
+          )}
+        </p>
+      </>
+    );
+  } else if (pendingReset) {
+    content = (
+      <>
+        <h3 className={styles.question}>
+          {t('resetModuleQuestion', "Reset {{student}}'s progress in {{module}}?", {
+            ...names,
+            module: pendingReset.module.display,
+          })}
+        </h3>
+        <p>
+          {t(
+            'resetModuleExplanation',
+            'The student does the module again. Their answers stay in the records but no longer count.',
+          )}
+        </p>
+      </>
+    );
+  } else if (isLoadingCourse || records.isLoading) {
     content = <DataTableSkeleton role="progressbar" showHeader={false} showToolbar={false} />;
   } else if (courseError || records.error) {
     content = <ErrorState headerTitle={detail.courseName} error={courseError ?? records.error} />;
@@ -133,7 +152,12 @@ const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, student
           ''
         ),
         action: progress && (
-          <Button kind="ghost" size="sm" disabled={isWorking} onClick={() => confirmModuleReset(module, progress.uuid)}>
+          <Button
+            kind="ghost"
+            size="sm"
+            disabled={isWorking}
+            onClick={() => setPendingReset({ module, progressUuid: progress.uuid })}
+          >
             {t('reset', 'Reset')}
           </Button>
         ),
@@ -146,34 +170,46 @@ const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, student
     <>
       <ModalHeader closeModal={close} label={studentName} title={detail.courseName} />
       <ModalBody>{content}</ModalBody>
-      <ModalFooter>
-        {canManageCourses && assigned && (
-          <Button
-            kind="ghost"
-            disabled={isWorking}
-            onClick={() =>
-              run(
-                async () => {
-                  await unassignCourse(detail.enrollmentUuid);
-                  setAssigned(false);
-                },
-                t('assignmentRemoved', 'Assignment removed'),
-                t('assignmentNotRemoved', 'The assignment could not be removed'),
-              )
-            }
-          >
-            {t('removeAssignment', 'Remove assignment')}
+      {pendingReset ? (
+        <ModalFooter>
+          {/* Cancel takes the focus, as it is the safer choice. */}
+          <Button kind="secondary" onClick={() => setPendingReset(null)} autoFocus>
+            {t('cancel', 'Cancel')}
           </Button>
-        )}
-        {canManageCourses && (
-          <Button kind="danger--ghost" disabled={isWorking} onClick={confirmCourseReset}>
-            {t('resetCourse', 'Reset course')}
+          <Button kind="danger" onClick={confirmReset}>
+            {pendingReset === 'course' ? t('resetCourse', 'Reset course') : t('resetModule', 'Reset module')}
           </Button>
-        )}
-        <Button kind="secondary" onClick={close}>
-          {t('close', 'Close')}
-        </Button>
-      </ModalFooter>
+        </ModalFooter>
+      ) : (
+        <ModalFooter>
+          {canManageCourses && assigned && (
+            <Button
+              kind="ghost"
+              disabled={isWorking}
+              onClick={() =>
+                run(
+                  async () => {
+                    await unassignCourse(detail.enrollmentUuid);
+                    setAssigned(false);
+                  },
+                  t('assignmentRemoved', 'Assignment removed'),
+                  t('assignmentNotRemoved', 'The assignment could not be removed'),
+                )
+              }
+            >
+              {t('removeAssignment', 'Remove assignment')}
+            </Button>
+          )}
+          {canManageCourses && (
+            <Button kind="danger--ghost" disabled={isWorking} onClick={() => setPendingReset('course')}>
+              {t('resetCourse', 'Reset course')}
+            </Button>
+          )}
+          <Button kind="secondary" onClick={close}>
+            {t('close', 'Close')}
+          </Button>
+        </ModalFooter>
+      )}
     </>
   );
 };

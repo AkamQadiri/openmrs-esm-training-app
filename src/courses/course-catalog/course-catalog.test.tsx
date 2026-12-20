@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { useDebounce, useOnVisible, userHasAccess } from '@openmrs/esm-framework';
+import { useDebounce, useLayoutType, useOnVisible, userHasAccess } from '@openmrs/esm-framework';
 import { useCourses } from '../../resources/course.resource';
 import { useEnrollments } from '../../resources/enrollment.resource';
 import { type Course, type CourseEnrollment } from '../../types';
@@ -48,6 +48,18 @@ describe('CourseCatalog', () => {
 
     await user.click(screen.getByRole('tab', { name: 'Not started' }));
     expect(shownCourseNames()).toEqual(['New course']);
+  });
+
+  it('offers the progress filter as a dropdown on a phone', async () => {
+    const user = userEvent.setup();
+    vi.mocked(useLayoutType).mockReturnValue('phone');
+    showCatalog();
+    expect(screen.queryByRole('tab', { name: 'In progress' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('combobox', { name: /Progress/ }));
+    await user.click(screen.getByRole('option', { name: 'In progress' }));
+
+    expect(shownCourseNames()).toEqual(['Started course']);
   });
 
   it('keeps loading courses while a filter matches none of those loaded so far', async () => {

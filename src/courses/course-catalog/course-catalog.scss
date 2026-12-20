@@ -19,12 +19,11 @@
   max-width: 37.5rem;
 }
 
-.progressFilter,
-.statusFilter {
+.filter {
   flex: 0 1 32rem;
 }
 
-.sortOrder {
+.dropdown {
   flex: 0 0 auto;
 }
 
@@ -48,14 +47,4 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
   gap: layout.$spacing-05;
-}
-
-// On a phone the four labels don't fit side by side, so they sit two by two instead of being cut off.
-:global(.omrs-breakpoint-lt-tablet) {
-  .progressFilter,
-  .statusFilter {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    block-size: auto;
-  }
 }

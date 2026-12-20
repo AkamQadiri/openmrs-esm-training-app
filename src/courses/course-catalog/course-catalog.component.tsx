@@ -8,6 +8,7 @@ import {
   PageHeader,
   PageHeaderContent,
   useDebounce,
+  useLayoutType,
   useOnVisible,
 } from '@openmrs/esm-framework';
 import { CoursesPictogram } from '../../components';
@@ -25,6 +26,61 @@ type ProgressFilter = (typeof progressFilters)[number];
 /** Managers also see the unpublished and retired courses, which students do not. "All" leaves out the retired ones. */
 const statusFilters = ['all', 'published', 'unpublished', 'retired'] as const;
 type StatusFilter = (typeof statusFilters)[number];
+
+interface FilterChoiceProps<T extends string> {
+  id: string;
+  /** Names the choice on a phone, where it is a dropdown. */
+  label: string;
+  /** Names the choice for screen readers elsewhere, where it is a row of buttons. */
+  ariaLabel: string;
+  values: ReadonlyArray<T>;
+  labels: Record<T, string>;
+  selected: T;
+  onChange: (value: T) => void;
+  isPhone: boolean;
+}
+
+/** A filter as a row of buttons, or on a phone, where the row would take several lines, as an inline dropdown. */
+function FilterChoice<T extends string>({
+  id,
+  label,
+  ariaLabel,
+  values,
+  labels,
+  selected,
+  onChange,
+  isPhone,
+}: FilterChoiceProps<T>) {
+  if (isPhone) {
+    return (
+      <Layer className={styles.dropdown}>
+        <Dropdown<T>
+          id={id}
+          type="inline"
+          titleText={label}
+          label={labels[selected]}
+          items={[...values]}
+          itemToString={(item) => (item ? labels[item] : '')}
+          selectedItem={selected}
+          onChange={({ selectedItem }) => onChange(selectedItem)}
+        />
+      </Layer>
+    );
+  }
+  return (
+    <ContentSwitcher
+      className={styles.filter}
+      aria-label={ariaLabel}
+      size="lg"
+      selectedIndex={values.indexOf(selected)}
+      onChange={({ name }) => onChange(name as T)}
+    >
+      {values.map((value) => (
+        <Switch key={value} name={value} text={labels[value]} />
+      ))}
+    </ContentSwitcher>
+  );
+}
 
 function getStatus(course: Course): Exclude<StatusFilter, 'all'> {
   if (course.retired) {
@@ -47,6 +103,7 @@ const CourseCatalog: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [sort, setSort] = useState<CourseSort>('oldest');
   const { canManageCourses } = useTrainingAccess();
+  const isPhone = useLayoutType() === 'phone';
   const debouncedCourseFilter = useDebounce(courseFilter, 500);
   const {
     courses,
@@ -64,6 +121,18 @@ const CourseCatalog: React.FC = () => {
     oldest: t('oldestFirst', 'Oldest first'),
     newest: t('newestFirst', 'Newest first'),
     name: t('byName', 'Name'),
+  };
+  const progressLabels: Record<ProgressFilter, string> = {
+    all: t('all', 'All'),
+    inProgress: t('inProgress', 'In progress'),
+    completed: t('completed', 'Completed'),
+    notStarted: t('notStarted', 'Not started'),
+  };
+  const statusLabels: Record<StatusFilter, string> = {
+    all: t('all', 'All'),
+    published: t('published', 'Published'),
+    unpublished: t('unpublished', 'Unpublished'),
+    retired: t('retired', 'Retired'),
   };
   const { enrollments, isLoading: isLoadingEnrollments, error: enrollmentsError } = useEnrollments();
   const title = t('courses', 'Courses');
@@ -146,33 +215,29 @@ const CourseCatalog: React.FC = () => {
             onClear={() => setCourseFilter('')}
           />
         </Layer>
-        <ContentSwitcher
-          className={styles.progressFilter}
-          aria-label={t('filterCoursesByProgress', 'Filter courses by progress')}
-          size="lg"
-          selectedIndex={progressFilters.indexOf(progressFilter)}
-          onChange={({ name }) => setProgressFilter(name as ProgressFilter)}
-        >
-          <Switch name="all" text={t('all', 'All')} />
-          <Switch name="inProgress" text={t('inProgress', 'In progress')} />
-          <Switch name="completed" text={t('completed', 'Completed')} />
-          <Switch name="notStarted" text={t('notStarted', 'Not started')} />
-        </ContentSwitcher>
+        <FilterChoice
+          id="course-progress-filter"
+          label={t('progress', 'Progress')}
+          ariaLabel={t('filterCoursesByProgress', 'Filter courses by progress')}
+          values={progressFilters}
+          labels={progressLabels}
+          selected={progressFilter}
+          onChange={setProgressFilter}
+          isPhone={isPhone}
+        />
         {canManageCourses && (
-          <ContentSwitcher
-            className={styles.statusFilter}
-            aria-label={t('filterCoursesByStatus', 'Filter courses by status')}
-            size="lg"
-            selectedIndex={statusFilters.indexOf(statusFilter)}
-            onChange={({ name }) => setStatusFilter(name as StatusFilter)}
-          >
-            <Switch name="all" text={t('all', 'All')} />
-            <Switch name="published" text={t('published', 'Published')} />
-            <Switch name="unpublished" text={t('unpublished', 'Unpublished')} />
-            <Switch name="retired" text={t('retired', 'Retired')} />
-          </ContentSwitcher>
+          <FilterChoice
+            id="course-status-filter"
+            label={t('status', 'Status')}
+            ariaLabel={t('filterCoursesByStatus', 'Filter courses by status')}
+            values={statusFilters}
+            labels={statusLabels}
+            selected={statusFilter}
+            onChange={setStatusFilter}
+            isPhone={isPhone}
+          />
         )}
-        <Layer className={styles.sortOrder}>
+        <Layer className={styles.dropdown}>
           <Dropdown<CourseSort>
             id="course-sort"
             type="inline"

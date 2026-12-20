@@ -23,7 +23,7 @@ vi.mock('../../resources/attempt.resource', () => ({
 }));
 
 const modules = [
-  { uuid: 'm0', display: 'Quiz', moduleType: 'EXERCISE', exercise: { uuid: 'e0', name: 'Quiz' }, required: true },
+  { uuid: 'm0', display: 'Quiz', moduleType: 'EXERCISE', exercise: { uuid: 'e0' }, required: true },
 ] as Array<CourseModule>;
 
 function showContent(exerciseUuid: string) {

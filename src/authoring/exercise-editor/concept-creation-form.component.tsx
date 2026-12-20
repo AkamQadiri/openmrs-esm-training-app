@@ -1,14 +1,19 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Checkbox, NumberInput, Select, SelectItem, TextInput } from '@carbon/react';
-import { type ConceptCreationContent, type ConceptRequirements, type LocalizedText } from '../../types';
+import {
+  type ConceptCreationContent,
+  type ConceptRequirements,
+  type LocalizedText,
+  type NumericProperties,
+} from '../../types';
+import { useNumericLimits } from '../../utils/exercise-types';
 import ListEditor from '../list-editor.component';
 import LocalizedTextInput from '../localized-text-input.component';
 import { type ExerciseTypeFormProps } from './exercise-content';
 import styles from '../editor-page.scss';
 
 type ConceptCreationFormProps = ExerciseTypeFormProps<ConceptCreationContent>;
-type NumericProperties = NonNullable<ConceptRequirements['numericProperties']>;
 
 const datatypes = ['Numeric', 'Coded', 'Text', 'N/A', 'Document', 'Date', 'Time', 'Datetime', 'Boolean', 'Complex'];
 const relationships = [
@@ -24,14 +29,6 @@ const relationships = [
   'Has specimen',
   'Laterality',
   'Severity',
-];
-const numericLimits: Array<keyof NumericProperties> = [
-  'lowAbsolute',
-  'lowCritical',
-  'lowNormal',
-  'hiNormal',
-  'hiCritical',
-  'hiAbsolute',
 ];
 
 /** Removes the keys whose value is empty, since the grader reads an empty requirement as one left out. */
@@ -58,14 +55,7 @@ const ConceptCreationForm: React.FC<ConceptCreationFormProps> = ({ id, content, 
     change({ name: withoutEmpty({ ...name, ...changes }) });
   const changeNumeric = (changes: Partial<NumericProperties>) =>
     change({ numericProperties: withoutEmpty({ ...numeric, ...changes }) });
-  const limitLabels: Record<string, string> = {
-    lowAbsolute: t('absoluteLow', 'Absolute low'),
-    lowCritical: t('criticalLow', 'Critical low'),
-    lowNormal: t('normalLow', 'Normal low'),
-    hiNormal: t('normalHigh', 'Normal high'),
-    hiCritical: t('criticalHigh', 'Critical high'),
-    hiAbsolute: t('absoluteHigh', 'Absolute high'),
-  };
+  const numericLimits = useNumericLimits();
 
   const textList = (key: 'synonyms' | 'searchTerms', label: string, itemLabel: (number: number) => string) => (
     <fieldset>
@@ -193,15 +183,15 @@ const ConceptCreationForm: React.FC<ConceptCreationFormProps> = ({ id, content, 
       {requirements.datatype === 'Numeric' && (
         <fieldset className={styles.row}>
           <legend className="cds--label">{t('numericProperties', 'Numeric properties')}</legend>
-          {numericLimits.map((limit) => (
+          {numericLimits.map(({ key, label }) => (
             <NumberInput
-              key={limit}
-              id={`${id}-${limit}`}
-              label={limitLabels[limit]}
+              key={key}
+              id={`${id}-${key}`}
+              label={label}
               allowEmpty
               hideSteppers
-              value={(numeric[limit] as number) ?? ''}
-              onChange={(_, { value }) => changeNumeric({ [limit]: value === '' ? undefined : Number(value) })}
+              value={numeric[key] ?? ''}
+              onChange={(_, { value }) => changeNumeric({ [key]: value === '' ? undefined : Number(value) })}
             />
           ))}
           <TextInput

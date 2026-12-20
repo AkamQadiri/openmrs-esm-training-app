@@ -91,7 +91,7 @@ const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ cour
   const { moduleStatistics, feedbackSummary } = courseAnalytics;
   const moduleStatisticsTitle = t('moduleStatistics', 'Module statistics');
   const feedbackSummaryTitle = t('feedbackSummary', 'Feedback summary');
-  const exerciseTypeLabels: Record<string, string> = useExerciseTypeLabels();
+  const exerciseTypeLabels = useExerciseTypeLabels();
 
   const moduleStatisticsHeaders = [
     { key: 'name', header: t('module', 'Module') },

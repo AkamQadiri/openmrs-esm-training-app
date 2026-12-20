@@ -33,7 +33,7 @@ export interface ExerciseAttempt {
   /** The exercise's message for a correct or incorrect answer, once the attempt is completed. */
   feedback?: string;
   /** Whether the student can try again after this attempt. */
-  allowRetry: boolean;
+  canRetry: boolean;
   /** Why the answer is wrong, only in the reply to a submission. */
   evaluationErrors?: string[];
   /** The student's answer, in the shape its exercise type gives, once the attempt is completed. */
@@ -122,6 +122,18 @@ export interface ConceptCreationContent extends BaseExerciseContent {
   requirements: ConceptRequirements;
 }
 
+export interface NumericProperties {
+  hiAbsolute?: number;
+  hiCritical?: number;
+  hiNormal?: number;
+  lowAbsolute?: number;
+  lowCritical?: number;
+  lowNormal?: number;
+  units?: string;
+  allowDecimal?: boolean;
+  displayPrecision?: number;
+}
+
 export interface ConceptRequirements {
   name?: {
     primary?: LocalizedText;
@@ -136,17 +148,7 @@ export interface ConceptRequirements {
     conceptName?: LocalizedText;
   }>;
   datatype?: string;
-  numericProperties?: {
-    hiAbsolute?: number;
-    hiCritical?: number;
-    hiNormal?: number;
-    lowAbsolute?: number;
-    lowCritical?: number;
-    lowNormal?: number;
-    units?: string;
-    allowDecimal?: boolean;
-    displayPrecision?: number;
-  };
+  numericProperties?: NumericProperties;
   codedProperties?: Array<{
     conceptName: LocalizedText;
   }>;

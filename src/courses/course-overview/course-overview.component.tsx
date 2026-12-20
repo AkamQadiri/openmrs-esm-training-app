@@ -3,15 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import classNames from 'classnames';
 import { Button, SkeletonText, Tag } from '@carbon/react';
-import {
-  ConfigurableLink,
-  DownloadIcon,
-  PenIcon,
-  ErrorState,
-  navigate,
-  userHasAccess,
-  useSession,
-} from '@openmrs/esm-framework';
+import { ConfigurableLink, DownloadIcon, PenIcon, ErrorState, navigate } from '@openmrs/esm-framework';
 import {
   CourseNotFound,
   CourseProgress,
@@ -21,7 +13,6 @@ import {
   ModuleTypeTag,
   SectionCard,
 } from '../../components';
-import { PRIVILEGE_MANAGE_COURSES } from '../../constants/privileges';
 import { getCourseArchiveUrl, useCourseFeedback, useCourseStructure } from '../../resources/course.resource';
 import { useEnrollment } from '../../resources/enrollment.resource';
 import { useExerciseTypeLabels } from '../../utils/exercise-types';
@@ -32,6 +23,7 @@ import {
   getResumeModule,
   isNotFoundError,
 } from '../../utils/helpers';
+import { useTrainingAccess } from '../../utils/training-access';
 import EnrollButton from './enroll-button.component';
 import styles from './course-overview.scss';
 
@@ -52,7 +44,7 @@ const CourseOverview: React.FC = () => {
     enrollment?.dateCompleted ? enrollment.uuid : undefined,
   );
   const error = courseError ?? enrollmentError;
-  const canManageCourses = userHasAccess(PRIVILEGE_MANAGE_COURSES, useSession()?.user);
+  const { canManageCourses } = useTrainingAccess();
   const exerciseTypeLabels = useExerciseTypeLabels();
 
   if (isLoadingCourse || isLoadingEnrollment) {
@@ -151,7 +143,7 @@ const CourseOverview: React.FC = () => {
         <ol className={styles.moduleList}>
           {modules.map((module, index) => {
             const isCompleted = completedModuleUuids.has(module.uuid);
-            const isStarted = !isCompleted && startedModuleUuids.has(module.uuid);
+            const isStarted = startedModuleUuids.has(module.uuid);
             const isLocked = isModuleLocked(index);
             const isUpNext = module === upNextModule;
 

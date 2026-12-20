@@ -9,14 +9,12 @@ import {
   PageHeaderContent,
   useDebounce,
   useOnVisible,
-  userHasAccess,
-  useSession,
 } from '@openmrs/esm-framework';
 import { CoursesPictogram } from '../../components';
-import { PRIVILEGE_MANAGE_COURSES } from '../../constants/privileges';
 import { useCourses } from '../../resources/course.resource';
 import { useEnrollments } from '../../resources/enrollment.resource';
 import { type CourseEnrollment } from '../../types';
+import { useTrainingAccess } from '../../utils/training-access';
 import CourseCard from './course-card.component';
 import ImportCourseButton from './import-course-button.component';
 import styles from './course-catalog.scss';
@@ -40,7 +38,7 @@ const CourseCatalog: React.FC = () => {
   const [courseFilter, setCourseFilter] = useState('');
   const [progressFilter, setProgressFilter] = useState<ProgressFilter>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
-  const canManageCourses = userHasAccess(PRIVILEGE_MANAGE_COURSES, useSession()?.user);
+  const { canManageCourses } = useTrainingAccess();
   const debouncedCourseFilter = useDebounce(courseFilter, 500);
   const {
     courses,

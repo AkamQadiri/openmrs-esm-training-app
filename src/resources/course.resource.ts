@@ -10,7 +10,7 @@ import { type Course, type CourseFeedback, type CourseStructure } from '../types
 const courseStructureRepresentation =
   'custom:(name,description,estimatedMinutes,published,' +
   'modules:(uuid,display,moduleType,required,' +
-  'lesson:(uuid,name,description,estimatedMinutes),exercise:(uuid,name,exerciseType)))';
+  'lesson:(uuid,description,estimatedMinutes),exercise:(uuid,exerciseType)))';
 
 /** Fetches the course with its modules in order, and each module's lesson or exercise. */
 export function useCourseStructure(courseUuid: string) {

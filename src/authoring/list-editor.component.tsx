@@ -19,11 +19,12 @@ interface ListEditorProps<T> {
 /** A list whose items can be edited, moved, removed and added to. */
 function ListEditor<T>({ items, onChange, createItem, addLabel, itemLabel, children }: ListEditorProps<T>) {
   const { t } = useTranslation();
-  // Keys move with their items, so that a moved item keeps the focus on its fields and buttons.
+  // Keys move with their items, so that a moved item keeps the focus on its fields and buttons. When items are added
+  // or removed outside the editor, which happens at the end, the items before them keep their keys.
   const nextKey = useRef(0);
   const keys = useRef<number[]>([]);
   if (keys.current.length !== items.length) {
-    keys.current = items.map(() => nextKey.current++);
+    keys.current = items.map((_, index) => keys.current[index] ?? nextKey.current++);
   }
 
   const replace = (index: number, item: T) => onChange(items.map((current, i) => (i === index ? item : current)));

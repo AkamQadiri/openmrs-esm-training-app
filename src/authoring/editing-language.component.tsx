@@ -1,16 +1,7 @@
-import React, { createContext, useContext } from 'react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Select, SelectItem } from '@carbon/react';
 import { useSession } from '@openmrs/esm-framework';
-
-const EditingLanguageContext = createContext('en');
-
-export const EditingLanguageProvider = EditingLanguageContext.Provider;
-
-/** The language that the text fields of an editor read and write. */
-export function useEditingLanguage() {
-  return useContext(EditingLanguageContext);
-}
 
 /**
  * The two-letter languages the server allows, without regions, English first. Course texts are keyed by language, and exercise

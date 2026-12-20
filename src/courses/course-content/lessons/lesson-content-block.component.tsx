@@ -50,54 +50,30 @@ const LessonContentBlock: React.FC<LessonContentBlockProps> = ({ block }) => {
         />
       );
 
-    case 'image': {
+    case 'image':
+    case 'video':
+    case 'audio': {
       const { alt, caption } = block.properties ?? {};
       const src = getMediaUrl(block.properties ?? {});
       if (!src) {
         return null;
       }
+      const label = localize(caption);
       return (
         <figure className={styles.contentFigure}>
-          <img src={src} alt={localize(alt)} className={styles.contentImage} />
-          {caption && <figcaption className={styles.contentCaption}>{localize(caption)}</figcaption>}
-        </figure>
-      );
-    }
-
-    case 'video': {
-      const { caption } = block.properties ?? {};
-      const src = getMediaUrl(block.properties ?? {});
-      if (!src) {
-        return null;
-      }
-      return (
-        <figure className={styles.contentFigure}>
-          <video controls className={styles.contentVideo} aria-label={localize(caption) || t('video', 'Video')}>
-            <source src={src} />
-            {t('videoNotSupported', 'Your browser does not support the video tag')}
-          </video>
-          {caption && <figcaption className={styles.contentCaption}>{localize(caption)}</figcaption>}
-        </figure>
-      );
-    }
-
-    case 'audio': {
-      const { caption } = block.properties ?? {};
-      const src = getMediaUrl(block.properties ?? {});
-      if (!src) {
-        return null;
-      }
-      return (
-        <figure className={styles.contentFigure}>
-          <audio
-            controls
-            src={src}
-            className={styles.contentAudio}
-            aria-label={localize(caption) || t('audio', 'Audio')}
-          >
-            {t('audioNotSupported', 'Your browser does not support the audio tag')}
-          </audio>
-          {caption && <figcaption className={styles.contentCaption}>{localize(caption)}</figcaption>}
+          {blockType === 'image' && <img src={src} alt={localize(alt)} className={styles.contentImage} />}
+          {blockType === 'video' && (
+            <video controls className={styles.contentVideo} aria-label={label || t('video', 'Video')}>
+              <source src={src} />
+              {t('videoNotSupported', 'Your browser does not support the video tag')}
+            </video>
+          )}
+          {blockType === 'audio' && (
+            <audio controls src={src} className={styles.contentAudio} aria-label={label || t('audio', 'Audio')}>
+              {t('audioNotSupported', 'Your browser does not support the audio tag')}
+            </audio>
+          )}
+          {caption && <figcaption className={styles.contentCaption}>{label}</figcaption>}
         </figure>
       );
     }

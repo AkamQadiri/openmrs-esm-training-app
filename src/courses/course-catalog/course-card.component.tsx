@@ -9,7 +9,7 @@ import styles from './course-card.scss';
 
 interface CourseCardProps {
   course: Course;
-  enrollment: CourseEnrollment;
+  enrollment: CourseEnrollment | undefined;
 }
 
 const CourseCard: React.FC<CourseCardProps> = ({ course, enrollment }) => {

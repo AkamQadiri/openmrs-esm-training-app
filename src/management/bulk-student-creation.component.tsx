@@ -89,7 +89,7 @@ const BulkStudentCreation: React.FC = () => {
         sent.push({
           row,
           student,
-          error: getErrorMessage(error, t('unexpectedError', 'An unexpected error occurred')),
+          error: getErrorMessage(error, t('unknownError', 'An unknown error occurred')),
         });
       }
       setSentCount(sent.length);

@@ -8,9 +8,11 @@ import { useEnrollment } from '../../resources/enrollment.resource';
 import { getErrorMessage } from '../../utils/helpers';
 import styles from './course-feedback.scss';
 
+type RatingName = 'clarityRating' | 'difficultyRating' | 'usefulnessRating' | 'overallRating';
+
 interface RatingInputProps {
   label: string;
-  name: string;
+  name: RatingName;
   value: number;
   onChange: (value: number) => void;
   scaleDescription: string;
@@ -48,15 +50,39 @@ const CourseFeedback: React.FC = () => {
     error: feedbackError,
   } = useCourseFeedback(enrollment?.uuid);
 
-  const [clarityRating, setClarityRating] = useState(0);
-  const [difficultyRating, setDifficultyRating] = useState(0);
-  const [usefulnessRating, setUsefulnessRating] = useState(0);
-  const [overallRating, setOverallRating] = useState(0);
+  const [ratingValues, setRatingValues] = useState<Record<RatingName, number>>({
+    clarityRating: 0,
+    difficultyRating: 0,
+    usefulnessRating: 0,
+    overallRating: 0,
+  });
   const [comment, setComment] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const isFormValid = clarityRating > 0 && difficultyRating > 0 && usefulnessRating > 0 && overallRating > 0;
+  const isFormValid = Object.values(ratingValues).every((value) => value > 0);
+  const ratingInputs: Array<Omit<RatingInputProps, 'value' | 'onChange'>> = [
+    {
+      name: 'clarityRating',
+      label: t('clarityRating', 'Clarity rating'),
+      scaleDescription: t('clarityRatingScale', '1 = very unclear, 5 = very clear'),
+    },
+    {
+      name: 'difficultyRating',
+      label: t('difficultyRating', 'Difficulty rating'),
+      scaleDescription: t('difficultyRatingScale', '1 = very easy, 5 = very difficult'),
+    },
+    {
+      name: 'usefulnessRating',
+      label: t('usefulnessRating', 'Usefulness rating'),
+      scaleDescription: t('usefulnessRatingScale', '1 = not useful, 5 = very useful'),
+    },
+    {
+      name: 'overallRating',
+      label: t('overallRating', 'Overall rating'),
+      scaleDescription: t('overallRatingScale', '1 = very poor, 5 = excellent'),
+    },
+  ];
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -65,10 +91,7 @@ const CourseFeedback: React.FC = () => {
 
     try {
       await submitCourseFeedback(enrollment.uuid, {
-        clarityRating,
-        difficultyRating,
-        usefulnessRating,
-        overallRating,
+        ...ratingValues,
         comment: comment.trim() || undefined,
       });
       mutateFeedback();
@@ -131,37 +154,14 @@ const CourseFeedback: React.FC = () => {
               <InlineNotification kind="error" title={t('error', 'Error')} subtitle={submitError} lowContrast />
             )}
 
-            <RatingInput
-              label={t('clarityRating', 'Clarity rating')}
-              name="clarityRating"
-              value={clarityRating}
-              onChange={setClarityRating}
-              scaleDescription={t('clarityRatingScale', '1 = very unclear, 5 = very clear')}
-            />
-
-            <RatingInput
-              label={t('difficultyRating', 'Difficulty rating')}
-              name="difficultyRating"
-              value={difficultyRating}
-              onChange={setDifficultyRating}
-              scaleDescription={t('difficultyRatingScale', '1 = very easy, 5 = very difficult')}
-            />
-
-            <RatingInput
-              label={t('usefulnessRating', 'Usefulness rating')}
-              name="usefulnessRating"
-              value={usefulnessRating}
-              onChange={setUsefulnessRating}
-              scaleDescription={t('usefulnessRatingScale', '1 = not useful, 5 = very useful')}
-            />
-
-            <RatingInput
-              label={t('overallRating', 'Overall rating')}
-              name="overallRating"
-              value={overallRating}
-              onChange={setOverallRating}
-              scaleDescription={t('overallRatingScale', '1 = very poor, 5 = excellent')}
-            />
+            {ratingInputs.map((input) => (
+              <RatingInput
+                key={input.name}
+                {...input}
+                value={ratingValues[input.name]}
+                onChange={(value) => setRatingValues((current) => ({ ...current, [input.name]: value }))}
+              />
+            ))}
 
             <TextArea
               id="comment"

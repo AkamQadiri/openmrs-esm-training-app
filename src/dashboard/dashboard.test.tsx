@@ -14,8 +14,8 @@ vi.mock('../resources/course.resource', () => ({ useCourseStructure: vi.fn() }))
 vi.mock('../resources/enrollment.resource', () => ({ useEnrollment: vi.fn() }));
 
 const modules = [
-  { uuid: 'm0', display: 'Basics', moduleType: 'LESSON', lesson: { uuid: 'l0', name: 'Basics' }, required: true },
-  { uuid: 'm1', display: 'Quiz', moduleType: 'EXERCISE', exercise: { uuid: 'e1', name: 'Quiz' }, required: true },
+  { uuid: 'm0', display: 'Basics', moduleType: 'LESSON', lesson: { uuid: 'l0' }, required: true },
+  { uuid: 'm1', display: 'Quiz', moduleType: 'EXERCISE', exercise: { uuid: 'e1' }, required: true },
 ] as Array<CourseModule>;
 
 const courseDetails = [

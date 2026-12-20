@@ -36,4 +36,25 @@ describe('ListEditor', () => {
     expect(screen.getAllByLabelText('Name')[1]).toHaveFocus();
     expect(screen.getAllByLabelText('Name')[1]).toHaveValue('bx');
   });
+
+  it('keeps the items it has when one is added outside it', async () => {
+    const user = userEvent.setup();
+    function OutsideAdder() {
+      const [items, setItems] = useState(['a']);
+      return (
+        <>
+          <ListEditor items={items} onChange={setItems} itemLabel={(index) => `Item ${index + 1}`}>
+            {() => <input aria-label="Note" />}
+          </ListEditor>
+          <button onClick={() => setItems([...items, 'b'])}>Add outside</button>
+        </>
+      );
+    }
+    render(<OutsideAdder />);
+
+    await user.type(screen.getByLabelText('Note'), 'kept');
+    await user.click(screen.getByRole('button', { name: 'Add outside' }));
+
+    expect(screen.getAllByLabelText('Note').map((input) => (input as HTMLInputElement).value)).toEqual(['kept', '']);
+  });
 });

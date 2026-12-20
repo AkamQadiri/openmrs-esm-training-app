@@ -20,7 +20,7 @@ export type ContentBlock =
   | { type: 'file'; properties?: FileProperties }
   | { type: 'table'; properties?: TableProperties };
 
-export type AlertKind = 'error' | 'info' | 'info-square' | 'success' | 'warning' | 'warning-alt';
+export type AlertKind = 'error' | 'info' | 'success' | 'warning';
 
 export interface HeadingProperties {
   level: 1 | 2 | 3 | 4 | 5 | 6;

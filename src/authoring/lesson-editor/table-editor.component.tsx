@@ -2,7 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, IconButton } from '@carbon/react';
 import { AddIcon, TrashCanIcon } from '@openmrs/esm-framework';
-import { type LocalizedText, type TableProperties } from '../../types';
+import { type TableProperties } from '../../types';
 import LocalizedTextInput from '../localized-text-input.component';
 import styles from './lesson-editor.scss';
 
@@ -96,9 +96,7 @@ const TableEditor: React.FC<TableEditorProps> = ({ id, table, onChange }) => {
           kind="ghost"
           size="sm"
           renderIcon={AddIcon}
-          onClick={() =>
-            onChange({ ...table, headers: [...headers, {}], rows: rows.map((row) => [...row, {} as LocalizedText]) })
-          }
+          onClick={() => onChange({ ...table, headers: [...headers, {}], rows: rows.map((row) => [...row, {}]) })}
         >
           {t('addColumn', 'Add column')}
         </Button>

@@ -1,5 +1,6 @@
 import { type User } from './common';
 import { type ModuleType } from './course';
+import { type ExerciseType } from './exercise';
 
 export interface CourseAnalytics {
   totalEnrollments: number;
@@ -11,7 +12,6 @@ export interface CourseAnalytics {
 }
 
 export interface UserAnalytics {
-  user?: User;
   totalCoursesEnrolled: number;
   coursesCompleted: number;
   coursesInProgress: number;
@@ -29,7 +29,7 @@ export interface ModuleStatistics {
   name: string;
   studentsStarted: number;
   studentsCompleted: number;
-  exerciseType?: string;
+  exerciseType?: ExerciseType;
   studentsAnswered?: number;
   firstTryPassRate?: number;
   averageAttempts?: number;

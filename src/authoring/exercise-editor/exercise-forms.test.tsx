@@ -9,6 +9,7 @@ import {
   type MultipleChoiceContent,
   type OrderingContent,
 } from '../../types';
+import { ContentLanguageProvider } from '../../utils/content-language';
 import { createExerciseContent, type ExerciseTypeFormProps } from './exercise-content';
 import FillInBlankForm, { hasAnswerForEveryBlank, withAnswersForBlanks } from './fill-in-blank-form.component';
 import { hasEncounterTypeAndDescription } from './form-creation-form.component';
@@ -19,7 +20,7 @@ import { withItemsInAnswerOrder } from './ordering-form.component';
 /** The test translations leave placeholders as they are, so the buttons that remove items are told apart by order. */
 const removeButtons = () => screen.getAllByRole('button', { name: 'Remove {{item}}' });
 
-/** Renders a form with its own state, and returns what the form last reported. */
+/** Renders a form with its own state, in English as the editor page would, and returns what the form last reported. */
 function showForm<C, V>(Form: React.FC<ExerciseTypeFormProps<C, V>>, content: C, validation: V) {
   const latest = { content, validation };
   const Host = () => {
@@ -36,7 +37,11 @@ function showForm<C, V>(Form: React.FC<ExerciseTypeFormProps<C, V>>, content: C,
       />
     );
   };
-  render(<Host />);
+  render(
+    <ContentLanguageProvider value="en">
+      <Host />
+    </ContentLanguageProvider>,
+  );
   return latest;
 }
 

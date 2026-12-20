@@ -14,16 +14,16 @@ vi.mock('../../resources/enrollment.resource', () => ({
 vi.mock('../../resources/course.resource', () => ({ useCourseFeedback: vi.fn(), useCourseStructure: vi.fn() }));
 
 const modules = [
-  { uuid: 'm0', display: 'Basics', moduleType: 'LESSON', lesson: { uuid: 'l0', name: 'Basics' }, required: true },
-  { uuid: 'm1', display: 'Extra', moduleType: 'EXERCISE', exercise: { uuid: 'e1', name: 'Extra' }, required: false },
+  { uuid: 'm0', display: 'Basics', moduleType: 'LESSON', lesson: { uuid: 'l0' }, required: true },
+  { uuid: 'm1', display: 'Extra', moduleType: 'EXERCISE', exercise: { uuid: 'e1' }, required: false },
   {
     uuid: 'm2',
     display: 'Quiz',
     moduleType: 'EXERCISE',
-    exercise: { uuid: 'e2', name: 'Quiz', exerciseType: 'MULTIPLE_CHOICE' },
+    exercise: { uuid: 'e2', exerciseType: 'MULTIPLE_CHOICE' },
     required: true,
   },
-  { uuid: 'm3', display: 'Wrap-up', moduleType: 'LESSON', lesson: { uuid: 'l3', name: 'Wrap-up' }, required: true },
+  { uuid: 'm3', display: 'Wrap-up', moduleType: 'LESSON', lesson: { uuid: 'l3' }, required: true },
 ] as Array<CourseModule>;
 const courseStructure = { name: 'Course', modules } as CourseStructure;
 const enrollment = { uuid: 'enrollment-uuid', progressPercentage: 66 } as CourseEnrollment;

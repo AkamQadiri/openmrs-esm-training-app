@@ -4,6 +4,7 @@ import { Accordion, AccordionItem, Link } from '@carbon/react';
 import { useSession } from '@openmrs/esm-framework';
 import { type ConceptCreationContent, type ConceptCreationResponse, type LocalizedText } from '../../../types';
 import { useContentLanguage } from '../../../utils/content-language';
+import { useNumericLimits } from '../../../utils/exercise-types';
 import { getLocalizedText } from '../../../utils/helpers';
 import RequirementField from './requirement-field.component';
 import UuidInput from './uuid-input.component';
@@ -29,6 +30,7 @@ const ConceptCreation: React.FC<ConceptCreationProps> = ({
   const session = useSession();
   const { requirements } = content;
   const numericProperties = requirements.numericProperties;
+  const numericLimits = useNumericLimits();
   const localize = (text: LocalizedText) => getLocalizedText(language, text);
   const yesOrNo = (value: boolean) => (value ? t('yes', 'Yes') : t('no', 'No'));
 
@@ -91,23 +93,11 @@ const ConceptCreation: React.FC<ConceptCreationProps> = ({
 
         {numericProperties && (
           <>
-            {numericProperties.hiAbsolute !== undefined && (
-              <RequirementField label={t('absoluteHigh', 'Absolute high')} value={numericProperties.hiAbsolute} />
-            )}
-            {numericProperties.hiCritical !== undefined && (
-              <RequirementField label={t('criticalHigh', 'Critical high')} value={numericProperties.hiCritical} />
-            )}
-            {numericProperties.hiNormal !== undefined && (
-              <RequirementField label={t('normalHigh', 'Normal high')} value={numericProperties.hiNormal} />
-            )}
-            {numericProperties.lowNormal !== undefined && (
-              <RequirementField label={t('normalLow', 'Normal low')} value={numericProperties.lowNormal} />
-            )}
-            {numericProperties.lowCritical !== undefined && (
-              <RequirementField label={t('criticalLow', 'Critical low')} value={numericProperties.lowCritical} />
-            )}
-            {numericProperties.lowAbsolute !== undefined && (
-              <RequirementField label={t('absoluteLow', 'Absolute low')} value={numericProperties.lowAbsolute} />
+            {numericLimits.map(
+              ({ key, label }) =>
+                numericProperties[key] !== undefined && (
+                  <RequirementField key={key} label={label} value={numericProperties[key]} />
+                ),
             )}
             {numericProperties.units && (
               <RequirementField label={t('units', 'Units')} value={numericProperties.units} />

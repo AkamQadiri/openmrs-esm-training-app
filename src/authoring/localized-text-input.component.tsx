@@ -1,7 +1,7 @@
 import React from 'react';
 import { TextArea, TextInput } from '@carbon/react';
 import { type LocalizedText } from '../types';
-import { useEditingLanguage } from './editing-language.component';
+import { useContentLanguage } from '../utils/content-language';
 
 interface LocalizedTextInputProps {
   id: string;
@@ -25,7 +25,7 @@ const LocalizedTextInput: React.FC<LocalizedTextInputProps> = ({
   multiline,
   helperText,
 }) => {
-  const language = useEditingLanguage();
+  const language = useContentLanguage();
   const props = {
     id: `${id}-${language}`,
     labelText,

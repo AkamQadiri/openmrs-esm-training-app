@@ -10,10 +10,10 @@ import CourseNavigation from './course-navigation.component';
 vi.mock('../../resources/enrollment.resource', () => ({ completeModule: vi.fn() }));
 
 const modules = [
-  { uuid: 'm0', display: 'Basics', moduleType: 'LESSON', lesson: { uuid: 'l0', name: 'Basics' }, required: true },
-  { uuid: 'm1', display: 'Extra', moduleType: 'EXERCISE', exercise: { uuid: 'e1', name: 'Extra' }, required: false },
-  { uuid: 'm2', display: 'Quiz', moduleType: 'EXERCISE', exercise: { uuid: 'e2', name: 'Quiz' }, required: true },
-  { uuid: 'm3', display: 'Wrap-up', moduleType: 'LESSON', lesson: { uuid: 'l3', name: 'Wrap-up' }, required: true },
+  { uuid: 'm0', display: 'Basics', moduleType: 'LESSON', lesson: { uuid: 'l0' }, required: true },
+  { uuid: 'm1', display: 'Extra', moduleType: 'EXERCISE', exercise: { uuid: 'e1' }, required: false },
+  { uuid: 'm2', display: 'Quiz', moduleType: 'EXERCISE', exercise: { uuid: 'e2' }, required: true },
+  { uuid: 'm3', display: 'Wrap-up', moduleType: 'LESSON', lesson: { uuid: 'l3' }, required: true },
 ] as Array<CourseModule>;
 const enrollment = { uuid: 'enrollment-uuid', progressPercentage: 66 } as CourseEnrollment;
 

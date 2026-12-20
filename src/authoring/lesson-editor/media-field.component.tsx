@@ -65,7 +65,7 @@ function MediaField<P extends { uuid?: string; url?: string }>({
       {src && <MediaPreview kind={kind} src={src} uuid={uuid} />}
       <div className={styles.mediaSource}>
         {isUploading ? (
-          <InlineLoading description={t('uploading', 'Uploading') + '...'} />
+          <InlineLoading description={t('uploading', 'Uploading...')} />
         ) : (
           <FileUploaderButton
             buttonKind="tertiary"

@@ -74,7 +74,7 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({ exerciseUuid, enrollmen
   const openAttemptUuid = attempts.find((attempt) => attempt.status === 'IN_PROGRESS')?.uuid;
   const lastCompleted = attempts.find((attempt) => attempt.status === 'COMPLETED');
   const gradedAttempt = submission?.uuid === lastCompleted?.uuid ? submission : lastCompleted;
-  const isFinished = gradedAttempt != null && (gradedAttempt.correct || !gradedAttempt.allowRetry);
+  const isFinished = gradedAttempt != null && (gradedAttempt.correct || !gradedAttempt.canRetry);
   const hasFailedAttempt = gradedAttempt != null && !gradedAttempt.correct;
 
   if (isLoading) {
@@ -132,7 +132,7 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({ exerciseUuid, enrollmen
       setResponse(null);
       await mutateAttempts();
       setFocusTarget('result');
-      if (data.correct || !data.allowRetry) {
+      if (data.correct || !data.canRetry) {
         mutateEnrollment();
       }
     } catch (error) {
@@ -274,7 +274,7 @@ export const ExercisePreview: React.FC<{ exercise: Exercise }> = ({ exercise }) 
         </section>
       )}
       <section className={styles.exerciseSection}>
-        <ExerciseInputs exercise={exercise} onResponseChange={() => {}} initialResponse={undefined} readOnly={false} />
+        <ExerciseInputs exercise={exercise} onResponseChange={() => {}} />
       </section>
       <p className={styles.previewNote}>{t('previewNotGraded', 'Answers are not checked in the preview.')}</p>
     </article>
@@ -285,13 +285,18 @@ interface ExerciseInputsProps {
   exercise: Exercise;
   onResponseChange: (response: unknown) => void;
   /** The answer the student submitted last, in the shape the exercise's type gives, which the inputs start from. */
-  initialResponse: unknown;
+  initialResponse?: unknown;
   /** Shows the answer without letting the student change it. */
-  readOnly: boolean;
+  readOnly?: boolean;
 }
 
 /** Renders the inputs for the exercise's type. */
-const ExerciseInputs: React.FC<ExerciseInputsProps> = ({ exercise, onResponseChange, initialResponse, readOnly }) => {
+const ExerciseInputs: React.FC<ExerciseInputsProps> = ({
+  exercise,
+  onResponseChange,
+  initialResponse,
+  readOnly = false,
+}) => {
   const { t } = useTranslation();
   // Kept as a string for exercise types this version does not know, which the API may still return.
   const exerciseType: string = exercise.exerciseType;

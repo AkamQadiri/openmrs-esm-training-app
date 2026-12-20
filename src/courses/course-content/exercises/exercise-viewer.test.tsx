@@ -82,7 +82,7 @@ describe('ExerciseViewer', () => {
 
   it('starts an attempt, submits the answer and refreshes the enrollment when it is correct', async () => {
     const user = userEvent.setup();
-    gradeNextSubmission({ correct: true, allowRetry: false, feedback: 'Well done' });
+    gradeNextSubmission({ correct: true, canRetry: false, feedback: 'Well done' });
     const mutateEnrollment = showExerciseViewer();
 
     await user.click(screen.getByRole('button', { name: 'Start exercise' }));
@@ -136,7 +136,7 @@ describe('ExerciseViewer', () => {
 
   it('shows the feedback and hint after a wrong answer and lets the learner retry', async () => {
     const user = userEvent.setup();
-    gradeNextSubmission({ correct: false, allowRetry: true, feedback: 'Not quite' });
+    gradeNextSubmission({ correct: false, canRetry: true, feedback: 'Not quite' });
     const mutateEnrollment = showExerciseViewer();
 
     await user.click(screen.getByRole('button', { name: 'Start exercise' }));
@@ -153,7 +153,7 @@ describe('ExerciseViewer', () => {
 
   it('says that the answer is wrong when the exercise has no feedback for it', async () => {
     const user = userEvent.setup();
-    gradeNextSubmission({ correct: false, allowRetry: true });
+    gradeNextSubmission({ correct: false, canRetry: true });
     showExerciseViewer();
 
     await user.click(screen.getByRole('button', { name: 'Start exercise' }));
@@ -165,7 +165,7 @@ describe('ExerciseViewer', () => {
 
   it('ends the exercise after a wrong answer when no retry is allowed', async () => {
     const user = userEvent.setup();
-    gradeNextSubmission({ correct: false, allowRetry: false, feedback: 'Not quite' });
+    gradeNextSubmission({ correct: false, canRetry: false, feedback: 'Not quite' });
     const mutateEnrollment = showExerciseViewer();
 
     await user.click(screen.getByRole('button', { name: 'Start exercise' }));
@@ -211,7 +211,7 @@ describe('ExerciseViewer', () => {
 
   it('keeps the wrong answer in view, unchangeable, and retries from it', async () => {
     const user = userEvent.setup();
-    gradeNextSubmission({ correct: false, allowRetry: true, correctAnswer: null, response: { answer: false } });
+    gradeNextSubmission({ correct: false, canRetry: true, correctAnswer: null, response: { answer: false } });
     showExerciseViewer();
 
     await user.click(screen.getByRole('button', { name: 'Start exercise' }));
@@ -256,7 +256,7 @@ describe('ExerciseViewer', () => {
       isLoading: false,
     } as ReturnType<typeof useExercise>);
     savedAttempts = [
-      attempt({ status: 'COMPLETED', correct: false, allowRetry: true, response: { order: ['1', '3', '2'] } }),
+      attempt({ status: 'COMPLETED', correct: false, canRetry: true, response: { order: ['1', '3', '2'] } }),
     ];
     mockStartExerciseAttempt.mockImplementation(async () => {
       savedAttempts = [attempt({ uuid: 'second-attempt-uuid' }), ...savedAttempts];
@@ -287,7 +287,7 @@ describe('ExerciseViewer', () => {
     } as ReturnType<typeof useExercise>);
     const gradedUuid = '5089aaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
     savedAttempts = [
-      attempt({ status: 'COMPLETED', correct: false, allowRetry: true, response: { conceptUuid: gradedUuid } }),
+      attempt({ status: 'COMPLETED', correct: false, canRetry: true, response: { conceptUuid: gradedUuid } }),
     ];
     mockStartExerciseAttempt.mockImplementation(async () => {
       savedAttempts = [attempt({ uuid: 'second-attempt-uuid' }), ...savedAttempts];
@@ -330,7 +330,7 @@ describe('ExerciseViewer', () => {
 
   it('shows the correct answer once no attempts are left', async () => {
     const user = userEvent.setup();
-    gradeNextSubmission({ correct: false, allowRetry: false, correctAnswer: { answer: true } });
+    gradeNextSubmission({ correct: false, canRetry: false, correctAnswer: { answer: true } });
     showExerciseViewer();
 
     await user.click(screen.getByRole('button', { name: 'Start exercise' }));
@@ -348,7 +348,7 @@ describe('ExerciseViewer', () => {
       attempt({
         status: 'COMPLETED',
         correct: false,
-        allowRetry: false,
+        canRetry: false,
         correctAnswer: null,
         response: { answer: false },
       }),
@@ -370,7 +370,7 @@ describe('ExerciseViewer', () => {
       } as Exercise,
       isLoading: false,
     } as ReturnType<typeof useExercise>);
-    gradeNextSubmission({ correct: true, allowRetry: false });
+    gradeNextSubmission({ correct: true, canRetry: false });
     showExerciseViewer();
 
     await user.click(screen.getByRole('button', { name: 'Start exercise' }));
@@ -396,7 +396,7 @@ describe('ExerciseViewer', () => {
       } as Exercise,
       isLoading: false,
     } as ReturnType<typeof useExercise>);
-    gradeNextSubmission({ correct: true, allowRetry: false });
+    gradeNextSubmission({ correct: true, canRetry: false });
     showExerciseViewer();
 
     await user.click(screen.getByRole('button', { name: 'Start exercise' }));
@@ -416,7 +416,7 @@ describe('ExerciseViewer', () => {
       attempt({
         status: 'COMPLETED',
         correct: false,
-        allowRetry: false,
+        canRetry: false,
         feedback: 'Not quite',
         response: { answer: false },
       }),

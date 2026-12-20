@@ -14,3 +14,18 @@ export function useExerciseTypeLabels(): Record<ExerciseType, string> {
     FORM_CREATION: t('formCreation', 'Form creation'),
   };
 }
+
+type NumericLimit = 'hiAbsolute' | 'hiCritical' | 'hiNormal' | 'lowNormal' | 'lowCritical' | 'lowAbsolute';
+
+/** The limits of a numeric concept with their names, in the order the concept form of Legacy Admin shows them. */
+export function useNumericLimits(): Array<{ key: NumericLimit; label: string }> {
+  const { t } = useTranslation();
+  return [
+    { key: 'hiAbsolute', label: t('absoluteHigh', 'Absolute high') },
+    { key: 'hiCritical', label: t('criticalHigh', 'Critical high') },
+    { key: 'hiNormal', label: t('normalHigh', 'Normal high') },
+    { key: 'lowNormal', label: t('normalLow', 'Normal low') },
+    { key: 'lowCritical', label: t('criticalLow', 'Critical low') },
+    { key: 'lowAbsolute', label: t('absoluteLow', 'Absolute low') },
+  ];
+}

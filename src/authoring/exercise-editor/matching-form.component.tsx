@@ -2,19 +2,22 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Select, SelectItem } from '@carbon/react';
 import { type MatchingContent } from '../../types';
+import { useContentLanguage } from '../../utils/content-language';
+import { getLocalizedText } from '../../utils/helpers';
 import ListEditor from '../list-editor.component';
 import LocalizedTextInput from '../localized-text-input.component';
-import { useEditingLanguage } from '../editing-language.component';
-import { getLocalizedText } from '../../utils/helpers';
 import { type ExerciseTypeFormProps, nextLetterId, nextNumberId } from './exercise-content';
 
 type Matches = { correctMatches: Record<string, string> };
 type MatchingFormProps = ExerciseTypeFormProps<MatchingContent, Matches>;
 
+/** Right items have letter ids, so there can be 26 of them at most. */
+const MAX_RIGHT_ITEMS = 26;
+
 /** Each item on the left is matched to an item on the right; a right item can match several or none. */
 const MatchingForm: React.FC<MatchingFormProps> = ({ id, content, validation, onChange }) => {
   const { t } = useTranslation();
-  const language = useEditingLanguage();
+  const language = useContentLanguage();
   const leftLabel = (index: number) => t('leftItemNumber', 'Left item {{number}}', { number: index + 1 });
   const rightLabel = (index: number) => t('rightItemNumber', 'Right item {{number}}', { number: index + 1 });
 
@@ -43,7 +46,7 @@ const MatchingForm: React.FC<MatchingFormProps> = ({ id, content, validation, on
           items={content.rightItems}
           onChange={(rightItems) => update({ ...content, rightItems }, validation.correctMatches)}
           createItem={
-            content.rightItems.length < 26
+            content.rightItems.length < MAX_RIGHT_ITEMS
               ? () => ({ id: nextLetterId(content.rightItems.map((item) => item.id)), text: {} })
               : undefined
           }

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, ButtonSet, InlineLoading, Modal } from '@carbon/react';
 import { ArrowLeftIcon, navigate, ViewIcon } from '@openmrs/esm-framework';
 import { ContentLanguageProvider } from '../utils/content-language';
-import { EditingLanguageProvider, LanguageSwitcher } from './editing-language.component';
+import { LanguageSwitcher } from './editing-language.component';
 import styles from './editor-page.scss';
 
 interface EditorPageProps {
@@ -46,7 +46,8 @@ const EditorPage: React.FC<EditorPageProps> = ({
   }, []);
 
   return (
-    <EditingLanguageProvider value={language}>
+    // The text fields and the preview show the texts in the language being edited.
+    <ContentLanguageProvider value={language}>
       <article className={styles.page}>
         <header className={styles.header}>
           <Button className={styles.backButton} kind="ghost" size="sm" renderIcon={ArrowLeftIcon} onClick={goBack}>
@@ -76,7 +77,7 @@ const EditorPage: React.FC<EditorPageProps> = ({
               </Button>
               <Button kind="primary" type="submit" disabled={isSaving}>
                 {isSaving ? (
-                  <InlineLoading description={t('saving', 'Saving') + '...'} />
+                  <InlineLoading description={t('saving', 'Saving...')} />
                 ) : after ? (
                   t('saveDetails', 'Save details')
                 ) : (
@@ -97,12 +98,10 @@ const EditorPage: React.FC<EditorPageProps> = ({
           onRequestClose={() => setIsPreviewOpen(false)}
         >
           {/* Mounted only while open, so the preview starts from the draft as it is when opened. */}
-          {isPreviewOpen && (
-            <ContentLanguageProvider value={language}>{renderPreview(language)}</ContentLanguageProvider>
-          )}
+          {isPreviewOpen && renderPreview(language)}
         </Modal>
       )}
-    </EditingLanguageProvider>
+    </ContentLanguageProvider>
   );
 };
 

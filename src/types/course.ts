@@ -21,8 +21,8 @@ export interface CourseModule {
   display: string;
   moduleType: ModuleType;
   required: boolean;
-  lesson?: Pick<Lesson, 'uuid' | 'name' | 'description' | 'estimatedMinutes'>;
-  exercise?: Pick<Exercise, 'uuid' | 'name' | 'exerciseType'>;
+  lesson?: Pick<Lesson, 'uuid' | 'description' | 'estimatedMinutes'>;
+  exercise?: Pick<Exercise, 'uuid' | 'exerciseType'>;
 }
 
 export interface CourseFeedback {

@@ -18,7 +18,7 @@ describe('useExerciseAttempts', () => {
         'status',
         'correct',
         'feedback',
-        'allowRetry',
+        'canRetry',
         'response',
         'correctAnswer',
       ]),

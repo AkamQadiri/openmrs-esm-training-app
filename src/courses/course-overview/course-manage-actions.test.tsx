@@ -18,6 +18,12 @@ function grant(...privileges: string[]) {
   vi.mocked(userHasAccess).mockImplementation((privilege) => privileges.includes(privilege as string));
 }
 
+/** Opens the menu of what a manager does less often and chooses an action in it. */
+async function chooseMoreAction(user: ReturnType<typeof userEvent.setup>, action: RegExp | string) {
+  await user.click(screen.getByRole('button', { name: 'More actions' }));
+  await user.click(await screen.findByRole('menuitem', { name: action }));
+}
+
 /** Confirms the dialog the last click opened, which closes it first as the dialog does. */
 function confirmDialog() {
   const [, { onConfirm }, onClose] = vi.mocked(showModal).mock.lastCall as [
@@ -43,7 +49,7 @@ describe('CourseManageActions', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Retire course' }));
+    await chooseMoreAction(user, 'Retire course');
     expect(retireCourse).not.toHaveBeenCalled();
     confirmDialog();
 
@@ -64,7 +70,10 @@ describe('CourseManageActions', () => {
         onChange={onChange}
       />,
     );
-    expect(screen.queryByRole('button', { name: /Delete permanently/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(await screen.findByRole('menuitem', { name: 'Duplicate course' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /Delete permanently/ })).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
 
     await user.click(screen.getByRole('button', { name: 'Restore course' }));
     await waitFor(() => expect(onChange).toHaveBeenCalledWith());
@@ -79,14 +88,14 @@ describe('CourseManageActions', () => {
         onChange={onChange}
       />,
     );
-    await user.click(screen.getByRole('button', { name: /Delete permanently/ }));
+    await chooseMoreAction(user, /Delete permanently/);
     confirmDialog();
 
     await waitFor(() => expect(navigate).toHaveBeenCalled());
     expect(purgeCourse).toHaveBeenCalledWith('c1');
   });
 
-  it('makes one copy of a course when Duplicate is double-clicked', async () => {
+  it('makes one copy of a course when Duplicate is chosen again while the first copy is being made', async () => {
     const user = userEvent.setup();
     grant('Manage Training Courses');
     vi.mocked(duplicateCourse).mockReturnValue(new Promise(() => {}));
@@ -98,7 +107,9 @@ describe('CourseManageActions', () => {
       />,
     );
 
-    await user.dblClick(screen.getByRole('button', { name: 'Duplicate course' }));
+    await chooseMoreAction(user, 'Duplicate course');
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Duplicate course' }));
 
     expect(duplicateCourse).toHaveBeenCalledTimes(1);
   });
@@ -117,7 +128,7 @@ describe('CourseManageActions', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Duplicate course' }));
+    await chooseMoreAction(user, 'Duplicate course');
 
     await waitFor(() =>
       expect(navigate).toHaveBeenCalledWith({ to: expect.stringMatching(/\/training\/courses\/copy$/) }),

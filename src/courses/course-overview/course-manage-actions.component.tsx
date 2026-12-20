@@ -1,15 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@carbon/react';
-import {
-  DownloadIcon,
-  navigate,
-  PenIcon,
-  showModal,
-  showSnackbar,
-  TrashCanIcon,
-  UserFollowIcon,
-} from '@openmrs/esm-framework';
+import { Button, MenuButton, MenuItem } from '@carbon/react';
+import { navigate, PenIcon, showModal, showSnackbar, UserFollowIcon } from '@openmrs/esm-framework';
 import {
   duplicateCourse,
   getCourseArchiveUrl,
@@ -71,6 +63,40 @@ const CourseManageActions: React.FC<CourseManageActionsProps> = ({ courseUuid, c
     return null;
   }
 
+  const retire = () =>
+    confirm(
+      t('retireCourseQuestion', 'Retire {{course}}?', names),
+      t(
+        'retireCourseExplanation',
+        'It leaves the catalog and nobody else can enroll in it. Students already enrolled can still finish it. You can restore it later.',
+      ),
+      t('retire', 'Retire'),
+      () =>
+        run(
+          () => retireCourse(courseUuid),
+          t('courseRetired', 'Course retired'),
+          t('courseNotRetired', 'The course could not be retired'),
+          () => onChange(),
+        ),
+    );
+
+  const purge = () =>
+    confirm(
+      t('deleteCourseQuestion', 'Delete {{course}} permanently?', names),
+      t(
+        'deleteCourseExplanation',
+        'The course is removed from the database and cannot be restored. This is only possible while nobody has enrolled in it. Its lessons and exercises stay.',
+      ),
+      t('deletePermanently', 'Delete permanently'),
+      () =>
+        run(
+          () => purgeCourse(courseUuid),
+          t('courseDeleted', 'Course deleted'),
+          t('courseNotDeleted', 'The course could not be deleted'),
+          () => navigate({ to: `${window.spaBase}/training/courses` }),
+        ),
+    );
+
   return (
     <div className={className}>
       <Button
@@ -89,95 +115,51 @@ const CourseManageActions: React.FC<CourseManageActionsProps> = ({ courseUuid, c
           {t('assignCourse', 'Assign course')}
         </Button>
       )}
-      <Button
-        kind="ghost"
-        href={getCourseArchiveUrl(courseUuid)}
-        renderIcon={(props) => <DownloadIcon size={16} {...props} />}
-      >
-        {t('exportCourse', 'Export course')}
-      </Button>
-      <Button
-        kind="ghost"
-        disabled={isBusy}
-        onClick={() =>
-          run(
-            () => duplicateCourse(courseUuid),
-            t('courseDuplicated', 'Course duplicated'),
-            t('courseNotDuplicated', 'The course could not be duplicated'),
-            ({ data }) => navigate({ to: `${window.spaBase}/training/courses/${data.uuid}` }),
-          )
-        }
-      >
-        {t('duplicateCourse', 'Duplicate course')}
-      </Button>
-      {course.retired ? (
-        <>
-          <Button
-            kind="ghost"
-            disabled={isBusy}
-            onClick={() =>
-              run(
-                () => restoreCourse(courseUuid),
-                t('courseRestored', 'Course restored'),
-                t('courseNotRestored', 'The course could not be restored'),
-                () => onChange(),
-              )
-            }
-          >
-            {t('restoreCourse', 'Restore course')}
-          </Button>
-          {canPurgeCourses && (
-            <Button
-              kind="danger--ghost"
-              disabled={isBusy}
-              renderIcon={(props) => <TrashCanIcon size={16} {...props} />}
-              onClick={() =>
-                confirm(
-                  t('deleteCourseQuestion', 'Delete {{course}} permanently?', names),
-                  t(
-                    'deleteCourseExplanation',
-                    'The course is removed from the database and cannot be restored. This is only possible while nobody has enrolled in it. Its lessons and exercises stay.',
-                  ),
-                  t('deletePermanently', 'Delete permanently'),
-                  () =>
-                    run(
-                      () => purgeCourse(courseUuid),
-                      t('courseDeleted', 'Course deleted'),
-                      t('courseNotDeleted', 'The course could not be deleted'),
-                      () => navigate({ to: `${window.spaBase}/training/courses` }),
-                    ),
-                )
-              }
-            >
-              {t('deletePermanently', 'Delete permanently')}
-            </Button>
-          )}
-        </>
-      ) : (
+      {course.retired && (
         <Button
           kind="ghost"
           disabled={isBusy}
           onClick={() =>
-            confirm(
-              t('retireCourseQuestion', 'Retire {{course}}?', names),
-              t(
-                'retireCourseExplanation',
-                'It leaves the catalog and nobody else can enroll in it. Students already enrolled can still finish it. You can restore it later.',
-              ),
-              t('retire', 'Retire'),
-              () =>
-                run(
-                  () => retireCourse(courseUuid),
-                  t('courseRetired', 'Course retired'),
-                  t('courseNotRetired', 'The course could not be retired'),
-                  () => onChange(),
-                ),
+            run(
+              () => restoreCourse(courseUuid),
+              t('courseRestored', 'Course restored'),
+              t('courseNotRestored', 'The course could not be restored'),
+              () => onChange(),
             )
           }
         >
-          {t('retireCourse', 'Retire course')}
+          {t('restoreCourse', 'Restore course')}
         </Button>
       )}
+      {/* What a manager does less often, so that the course's header stays short. */}
+      <MenuButton kind="ghost" label={t('moreActions', 'More actions')}>
+        {/* The server sends the archive as an attachment, so the page stays. */}
+        <MenuItem
+          label={t('exportCourse', 'Export course')}
+          onClick={() => window.location.assign(getCourseArchiveUrl(courseUuid))}
+        />
+        <MenuItem
+          label={t('duplicateCourse', 'Duplicate course')}
+          disabled={isBusy}
+          onClick={() =>
+            run(
+              () => duplicateCourse(courseUuid),
+              t('courseDuplicated', 'Course duplicated'),
+              t('courseNotDuplicated', 'The course could not be duplicated'),
+              ({ data }) => navigate({ to: `${window.spaBase}/training/courses/${data.uuid}` }),
+            )
+          }
+        />
+        {!course.retired && <MenuItem label={t('retireCourse', 'Retire course')} disabled={isBusy} onClick={retire} />}
+        {course.retired && canPurgeCourses && (
+          <MenuItem
+            kind="danger"
+            label={t('deletePermanently', 'Delete permanently')}
+            disabled={isBusy}
+            onClick={purge}
+          />
+        )}
+      </MenuButton>
     </div>
   );
 };

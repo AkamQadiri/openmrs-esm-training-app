@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { formatDuration } from '@openmrs/esm-framework';
+import { formatDuration, getLocale } from '@openmrs/esm-framework';
 import { type TFunction } from 'i18next';
 import { type CourseModule } from '../types';
 import {
   formatFileSize,
   formatMinutes,
+  formatPercentage,
   getErrorMessage,
   getLocalizedText,
   getResumeModule,
@@ -211,5 +212,13 @@ describe('formatFileSize', () => {
     expect(formatFileSize(999_949)).toBe('999.9 kB');
     expect(formatFileSize(999_950)).toBe('1 MB');
     expect(formatFileSize(999_999)).toBe('1 MB');
+  });
+});
+
+describe('formatPercentage', () => {
+  it("rounds to one decimal and writes the number as the user's language does", () => {
+    expect(formatPercentage(66.666)).toBe('66.7%');
+    vi.mocked(getLocale).mockReturnValueOnce('fr');
+    expect(formatPercentage(99.5)).toBe('99,5\u00a0%');
   });
 });

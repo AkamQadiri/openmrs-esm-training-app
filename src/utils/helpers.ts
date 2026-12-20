@@ -18,9 +18,9 @@ export function formatOptionalDate(date: string | number | undefined): string {
   return formatDate(toDate(date), { time: false });
 }
 
-/** A percentage rounded to one decimal, such as "66.7%". */
+/** A percentage from 0 to 100, rounded to one decimal and written as the user's language writes it: "66.7%", "66,7 %". */
 export function formatPercentage(value: number): string {
-  return `${Math.round(value * 10) / 10}%`;
+  return new Intl.NumberFormat(getLocale(), { style: 'percent', maximumFractionDigits: 1 }).format(value / 100);
 }
 
 /** The end of the chosen day in the user's time zone, so that a course is due through that day. */

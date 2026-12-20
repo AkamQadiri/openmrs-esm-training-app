@@ -5,7 +5,7 @@ import { vi } from 'vitest';
 vi.mock('@openmrs/esm-framework', async (importOriginal) => ({
   ...(await importOriginal()),
   formatDuration: vi.fn(),
-  getLocale: () => 'en',
+  getLocale: vi.fn(() => 'en'),
 }));
 
 window.openmrsBase = '/openmrs';

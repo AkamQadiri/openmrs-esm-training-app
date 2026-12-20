@@ -5,6 +5,7 @@ import { ErrorState, PageHeader, useSession } from '@openmrs/esm-framework';
 import { ProgressPictogram, UserProgress } from '../components';
 import { useUserAnalytics } from '../resources/analytics.resource';
 import ContinueLearning, { getCoursesInProgress } from './continue-learning.component';
+import StartLearning from './start-learning.component';
 import styles from './dashboard.scss';
 
 const Dashboard: React.FC = () => {
@@ -20,7 +21,11 @@ const Dashboard: React.FC = () => {
   } else if (userAnalytics) {
     content = (
       <>
-        <ContinueLearning courseUuids={getCoursesInProgress(userAnalytics.courseDetails)} />
+        {userAnalytics.courseDetails.length === 0 ? (
+          <StartLearning />
+        ) : (
+          <ContinueLearning courseUuids={getCoursesInProgress(userAnalytics.courseDetails)} />
+        )}
         <UserProgress userAnalytics={userAnalytics} linkCourses />
       </>
     );

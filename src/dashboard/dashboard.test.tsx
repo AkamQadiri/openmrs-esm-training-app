@@ -88,4 +88,19 @@ describe('Dashboard', () => {
     expect(screen.getByRole('heading', { name: 'Course older' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Course latest' })).not.toBeInTheDocument();
   });
+
+  it('sends a student who is enrolled in no course to the catalog', async () => {
+    const user = userEvent.setup();
+    vi.mocked(useUserAnalytics).mockReturnValue({
+      userAnalytics: { totalCoursesEnrolled: 0, coursesCompleted: 0, coursesInProgress: 0, courseDetails: [] },
+      isLoading: false,
+    } as ReturnType<typeof useUserAnalytics>);
+    vi.mocked(useCourseStructure).mockReturnValue({ isLoading: false } as ReturnType<typeof useCourseStructure>);
+    vi.mocked(useEnrollment).mockReturnValue({ isLoading: false } as ReturnType<typeof useEnrollment>);
+    render(<Dashboard />);
+
+    await user.click(screen.getByRole('button', { name: /^Browse courses/ }));
+
+    expect(navigate).toHaveBeenCalledWith({ to: expect.stringContaining('/training/courses') });
+  });
 });

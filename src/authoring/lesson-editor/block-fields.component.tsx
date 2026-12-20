@@ -132,7 +132,8 @@ const BlockFields: React.FC<BlockFieldsProps> = ({ id, block, onChange, onUpload
           <Select
             id={`${id}-level`}
             labelText={t('headingLevel', 'Heading level')}
-            value={block.properties?.level ?? 2}
+            // The lesson's name is its level 1 heading, so the viewer shows an older level 1 heading at level 2.
+            value={Math.max(block.properties?.level ?? 2, 2)}
             onChange={(event) =>
               onChange({
                 ...block,
@@ -140,7 +141,7 @@ const BlockFields: React.FC<BlockFieldsProps> = ({ id, block, onChange, onUpload
               })
             }
           >
-            {[1, 2, 3, 4, 5, 6].map((level) => (
+            {[2, 3, 4, 5, 6].map((level) => (
               <SelectItem key={level} value={level} text={String(level)} />
             ))}
           </Select>

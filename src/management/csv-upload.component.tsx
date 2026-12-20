@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, FileUploaderDropContainer } from '@carbon/react';
+import { Button, FileUploaderDropContainer, InlineLoading } from '@carbon/react';
 import { DownloadIcon } from '@openmrs/esm-framework';
 import { DataTableWrapper, SectionCard } from '../components';
 import { downloadCSV } from '../utils/csv';
@@ -10,12 +10,14 @@ import styles from './bulk-student-creation.scss';
 const columns = ['username', 'givenName', 'familyName', 'gender', 'password'];
 
 interface CsvUploadProps {
+  /** Whether the usernames of the chosen file are being looked up on the server. */
+  isChecking: boolean;
   /** Gets no file when the one dropped was refused, such as a file without an extension. */
   onFileSelected: (file: File | undefined) => void;
 }
 
 /** Explains the file format and takes the file. */
-const CsvUpload: React.FC<CsvUploadProps> = ({ onFileSelected }) => {
+const CsvUpload: React.FC<CsvUploadProps> = ({ isChecking, onFileSelected }) => {
   const { t } = useTranslation();
   const required = t('required', 'Required');
   const optional = t('optional', 'Optional');
@@ -64,12 +66,16 @@ const CsvUpload: React.FC<CsvUploadProps> = ({ onFileSelected }) => {
         )}
       </p>
       <DataTableWrapper ariaLabel={t('csvColumns', 'CSV columns')} rows={rows} headers={headers} />
-      <FileUploaderDropContainer
-        className={styles.dropZone}
-        accept={['.csv']}
-        labelText={t('dropCsvFile', 'Drag and drop a CSV file here or click to choose one')}
-        onAddFiles={(_, { addedFiles }) => onFileSelected(addedFiles[0])}
-      />
+      {isChecking ? (
+        <InlineLoading className={styles.dropZone} description={t('checkingUsernames', 'Checking the usernames...')} />
+      ) : (
+        <FileUploaderDropContainer
+          className={styles.dropZone}
+          accept={['.csv']}
+          labelText={t('dropCsvFile', 'Drag and drop a CSV file here or click to choose one')}
+          onAddFiles={(_, { addedFiles }) => onFileSelected(addedFiles[0])}
+        />
+      )}
     </SectionCard>
   );
 };

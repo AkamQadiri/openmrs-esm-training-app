@@ -1,12 +1,12 @@
 import React from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
-import { showModal } from '@openmrs/esm-framework';
-import { createStudent } from '../resources/user.resource';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { showModal, showSnackbar } from '@openmrs/esm-framework';
+import { createStudent, findTakenUsernames } from '../resources/user.resource';
 import BulkStudentCreation from './bulk-student-creation.component';
 
-vi.mock('../resources/user.resource', () => ({ createStudent: vi.fn() }));
+vi.mock('../resources/user.resource', () => ({ createStudent: vi.fn(), findTakenUsernames: vi.fn() }));
 
 const csv = [
   'username,givenName,familyName,gender,password',
@@ -38,6 +38,44 @@ function closeTab() {
 }
 
 describe('BulkStudentCreation', () => {
+  beforeEach(() => {
+    vi.mocked(findTakenUsernames).mockResolvedValue(new Set());
+  });
+
+  it('marks a row whose username a user already has as needing a fix', async () => {
+    const user = userEvent.setup();
+    vi.mocked(findTakenUsernames).mockResolvedValue(new Set(['taken']));
+    render(<BulkStudentCreation />);
+
+    await user.upload(
+      screen.getByLabelText(/Drag and drop a CSV file/),
+      new File([csv], 'students.csv', { type: 'text/csv' }),
+    );
+
+    expect(findTakenUsernames).toHaveBeenCalledWith(['amina', 'taken', 'AMINA']);
+    const rows = within(screen.getByRole('table', { name: 'students.csv' }))
+      .getAllByRole('row')
+      .slice(1);
+    expect(within(rows[1]).getAllByRole('cell')[1]).toHaveTextContent('Needs fixes');
+    expect(rows[1]).toHaveTextContent('A user with this username already exists');
+  });
+
+  it('stays on the file choice when the usernames cannot be checked', async () => {
+    const user = userEvent.setup();
+    vi.mocked(findTakenUsernames).mockRejectedValue(new Error('Network error'));
+    render(<BulkStudentCreation />);
+
+    await user.upload(
+      screen.getByLabelText(/Drag and drop a CSV file/),
+      new File([csv], 'students.csv', { type: 'text/csv' }),
+    );
+
+    expect(showSnackbar).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'error', title: 'The usernames could not be checked' }),
+    );
+    expect(screen.getByLabelText(/Drag and drop a CSV file/)).toBeInTheDocument();
+  });
+
   it('creates only the rows that are ready and reports each by its row in the file', async () => {
     const user = userEvent.setup();
     vi.mocked(createStudent).mockImplementation(async (student) => {

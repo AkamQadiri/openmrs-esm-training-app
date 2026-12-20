@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { PageHeader, showSnackbar, useConfig } from '@openmrs/esm-framework';
 import { AddStudentsPictogram } from '../components';
 import { type Config } from '../config-schema';
-import { createStudent } from '../resources/user.resource';
+import { createStudent, findTakenUsernames } from '../resources/user.resource';
 import { type CheckedStudentRow, type StudentCreationResult } from '../types';
 import { decodeCSV } from '../utils/csv';
 import { getErrorMessage } from '../utils/helpers';
@@ -24,6 +24,7 @@ const BulkStudentCreation: React.FC = () => {
   const config = useConfig<Config>();
 
   const [file, setFile] = useState<StudentFile | null>(null);
+  const [isChecking, setIsChecking] = useState(false);
   const [sentCount, setSentCount] = useState<number | null>(null);
   const [results, setResults] = useState<StudentCreationResult[] | null>(null);
   // The results guard the passwords once they show; until then, leaving loses those of the students created so far.
@@ -69,7 +70,27 @@ const BulkStudentCreation: React.FC = () => {
       return;
     }
 
-    setFile({ name: selected.name, rows: validateStudents(students, t) });
+    const rows = validateStudents(students, t);
+    const usernames = rows.map(({ student }) => student.username.trim()).filter(Boolean);
+    setIsChecking(true);
+    try {
+      const taken = await findTakenUsernames(usernames);
+      for (const row of rows) {
+        if (taken.has(row.student.username.trim().toLowerCase())) {
+          row.errors.unshift(t('usernameTaken', 'A user with this username already exists'));
+        }
+      }
+    } catch (error) {
+      showSnackbar({
+        title: t('usernamesNotChecked', 'The usernames could not be checked'),
+        subtitle: getErrorMessage(t, error),
+        kind: 'error',
+      });
+      return;
+    } finally {
+      setIsChecking(false);
+    }
+    setFile({ name: selected.name, rows });
   };
 
   const createStudents = async () => {
@@ -108,7 +129,7 @@ const BulkStudentCreation: React.FC = () => {
     <article className={styles.bulkCreationContainer}>
       <PageHeader title={t('bulkCreateStudents', 'Bulk create students')} illustration={<AddStudentsPictogram />} />
 
-      {!file && <CsvUpload onFileSelected={readFile} />}
+      {!file && <CsvUpload isChecking={isChecking} onFileSelected={readFile} />}
 
       {file && !results && (
         <StudentReview

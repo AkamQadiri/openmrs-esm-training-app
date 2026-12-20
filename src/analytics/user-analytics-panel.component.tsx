@@ -36,7 +36,7 @@ const UserAnalyticsPanel: React.FC<UserAnalyticsPanelProps> = ({ user, onSelectS
   }
 
   return (
-    <section className={panelStyles.panel}>
+    <div className={panelStyles.panel}>
       <StudentSearch onSelectStudent={onSelectStudent} />
       {user && (
         <h2 ref={headingRef} tabIndex={-1} className={styles.userName}>
@@ -44,7 +44,7 @@ const UserAnalyticsPanel: React.FC<UserAnalyticsPanelProps> = ({ user, onSelectS
         </h2>
       )}
       {content}
-    </section>
+    </div>
   );
 };
 

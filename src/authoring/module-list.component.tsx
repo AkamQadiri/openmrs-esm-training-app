@@ -90,7 +90,7 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
             return (
               <li key={module.uuid} className={styles.module}>
                 <span className={styles.number}>{index + 1}</span>
-                <h3 className={styles.name}>{module.display}</h3>
+                <h5 className={styles.name}>{module.display}</h5>
                 <div className={styles.tags}>
                   <ModuleTypeTag moduleType={module.moduleType} />
                   {module.exercise && (

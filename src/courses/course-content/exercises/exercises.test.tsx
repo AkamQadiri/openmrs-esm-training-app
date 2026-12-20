@@ -294,7 +294,7 @@ describe('FillInBlank', () => {
     const onResponseChange = vi.fn();
     render(<FillInBlank content={fillInBlankContent} onResponseChange={onResponseChange} />);
     const [firstBlank, secondBlank] = screen.getAllByRole('combobox');
-    expect(screen.getByText('is written in')).toBeInTheDocument();
+    expect(screen.getByText(/is written in/)).toBeInTheDocument();
     expect(screen.queryByText('1')).not.toBeInTheDocument();
 
     await user.tab();

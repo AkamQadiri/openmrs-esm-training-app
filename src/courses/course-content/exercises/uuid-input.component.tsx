@@ -33,7 +33,7 @@ const UuidInput: React.FC<UuidInputProps> = ({ id, labelText, initialValue = '',
   };
 
   return (
-    <footer className={styles.submissionSection}>
+    <div className={styles.submissionSection}>
       <TextInput
         id={id}
         labelText={labelText}
@@ -44,7 +44,7 @@ const UuidInput: React.FC<UuidInputProps> = ({ id, labelText, initialValue = '',
         invalid={value !== '' && !isValidUUID(value)}
         invalidText={t('invalidUuidFormat', 'Invalid UUID format')}
       />
-    </footer>
+    </div>
   );
 };
 

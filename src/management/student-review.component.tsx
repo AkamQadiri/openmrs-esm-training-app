@@ -93,6 +93,7 @@ const StudentReview: React.FC<StudentReviewProps> = ({ fileName, rows, sentCount
       {needsFixesCount > 0 && readyCount > 0 && (
         <ContentSwitcher
           className={styles.filter}
+          aria-label={t('rowsToShow', 'Rows to show')}
           size="sm"
           selectedIndex={filters.findIndex(({ name }) => name === filter)}
           onChange={({ name }) => setFilter(name as RowFilter)}

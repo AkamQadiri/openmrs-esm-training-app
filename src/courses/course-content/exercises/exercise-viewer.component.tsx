@@ -52,7 +52,7 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
   // Start, Retry and Submit go away when pressed, so the focus moves to what replaces them: the exercise after a
   // start, and the result after a submission, which a screen reader then reads.
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const resultRef = useRef<HTMLElement>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
   const [focusTarget, setFocusTarget] = useState<'heading' | 'result' | null>(null);
   useEffect(() => {
     if (focusTarget) {
@@ -163,14 +163,10 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
         {exercise.name}
       </h1>
 
-      {instructions && (
-        <section className={styles.instructionsSection}>
-          <p className={styles.instructions}>{instructions}</p>
-        </section>
-      )}
+      {instructions && <p className={styles.instructions}>{instructions}</p>}
 
       {shownAttemptUuid && (
-        <section className={styles.exerciseSection}>
+        <div className={styles.exerciseSection}>
           <ExerciseInputs
             // Each attempt, its grading, and changed content start the inputs over from the last answer.
             key={`${shownAttemptUuid}:${Boolean(openAttemptUuid)}:${contentKey}`}
@@ -181,7 +177,7 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
             initialResponse={openAttemptUuid && isPractical ? undefined : lastCompleted?.response}
             readOnly={!openAttemptUuid || isBusy}
           />
-        </section>
+        </div>
       )}
 
       {openAttemptUuid && (
@@ -205,7 +201,7 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
         </Button>
       )}
 
-      <section ref={resultRef} tabIndex={-1} className={styles.feedbackSection}>
+      <div ref={resultRef} tabIndex={-1} className={styles.feedbackSection}>
         {hasFailedAttempt && (
           <InlineNotification
             kind="error"
@@ -271,7 +267,7 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
             hideCloseButton
           />
         )}
-      </section>
+      </div>
     </article>
   );
 };
@@ -285,14 +281,10 @@ export const ExercisePreview: React.FC<{ exercise: Exercise }> = ({ exercise }) 
   return (
     <article className={styles.exerciseContainer}>
       <h1>{exercise.name}</h1>
-      {instructions && (
-        <section className={styles.instructionsSection}>
-          <p className={styles.instructions}>{instructions}</p>
-        </section>
-      )}
-      <section className={styles.exerciseSection}>
+      {instructions && <p className={styles.instructions}>{instructions}</p>}
+      <div className={styles.exerciseSection}>
         <ExerciseInputs exercise={exercise} onResponseChange={() => {}} />
-      </section>
+      </div>
       <p className={styles.previewNote}>{t('previewNotGraded', 'Answers are not checked in the preview.')}</p>
     </article>
   );

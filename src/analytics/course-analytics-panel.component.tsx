@@ -53,7 +53,7 @@ const CourseAnalyticsPanel: React.FC<CourseAnalyticsPanelProps> = ({ onSelectStu
   }
 
   return (
-    <section className={panelStyles.panel}>
+    <div className={panelStyles.panel}>
       {/* The layer gives the field the white background it needs on the gray page. */}
       <Layer>
         <ComboBox<Course>
@@ -82,7 +82,7 @@ const CourseAnalyticsPanel: React.FC<CourseAnalyticsPanelProps> = ({ onSelectStu
       </Layer>
       {content}
       <CourseStudents courseUuid={courseUuid} courseName={selectedCourse.name} onSelectStudent={onSelectStudent} />
-    </section>
+    </div>
   );
 };
 

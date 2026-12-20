@@ -218,7 +218,7 @@ describe('LessonEditor', () => {
 
     await user.click(screen.getAllByRole('button', { name: /^Add block below/ })[0]);
     await user.click(screen.getByRole('menuitem', { name: 'List' }));
-    expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual([
+    expect(screen.getAllByRole('heading', { level: 5 }).map((heading) => heading.textContent)).toEqual([
       'Paragraph',
       'List',
       'Paragraph',

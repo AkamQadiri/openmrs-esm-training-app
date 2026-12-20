@@ -83,6 +83,8 @@ const MatchingForm: React.FC<MatchingFormProps> = ({ id, content, validation, on
               <Select
                 id={`${id}-match-${index}`}
                 labelText={t('matchesWith', 'Matches')}
+                // The visible label is the same on every item, so the name says which item it matches.
+                aria-label={t('matchesWithItem', 'Matches: {{item}}', { item: leftLabel(index) })}
                 value={validation.correctMatches[item.id] ?? ''}
                 onChange={(event) => update(content, { ...validation.correctMatches, [item.id]: event.target.value })}
               >

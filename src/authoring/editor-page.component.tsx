@@ -51,7 +51,7 @@ const EditorPage: React.FC<EditorPageProps> = ({
   return (
     // The text fields and the preview show the texts in the language being edited.
     <ContentLanguageProvider value={language}>
-      <article className={styles.page}>
+      <div className={styles.page}>
         <header className={styles.header}>
           <Button className={styles.backButton} kind="ghost" size="sm" renderIcon={ArrowLeftIcon} onClick={goBack}>
             {backLabel}
@@ -91,7 +91,7 @@ const EditorPage: React.FC<EditorPageProps> = ({
           </fieldset>
         </form>
         {after}
-      </article>
+      </div>
       {renderPreview && (
         <Modal
           open={isPreviewOpen}

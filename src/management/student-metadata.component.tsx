@@ -113,10 +113,10 @@ const StudentMetadataPage: React.FC = () => {
   }
 
   return (
-    <article className={styles.container}>
+    <div className={styles.container}>
       <PageHeader title={title} illustration={<CoursesPictogram />} />
       {content}
-    </article>
+    </div>
   );
 };
 

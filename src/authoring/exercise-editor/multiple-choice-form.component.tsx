@@ -55,6 +55,8 @@ const MultipleChoiceForm: React.FC<MultipleChoiceFormProps> = ({ id, content, va
                 id={`${id}-correct-${index}`}
                 name={`${id}-correct`}
                 labelText={t('correctAnswerLabel', 'The correct answer')}
+                // The visible label is the same on every option, so the name says which option it marks.
+                aria-label={t('correctAnswerForItem', 'The correct answer: {{item}}', { item: optionLabel(index) })}
                 checked={validation.correctAnswer === option.id}
                 onChange={() => onChange(content, { correctAnswer: option.id })}
               />

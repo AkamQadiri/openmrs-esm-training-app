@@ -19,7 +19,7 @@ const AnalyticsDashboard: React.FC = () => {
   };
 
   return (
-    <article className={styles.analyticsContainer}>
+    <div className={styles.analyticsContainer}>
       <PageHeader title={t('analytics', 'Analytics')} illustration={<AnalyticsPictogram />} />
 
       <Tabs selectedIndex={selectedTab} onChange={({ selectedIndex }) => setSelectedTab(selectedIndex)}>
@@ -37,7 +37,7 @@ const AnalyticsDashboard: React.FC = () => {
           </TabPanel>
         </TabPanels>
       </Tabs>
-    </article>
+    </div>
   );
 };
 

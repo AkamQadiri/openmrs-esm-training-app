@@ -77,7 +77,7 @@ const CourseOutline: React.FC<CourseOutlineProps> = ({
   );
 
   return (
-    <aside className={className}>
+    <aside className={className} aria-label={title}>
       {collapsible ? (
         <Accordion className={styles.accordion}>
           <AccordionItem title={title}>{outline}</AccordionItem>

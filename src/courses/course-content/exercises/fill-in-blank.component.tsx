@@ -67,7 +67,7 @@ const FillInBlank: React.FC<FillInBlankProps> = ({ content, onResponseChange, in
     <div className={styles.text}>
       {parts.map((part, index) => {
         if (index % 2 === 0) {
-          return <span key={index}>{part}</span>;
+          return <React.Fragment key={index}>{part}</React.Fragment>;
         }
         const blankId = part;
 

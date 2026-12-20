@@ -110,7 +110,7 @@ const CourseContent: React.FC = () => {
   return (
     <div className={styles.coursePageContainer}>
       <div className={styles.coursePage}>
-        <article className={styles.contentColumn}>
+        <div className={styles.contentColumn}>
           <section className={styles.viewerSection}>
             <header className={styles.courseContext}>
               <ModuleTypeTag moduleType={isLesson ? 'LESSON' : 'EXERCISE'} />
@@ -179,7 +179,7 @@ const CourseContent: React.FC = () => {
           />
 
           <CourseOutline className={styles.collapsibleOutline} collapsible {...outlineProps} />
-        </article>
+        </div>
 
         <CourseOutline className={styles.outline} {...outlineProps} />
       </div>

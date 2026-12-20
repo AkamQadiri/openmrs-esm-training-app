@@ -32,10 +32,10 @@ const Dashboard: React.FC = () => {
   }
 
   return (
-    <article className={styles.dashboardContainer}>
+    <div className={styles.dashboardContainer}>
       <PageHeader title={title} illustration={<ProgressPictogram />} />
       {content}
-    </article>
+    </div>
   );
 };
 

@@ -173,20 +173,18 @@ const CourseCatalog: React.FC = () => {
     );
   } else {
     content = (
-      <section>
-        <ul className={styles.coursesGrid}>
-          {shownCourses.map((course) => (
-            <li key={course.uuid}>
-              <CourseCard course={course} enrollment={findEnrollment(course.uuid)} />
-            </li>
-          ))}
-        </ul>
-      </section>
+      <ul className={styles.coursesGrid}>
+        {shownCourses.map((course) => (
+          <li key={course.uuid}>
+            <CourseCard course={course} enrollment={findEnrollment(course.uuid)} />
+          </li>
+        ))}
+      </ul>
     );
   }
 
   return (
-    <article className={styles.catalogContainer}>
+    <div className={styles.catalogContainer}>
       <PageHeader className={styles.header}>
         <PageHeaderContent title={title} illustration={<CoursesPictogram />} />
         {canManageCourses && (
@@ -257,7 +255,7 @@ const CourseCatalog: React.FC = () => {
       </p>
       {content}
       {!isLoadingCourses && !isLoadingEnrollments && !error && hasMore && <span ref={ref} />}
-    </article>
+    </div>
   );
 };
 

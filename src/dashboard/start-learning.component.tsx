@@ -11,7 +11,7 @@ const StartLearning: React.FC = () => {
 
   return (
     <SectionCard title={t('startLearning', 'Start learning')} padded>
-      <article className={styles.course}>
+      <div className={styles.course}>
         <h5>{t('noCoursesYet', 'You are not enrolled in a course yet')}</h5>
         <p>{t('browseCoursesExplanation', 'Find a course in the catalog and enroll in it.')}</p>
         <Button
@@ -22,7 +22,7 @@ const StartLearning: React.FC = () => {
         >
           {t('browseCourses', 'Browse courses')}
         </Button>
-      </article>
+      </div>
     </SectionCard>
   );
 };

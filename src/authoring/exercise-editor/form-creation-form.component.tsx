@@ -189,12 +189,12 @@ const FormCreationForm: React.FC<FormCreationFormProps> = ({ id, content, onChan
         value={content.hint}
         onChange={(hint) => onChange({ ...content, hint }, undefined)}
       />
-      <h3 className="cds--label">
+      <p className="cds--label">
         {t(
           'formToCreate',
           'The form the student must build. A field left empty means the form must not have it, except a name or label, which is then not checked.',
         )}
-      </h3>
+      </p>
       <LocalizedTextInput
         id={`${id}-form-name`}
         labelText={t('name', 'Name')}

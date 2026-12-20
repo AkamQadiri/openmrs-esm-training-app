@@ -116,12 +116,12 @@ const ConceptCreationForm: React.FC<ConceptCreationFormProps> = ({ id, content, 
         value={content.hint}
         onChange={(hint) => onChange({ ...content, hint }, undefined)}
       />
-      <h3 className="cds--label">
+      <p className="cds--label">
         {t(
           'conceptToCreate',
           'The concept the student must create. A field left empty means the concept must not have it, except the class and datatype, which are then not checked.',
         )}
-      </h3>
+      </p>
       <div className={styles.row}>
         <LocalizedTextInput
           id={`${id}-primary-name`}

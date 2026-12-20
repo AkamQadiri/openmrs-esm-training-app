@@ -126,7 +126,7 @@ const BulkStudentCreation: React.FC = () => {
   };
 
   return (
-    <article className={styles.bulkCreationContainer}>
+    <div className={styles.bulkCreationContainer}>
       <PageHeader title={t('bulkCreateStudents', 'Bulk create students')} illustration={<AddStudentsPictogram />} />
 
       {!file && <CsvUpload isChecking={isChecking} onFileSelected={readFile} />}
@@ -142,7 +142,7 @@ const BulkStudentCreation: React.FC = () => {
       )}
 
       {file && results && <CreationResults fileName={file.name} results={results} onCreateMore={startOver} />}
-    </article>
+    </div>
   );
 };
 

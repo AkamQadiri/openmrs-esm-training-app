@@ -4,19 +4,13 @@
 @use '../../mixins';
 
 // As wide as a lesson or an exercise without the course outline, on the same card.
-.completionContainer {
-  display: flex;
-  flex-direction: column;
-  gap: layout.$spacing-05;
-  max-width: 56.25rem;
-  margin: 0 auto;
-  width: 100%;
-}
-
 .completionCard {
   display: flex;
   flex-direction: column;
   gap: layout.$spacing-06;
+  max-width: 56.25rem;
+  width: 100%;
+  margin: 0 auto;
   padding: layout.$spacing-07 layout.$spacing-06;
   background-color: $ui-02;
   border: 1px solid $ui-03;

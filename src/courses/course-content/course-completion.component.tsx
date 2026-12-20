@@ -115,11 +115,9 @@ const CourseCompletion: React.FC = () => {
 
   if (isLoadingCourse || isLoadingEnrollment || isLoadingFeedback) {
     return (
-      <article className={styles.completionContainer} aria-busy="true">
-        <section className={styles.completionCard}>
-          <SkeletonText heading />
-        </section>
-      </article>
+      <div className={styles.completionCard} aria-busy="true">
+        <SkeletonText heading />
+      </div>
     );
   }
 
@@ -129,106 +127,104 @@ const CourseCompletion: React.FC = () => {
 
   return (
     // Laid out like a lesson or an exercise: the course name above the title, on a card.
-    <article className={styles.completionContainer}>
-      <section className={styles.completionCard}>
-        <header className={styles.completionHeader}>
-          <ConfigurableLink to={`${window.spaBase}/training/courses/${courseUuid}`} className={styles.courseLink}>
-            {course?.name}
-          </ConfigurableLink>
-          <h1>{title}</h1>
-        </header>
+    <div className={styles.completionCard}>
+      <header className={styles.completionHeader}>
+        <ConfigurableLink to={`${window.spaBase}/training/courses/${courseUuid}`} className={styles.courseLink}>
+          {course?.name}
+        </ConfigurableLink>
+        <h1>{title}</h1>
+      </header>
 
-        {!enrollment?.dateCompleted ? (
-          <InlineNotification
-            kind="info"
-            title={t('completeCourseFirst', 'Complete the course to see your certificate and give feedback')}
-            lowContrast
-            hideCloseButton
-          />
-        ) : (
-          <>
-            <div className={styles.completed}>
-              <p>
-                {t('completedOn', 'You completed this course on {{date}}.', {
-                  date: formatLongDate(enrollment.dateCompleted),
-                  interpolation: { escapeValue: false },
-                })}{' '}
-                {enrollment.score != null && t('yourScore', 'Your score is {{score}}%.', { score: enrollment.score })}
-              </p>
-              {enrollment.passed !== false && (
-                <Button
-                  kind="tertiary"
-                  onClick={() => navigate({ to: `${window.spaBase}/training/courses/${courseUuid}/certificate` })}
-                >
-                  {t('viewCertificate', 'View certificate')}
-                </Button>
+      {!enrollment?.dateCompleted ? (
+        <InlineNotification
+          kind="info"
+          title={t('completeCourseFirst', 'Complete the course to see your certificate and give feedback')}
+          lowContrast
+          hideCloseButton
+        />
+      ) : (
+        <>
+          <div className={styles.completed}>
+            <p>
+              {t('completedOn', 'You completed this course on {{date}}.', {
+                date: formatLongDate(enrollment.dateCompleted),
+                interpolation: { escapeValue: false },
+              })}{' '}
+              {enrollment.score != null && t('yourScore', 'Your score is {{score}}%.', { score: enrollment.score })}
+            </p>
+            {enrollment.passed !== false && (
+              <Button
+                kind="tertiary"
+                onClick={() => navigate({ to: `${window.spaBase}/training/courses/${courseUuid}/certificate` })}
+              >
+                {t('viewCertificate', 'View certificate')}
+              </Button>
+            )}
+          </div>
+          {enrollment.passed === false && (
+            <InlineNotification
+              kind="warning"
+              lowContrast
+              hideCloseButton
+              title={t('belowPassMark', 'Your score is below the pass mark of {{passMark}}%', {
+                passMark: course?.passMark,
+              })}
+              subtitle={t(
+                'belowPassMarkHelp',
+                'You get a certificate once you pass. Ask a course manager to reset the course so that you can take it again.',
               )}
-            </div>
-            {enrollment.passed === false && (
-              <InlineNotification
-                kind="warning"
-                lowContrast
-                hideCloseButton
-                title={t('belowPassMark', 'Your score is below the pass mark of {{passMark}}%', {
-                  passMark: course?.passMark,
-                })}
-                subtitle={t(
-                  'belowPassMarkHelp',
-                  'You get a certificate once you pass. Ask a course manager to reset the course so that you can take it again.',
-                )}
-              />
-            )}
+            />
+          )}
 
-            <h2 className={styles.feedbackTitle}>{t('courseFeedback', 'Course feedback')}</h2>
-            {existingFeedback ? (
-              <InlineNotification
-                kind="info"
-                title={t('feedbackAlreadyGiven', 'You have already given feedback on this course')}
-                lowContrast
-                hideCloseButton
-              />
-            ) : (
-              <Form onSubmit={handleSubmit} className={styles.feedbackForm}>
-                {submitError && (
-                  <InlineNotification
-                    kind="error"
-                    title={t('failedToSubmitFeedback', 'Failed to submit feedback')}
-                    subtitle={submitError}
-                    lowContrast
-                  />
-                )}
-
-                <div className={styles.ratings}>
-                  {ratingInputs.map((input) => (
-                    <RatingInput
-                      key={input.name}
-                      {...input}
-                      value={ratingValues[input.name]}
-                      onChange={(value) => setRatingValues((current) => ({ ...current, [input.name]: value }))}
-                    />
-                  ))}
-                </div>
-
-                <TextArea
-                  id="comment"
-                  labelText={t('comments', 'Comments')}
-                  placeholder={t('optionalComments', 'Optional comments')}
-                  value={comment}
-                  onChange={(e) => setComment(e.target.value)}
-                  rows={4}
-                  maxCount={maxCommentLength}
-                  enableCounter
+          <h2 className={styles.feedbackTitle}>{t('courseFeedback', 'Course feedback')}</h2>
+          {existingFeedback ? (
+            <InlineNotification
+              kind="info"
+              title={t('feedbackAlreadyGiven', 'You have already given feedback on this course')}
+              lowContrast
+              hideCloseButton
+            />
+          ) : (
+            <Form onSubmit={handleSubmit} className={styles.feedbackForm}>
+              {submitError && (
+                <InlineNotification
+                  kind="error"
+                  title={t('failedToSubmitFeedback', 'Failed to submit feedback')}
+                  subtitle={submitError}
+                  lowContrast
                 />
+              )}
 
-                <Button type="submit" kind="primary" disabled={!isFormValid || isSubmitting}>
-                  {isSubmitting ? t('submitting', 'Submitting...') : t('submitFeedback', 'Submit feedback')}
-                </Button>
-              </Form>
-            )}
-          </>
-        )}
-      </section>
-    </article>
+              <div className={styles.ratings}>
+                {ratingInputs.map((input) => (
+                  <RatingInput
+                    key={input.name}
+                    {...input}
+                    value={ratingValues[input.name]}
+                    onChange={(value) => setRatingValues((current) => ({ ...current, [input.name]: value }))}
+                  />
+                ))}
+              </div>
+
+              <TextArea
+                id="comment"
+                labelText={t('comments', 'Comments')}
+                placeholder={t('optionalComments', 'Optional comments')}
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                rows={4}
+                maxCount={maxCommentLength}
+                enableCounter
+              />
+
+              <Button type="submit" kind="primary" disabled={!isFormValid || isSubmitting}>
+                {isSubmitting ? t('submitting', 'Submitting...') : t('submitFeedback', 'Submit feedback')}
+              </Button>
+            </Form>
+          )}
+        </>
+      )}
+    </div>
   );
 };
 

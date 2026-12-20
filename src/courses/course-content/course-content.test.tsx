@@ -1,7 +1,9 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { navigate } from '@openmrs/esm-framework';
 import { useExerciseAttempts } from '../../resources/attempt.resource';
 import { useCourseStructure } from '../../resources/course.resource';
 import { startModule, useEnrollment } from '../../resources/enrollment.resource';
@@ -24,7 +26,27 @@ vi.mock('../../resources/attempt.resource', () => ({
 
 const modules = [
   { uuid: 'm0', display: 'Quiz', moduleType: 'EXERCISE', exercise: { uuid: 'e0' }, required: true },
+  { uuid: 'm1', display: 'Final quiz', moduleType: 'EXERCISE', exercise: { uuid: 'e1' }, required: true },
 ] as Array<CourseModule>;
+
+function mockEnrollment(completedModuleUuids: Array<string>) {
+  vi.mocked(useEnrollment).mockReturnValue({
+    enrollment: { uuid: 'enrollment-uuid', progressPercentage: 0 },
+    completedModuleUuids: new Set(completedModuleUuids),
+    startedModuleUuids: new Set(completedModuleUuids),
+    mutate: vi.fn(),
+    isLoading: false,
+    error: undefined,
+  } as unknown as ReturnType<typeof useEnrollment>);
+}
+
+const page = (exerciseUuid: string) => (
+  <MemoryRouter initialEntries={[`/courses/course-uuid/exercise/${exerciseUuid}`]}>
+    <Routes>
+      <Route path="/courses/:courseUuid/:contentType/:contentUuid" element={<CourseContent />} />
+    </Routes>
+  </MemoryRouter>
+);
 
 function showContent(exerciseUuid: string) {
   vi.mocked(useCourseStructure).mockReturnValue({
@@ -32,14 +54,7 @@ function showContent(exerciseUuid: string) {
     isLoading: false,
     error: undefined,
   } as ReturnType<typeof useCourseStructure>);
-  vi.mocked(useEnrollment).mockReturnValue({
-    enrollment: { uuid: 'enrollment-uuid', progressPercentage: 0 },
-    completedModuleUuids: new Set(),
-    startedModuleUuids: new Set(),
-    mutate: vi.fn(),
-    isLoading: false,
-    error: undefined,
-  } as unknown as ReturnType<typeof useEnrollment>);
+  mockEnrollment([]);
   vi.mocked(startModule).mockResolvedValue(undefined);
   vi.mocked(useExercise).mockReturnValue({
     exercise: {
@@ -53,13 +68,7 @@ function showContent(exerciseUuid: string) {
   vi.mocked(useExerciseAttempts).mockReturnValue({ attempts: [], isLoading: false } as ReturnType<
     typeof useExerciseAttempts
   >);
-  render(
-    <MemoryRouter initialEntries={[`/courses/course-uuid/exercise/${exerciseUuid}`]}>
-      <Routes>
-        <Route path="/courses/:courseUuid/:contentType/:contentUuid" element={<CourseContent />} />
-      </Routes>
-    </MemoryRouter>,
-  );
+  return render(page(exerciseUuid));
 }
 
 describe('CourseContent', () => {
@@ -75,5 +84,29 @@ describe('CourseContent', () => {
     expect(screen.getByText('Exercise not found')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Start exercise' })).not.toBeInTheDocument();
     expect(startModule).not.toHaveBeenCalled();
+  });
+
+  it('sends a student who opens a locked module to the module that holds it back', async () => {
+    const user = userEvent.setup();
+    showContent('e1');
+
+    expect(screen.getByRole('heading', { name: 'Final quiz' })).toBeInTheDocument();
+    expect(screen.getByText('This module opens once you finish {{module}}.')).toBeInTheDocument();
+    expect(startModule).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Complete course' })).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: /^Open/ }));
+    expect(navigate).toHaveBeenCalledWith({ to: expect.stringContaining('/training/courses/course-uuid/exercise/e0') });
+  });
+
+  it('opens a locked module once the student completes the module that held it back', () => {
+    const { rerender } = showContent('e1');
+    expect(startModule).not.toHaveBeenCalled();
+
+    mockEnrollment(['m0']);
+    rerender(page('e1'));
+
+    expect(startModule).toHaveBeenCalledWith('enrollment-uuid', 'm1');
+    expect(screen.queryByText('This module opens once you finish {{module}}.')).not.toBeInTheDocument();
   });
 });

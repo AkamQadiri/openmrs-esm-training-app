@@ -25,6 +25,7 @@ function showNavigation(currentModule: CourseModule, completedModuleUuids: Array
       modules={modules}
       enrollment={enrollment}
       completedModuleUuids={new Set(completedModuleUuids)}
+      isLocked={false}
       mutateEnrollment={vi.fn(async () => {})}
     />,
   );
@@ -80,6 +81,7 @@ describe('CourseNavigation', () => {
         modules={optionalModules}
         enrollment={enrollment}
         completedModuleUuids={new Set(['m0'])}
+        isLocked={false}
         mutateEnrollment={vi.fn(async () => {})}
       />,
     );

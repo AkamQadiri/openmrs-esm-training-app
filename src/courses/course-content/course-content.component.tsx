@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useParams } from 'react-router-dom';
-import { InlineNotification, SkeletonText } from '@carbon/react';
-import { ConfigurableLink, ErrorState } from '@openmrs/esm-framework';
+import { Button, InlineNotification, SkeletonText } from '@carbon/react';
+import { ArrowRightIcon, ConfigurableLink, ErrorState, navigate } from '@openmrs/esm-framework';
 import { CourseNotFound, ModuleTypeTag } from '../../components';
 import { useCourseStructure } from '../../resources/course.resource';
 import { startModule, useEnrollment } from '../../resources/enrollment.resource';
-import { getErrorMessage, getModuleUrl, isNotFoundError } from '../../utils/helpers';
+import { canOpenModule, getErrorMessage, getModuleUrl, isNotFoundError } from '../../utils/helpers';
 import CourseNavigation from './course-navigation.component';
 import CourseOutline from './course-outline.component';
 import ExerciseViewer from './exercises/exercise-viewer.component';
@@ -46,8 +46,16 @@ const CourseContent: React.FC = () => {
       .reverse()
       .find((module) => module.moduleType === 'LESSON');
 
+  // A student who opens a locked module directly, such as from a bookmark, is sent to the module that holds it back.
+  const modules = courseStructure?.modules ?? [];
+  const currentIndex = currentModule ? modules.indexOf(currentModule) : -1;
+  const blockingModule =
+    currentModule && enrollment && !canOpenModule(modules, currentIndex, completedModuleUuids, startedModuleUuids)
+      ? modules.slice(0, currentIndex).find((module) => module.required && !completedModuleUuids.has(module.uuid))
+      : undefined;
+
   useEffect(() => {
-    if (!enrollment?.uuid || !currentModule?.uuid) {
+    if (!enrollment?.uuid || !currentModule?.uuid || blockingModule) {
       return;
     }
 
@@ -70,9 +78,9 @@ const CourseContent: React.FC = () => {
     return () => {
       isCurrent = false;
     };
-    // Only a new module is a new visit; refreshing the enrollment must not record another.
+    // Only a new module, or one that has just opened, is a new visit; refreshing the enrollment must not record another.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enrollment?.uuid, currentModule?.uuid]);
+  }, [enrollment?.uuid, currentModule?.uuid, blockingModule?.uuid]);
 
   if (isLoading) {
     return <SkeletonText paragraph lineCount={4} />;
@@ -117,6 +125,26 @@ const CourseContent: React.FC = () => {
                 lowContrast
                 hideCloseButton
               />
+            ) : blockingModule ? (
+              <div className={styles.locked}>
+                <h1>{currentModule.display}</h1>
+                <p>
+                  {t('moduleLockedExplanation', 'This module opens once you finish {{module}}.', {
+                    module: blockingModule.display,
+                    interpolation: { escapeValue: false },
+                  })}
+                </p>
+                <Button
+                  kind="primary"
+                  renderIcon={(props) => <ArrowRightIcon size={16} {...props} />}
+                  onClick={() => navigate({ to: getModuleUrl(courseUuid, blockingModule) })}
+                >
+                  {t('openModule', 'Open {{module}}', {
+                    module: blockingModule.display,
+                    interpolation: { escapeValue: false },
+                  })}
+                </Button>
+              </div>
             ) : refusal?.moduleUuid === currentModule.uuid ? (
               <InlineNotification
                 kind="error"
@@ -146,6 +174,7 @@ const CourseContent: React.FC = () => {
             modules={courseStructure.modules}
             enrollment={enrollment}
             completedModuleUuids={completedModuleUuids}
+            isLocked={blockingModule != null}
             mutateEnrollment={mutateEnrollment}
           />
 

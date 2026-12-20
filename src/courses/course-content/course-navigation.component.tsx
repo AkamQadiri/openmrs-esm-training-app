@@ -13,6 +13,8 @@ interface CourseNavigationProps {
   modules: CourseModule[];
   enrollment: CourseEnrollment;
   completedModuleUuids: Set<string>;
+  /** Whether the current module is locked, which the page explains in its place. */
+  isLocked: boolean;
   mutateEnrollment: () => Promise<unknown>;
 }
 
@@ -22,6 +24,7 @@ const CourseNavigation: React.FC<CourseNavigationProps> = ({
   modules,
   enrollment,
   completedModuleUuids,
+  isLocked,
   mutateEnrollment,
 }) => {
   const { t } = useTranslation();
@@ -33,7 +36,10 @@ const CourseNavigation: React.FC<CourseNavigationProps> = ({
   const isLastModule = currentIndex !== -1 && currentIndex === modules.length - 1;
 
   const mustCompleteFirst =
-    currentModule?.moduleType === 'EXERCISE' && currentModule.required && !completedModuleUuids.has(currentModule.uuid);
+    !isLocked &&
+    currentModule?.moduleType === 'EXERCISE' &&
+    currentModule.required &&
+    !completedModuleUuids.has(currentModule.uuid);
   // As on the server, a course completes with its required modules, or with all of them when none is required.
   const countedModules = modules.some((module) => module.required)
     ? modules.filter((module) => module.required)
@@ -98,7 +104,7 @@ const CourseNavigation: React.FC<CourseNavigationProps> = ({
           size="md"
           className={styles.next}
           onClick={handleCompleteCourse}
-          disabled={mustCompleteFirst || isCompleting}
+          disabled={isLocked || mustCompleteFirst || isCompleting}
           aria-describedby={mustCompleteFirst ? 'next-module-reason' : undefined}
         >
           {t('completeCourse', 'Complete course')}
@@ -110,7 +116,7 @@ const CourseNavigation: React.FC<CourseNavigationProps> = ({
           className={styles.next}
           renderIcon={(props) => <ArrowRightIcon size={16} {...props} />}
           onClick={() => navigate({ to: getModuleUrl(courseUuid, nextModule) })}
-          disabled={!nextModule || mustCompleteFirst}
+          disabled={!nextModule || isLocked || mustCompleteFirst}
           aria-describedby={mustCompleteFirst ? 'next-module-reason' : undefined}
         >
           {t('nextModule', 'Next module')}

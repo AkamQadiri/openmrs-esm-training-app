@@ -74,3 +74,21 @@
   min-inline-size: 0;
   max-inline-size: none;
 }
+
+// In place of a locked module: its name, why it is locked and the way to the module that holds it back.
+.locked {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: layout.$spacing-05;
+
+  // As the title of a lesson or an exercise.
+  h1 {
+    @include type.type-style('heading-04');
+  }
+
+  p {
+    @include type.type-style('body-01');
+    color: $text-02;
+  }
+}

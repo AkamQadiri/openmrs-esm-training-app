@@ -50,7 +50,7 @@ const CourseOutline: React.FC<CourseOutlineProps> = ({
             >
               <span className={styles.moduleNumber}>{index + 1}</span>
               {isLocked ? (
-                // A locked module is the current one when the student opened it directly and the server refused it.
+                // A locked module is the current one when the student opened it directly.
                 <span className={styles.moduleName} aria-current={isCurrent ? 'page' : undefined}>
                   {module.display}
                 </span>

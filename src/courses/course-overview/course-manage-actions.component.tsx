@@ -26,7 +26,7 @@ interface CourseManageActionsProps {
   courseUuid: string;
   /** Only a published course that is not retired can be assigned. */
   course: Pick<CourseStructure, 'name' | 'published' | 'retired'>;
-  /** Loads the course again after it was retired or restored. */
+  /** Loads the course again after it was retired or restored. Called without arguments, so it can be SWR's mutate. */
   onChange: () => void;
   className?: string;
 }
@@ -120,7 +120,7 @@ const CourseManageActions: React.FC<CourseManageActionsProps> = ({ courseUuid, c
                 () => restoreCourse(courseUuid),
                 t('courseRestored', 'Course restored'),
                 t('courseNotRestored', 'The course could not be restored'),
-                onChange,
+                () => onChange(),
               )
             }
           >
@@ -170,7 +170,7 @@ const CourseManageActions: React.FC<CourseManageActionsProps> = ({ courseUuid, c
                   () => retireCourse(courseUuid),
                   t('courseRetired', 'Course retired'),
                   t('courseNotRetired', 'The course could not be retired'),
-                  onChange,
+                  () => onChange(),
                 ),
             )
           }

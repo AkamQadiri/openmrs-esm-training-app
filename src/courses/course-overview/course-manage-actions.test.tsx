@@ -33,7 +33,7 @@ describe('CourseManageActions', () => {
   it('retires a course once the manager confirms it', async () => {
     const user = userEvent.setup();
     grant('Manage Training Courses');
-    vi.mocked(retireCourse).mockResolvedValue(undefined as never);
+    vi.mocked(retireCourse).mockResolvedValue({ data: '' } as never);
     const onChange = vi.fn();
     render(
       <CourseManageActions
@@ -47,14 +47,15 @@ describe('CourseManageActions', () => {
     expect(retireCourse).not.toHaveBeenCalled();
     confirmDialog();
 
-    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith());
     expect(retireCourse).toHaveBeenCalledWith('c1');
   });
 
   it('restores a retired course, and offers to delete it only to those who may purge courses', async () => {
     const user = userEvent.setup();
     grant('Manage Training Courses');
-    vi.mocked(restoreCourse).mockResolvedValue(undefined as never);
+    // The overview passes SWR's mutate, which would cache an argument in place of the course.
+    vi.mocked(restoreCourse).mockResolvedValue({ data: { uuid: 'c1' } } as never);
     const onChange = vi.fn();
     const { rerender } = render(
       <CourseManageActions
@@ -66,7 +67,7 @@ describe('CourseManageActions', () => {
     expect(screen.queryByRole('button', { name: /Delete permanently/ })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Restore course' }));
-    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith());
     expect(restoreCourse).toHaveBeenCalledWith('c1');
 
     grant('Manage Training Courses', 'Purge Training Courses');

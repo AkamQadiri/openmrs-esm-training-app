@@ -4,7 +4,7 @@ import { Button } from '@carbon/react';
 import { ConfigurableLink, DownloadIcon, EmptyCard, showModal } from '@openmrs/esm-framework';
 import { type UserAnalytics } from '../types';
 import { downloadCSV, toCSVDate, toCSVFileName } from '../utils/csv';
-import { formatOptionalDate, formatPercentage } from '../utils/helpers';
+import { formatOptionalDate, formatScore, getFinalScore } from '../utils/helpers';
 import CourseProgress from './course-progress.component';
 import DataTableWrapper from './data-table-wrapper.component';
 import EnrollmentTags from './enrollment-tags.component';
@@ -46,7 +46,7 @@ const UserProgress: React.FC<UserProgressProps> = ({ userAnalytics, linkCourses 
       ...userAnalytics.courseDetails.map((detail) => [
         detail.courseName,
         Math.round(detail.progressPercentage),
-        detail.score ?? '',
+        getFinalScore(detail) ?? '',
         toCSVDate(detail.dateEnrolled),
         toCSVDate(detail.dateLastAccessed),
         toCSVDate(detail.dateCompleted),
@@ -61,7 +61,7 @@ const UserProgress: React.FC<UserProgressProps> = ({ userAnalytics, linkCourses 
     { key: 'dateEnrolled', header: t('enrolledDate', 'Enrolled date') },
     { key: 'dateLastAccessed', header: t('lastAccessed', 'Last accessed') },
     { key: 'dateCompleted', header: t('completedDate', 'Completed date') },
-    ...(student ? [{ key: 'details', header: '' }] : []),
+    ...(student ? [{ key: 'details', header: t('actions', 'Actions'), isHidden: true }] : []),
   ];
 
   const rows = userAnalytics.courseDetails.map((detail) => ({
@@ -82,13 +82,18 @@ const UserProgress: React.FC<UserProgressProps> = ({ userAnalytics, linkCourses 
       </span>
     ),
     progress: <CourseProgress enrollment={detail} />,
-    score: detail.score != null ? formatPercentage(detail.score) : '-',
+    score: formatScore(getFinalScore(detail)),
     dateEnrolled: formatOptionalDate(detail.dateEnrolled),
     dateLastAccessed: formatOptionalDate(detail.dateLastAccessed),
     dateCompleted: formatOptionalDate(detail.dateCompleted),
     details: student && (
       <Button
         kind="ghost"
+        // Every row has this button, so its name says which course it is for.
+        aria-label={t('detailsForCourse', 'Details: {{course}}', {
+          course: detail.courseName,
+          interpolation: { escapeValue: false },
+        })}
         size="sm"
         onClick={() =>
           showModal('training-student-course-modal', {

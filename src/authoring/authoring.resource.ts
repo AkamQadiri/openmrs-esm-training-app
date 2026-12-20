@@ -26,8 +26,8 @@ export interface EditableModule {
   moduleType: ModuleType;
   sortWeight: number;
   required: boolean;
-  lesson?: { uuid: string };
-  exercise?: { uuid: string; exerciseType: ExerciseType };
+  lesson?: { uuid: string; estimatedMinutes?: number };
+  exercise?: { uuid: string; exerciseType: ExerciseType; estimatedMinutes?: number };
 }
 
 export interface EditableLesson {
@@ -49,11 +49,14 @@ export interface EditableExercise {
   allowRetry?: boolean;
   /** Null clears it, since the server keeps a field that an update leaves out. */
   estimatedMinutes?: number | null;
+  /** Whether a student has had an answer graded, which a change to the correct answer does not regrade. Read-only. */
+  answered?: boolean;
 }
 
 const courseRepresentation =
   'custom:(uuid,names,descriptions,published,passMark,' +
-  'modules:(uuid,display,moduleType,sortWeight,required,lesson:(uuid),exercise:(uuid,exerciseType)))';
+  'modules:(uuid,display,moduleType,sortWeight,required,lesson:(uuid,estimatedMinutes),' +
+  'exercise:(uuid,exerciseType,estimatedMinutes)))';
 
 export function useEditableCourse(courseUuid: string | undefined) {
   const url = courseUuid ? `${restBaseUrl}/training/course/${courseUuid}?v=${courseRepresentation}` : null;
@@ -71,7 +74,7 @@ export function useEditableLesson(lessonUuid: string | undefined) {
 
 export function useEditableExercise(exerciseUuid: string | undefined) {
   const url = exerciseUuid
-    ? `${restBaseUrl}/training/exercise/${exerciseUuid}?v=custom:(uuid,names,exerciseType,content,validation,feedback,allowRetry,estimatedMinutes)`
+    ? `${restBaseUrl}/training/exercise/${exerciseUuid}?v=custom:(uuid,names,exerciseType,content,validation,feedback,allowRetry,estimatedMinutes,answered)`
     : null;
   const { data, ...rest } = useOpenmrsSWR<EditableExercise>(url);
   return { exercise: data?.data, ...rest };
@@ -94,8 +97,42 @@ export function saveLesson(lesson: EditableLesson) {
   return save('lesson', lesson);
 }
 
-export function saveExercise(exercise: EditableExercise) {
+export function saveExercise({ answered, ...exercise }: EditableExercise) {
   return save('exercise', exercise);
+}
+
+/** A lesson or exercise that another course may use too. */
+export interface ReusableItem {
+  uuid: string;
+  display: string;
+  moduleType: ModuleType;
+  exerciseType?: ExerciseType;
+}
+
+/**
+ * Finds the lessons and exercises whose name in any language contains the query, the lessons first, at most 20 of
+ * each.
+ */
+export function useReusableItemSearch(query: string) {
+  const search = (resource: string, representation: string) =>
+    query.trim()
+      ? `${restBaseUrl}/training/${resource}?${new URLSearchParams({ q: query.trim(), v: representation, limit: '20' })}`
+      : null;
+  const lessons = useOpenmrsSWR<{ results: Array<Omit<ReusableItem, 'moduleType'>> }>(
+    search('lesson', 'custom:(uuid,display)'),
+  );
+  const exercises = useOpenmrsSWR<{ results: Array<Omit<ReusableItem, 'moduleType'>> }>(
+    search('exercise', 'custom:(uuid,display,exerciseType)'),
+  );
+  const items: Array<ReusableItem> = [
+    ...(lessons.data?.data.results ?? []).map((item) => ({ ...item, moduleType: 'LESSON' as const })),
+    ...(exercises.data?.data.results ?? []).map((item) => ({ ...item, moduleType: 'EXERCISE' as const })),
+  ];
+  return {
+    items,
+    isLoading: lessons.isLoading || exercises.isLoading,
+    error: lessons.error ?? exercises.error,
+  };
 }
 
 /** The sort weight that puts a new module after every module of the course. */

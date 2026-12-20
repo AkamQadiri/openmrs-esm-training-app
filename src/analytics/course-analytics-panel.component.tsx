@@ -138,6 +138,7 @@ const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ cour
     <>
       <StatisticsGrid>
         <StatisticTile label={t('totalEnrollments', 'Total enrollments')} value={courseAnalytics.totalEnrollments} />
+        <StatisticTile label={t('notStarted', 'Not started')} value={courseAnalytics.notStartedEnrollments} />
         <StatisticTile label={t('inProgress', 'In progress')} value={courseAnalytics.inProgressEnrollments} />
         <StatisticTile
           label={t('completed', 'Completed')}

@@ -2,7 +2,8 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import { Button, InlineNotification, SkeletonText } from '@carbon/react';
-import { ConfigurableLink, ErrorState, PrinterIcon, useSession } from '@openmrs/esm-framework';
+import { ConfigurableLink, ErrorState, PrinterIcon, useConfig, useSession } from '@openmrs/esm-framework';
+import { type Config } from '../../config-schema';
 import { useCourseStructure } from '../../resources/course.resource';
 import { useEnrollment } from '../../resources/enrollment.resource';
 import { formatLongDate } from '../../utils/helpers';
@@ -17,6 +18,7 @@ const CourseCertificate: React.FC = () => {
   const { enrollment, isLoading: isLoadingEnrollment, error: enrollmentError } = useEnrollment(courseUuid);
   const title = t('certificateOfCompletion', 'Certificate of completion');
   // Without a pass mark, passed is null and completing the course is enough.
+  const { certificateIssuer } = useConfig<Config>();
   const hasCertificate = Boolean(enrollment?.dateCompleted) && enrollment.passed !== false;
 
   if (isLoadingCourse || isLoadingEnrollment) {
@@ -61,6 +63,14 @@ const CourseCertificate: React.FC = () => {
                   interpolation: { escapeValue: false },
                 })}
           </p>
+          {certificateIssuer && (
+            <p className={styles.issuer}>
+              {t('issuedBy', 'Issued by {{issuer}}', {
+                issuer: certificateIssuer,
+                interpolation: { escapeValue: false },
+              })}
+            </p>
+          )}
         </section>
       ) : (
         <InlineNotification

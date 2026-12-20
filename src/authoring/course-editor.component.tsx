@@ -5,6 +5,7 @@ import { InlineLoading, InlineNotification, NumberInput, Toggle } from '@carbon/
 import { ErrorState, navigate, showSnackbar } from '@openmrs/esm-framework';
 import { SectionCard } from '../components';
 import { useCourseEnrollmentCount } from '../resources/analytics.resource';
+import { showConfirmModal } from '../utils/confirm';
 import { getErrorMessage } from '../utils/helpers';
 import { useTrainingAccess } from '../utils/training-access';
 import { useUnsavedChangesPrompt } from '../utils/unsaved-changes';
@@ -44,7 +45,7 @@ const CourseForm: React.FC<CourseFormProps> = ({ course, onSaved }) => {
     setDraft((current) => ({ ...current, ...changes }));
   };
 
-  const handleSave = async () => {
+  const save = async () => {
     setIsSaving(true);
     try {
       const { data } = await saveCourse(draft);
@@ -64,6 +65,29 @@ const CourseForm: React.FC<CourseFormProps> = ({ course, onSaved }) => {
     } finally {
       setIsSaving(false);
     }
+  };
+
+  // Publishing and unpublishing change what students see, so they are confirmed rather than saved with the details.
+  const handleSave = () => {
+    const publishing = Boolean(draft.published);
+    if (!course || publishing === Boolean(course.published)) {
+      save();
+      return;
+    }
+    showConfirmModal({
+      title: publishing
+        ? t('publishCourseQuestion', 'Publish this course?')
+        : t('unpublishCourseQuestion', 'Unpublish this course?'),
+      explanation: publishing
+        ? t('publishCourseExplanation', 'Students can find the course in the catalog and enroll in it.')
+        : t(
+            'unpublishCourseExplanation',
+            'Students can no longer find the course or enroll in it. Students already enrolled keep their progress and can still finish it.',
+          ),
+      confirmLabel: publishing ? t('publish', 'Publish') : t('unpublish', 'Unpublish'),
+      isDanger: !publishing,
+      onConfirm: save,
+    });
   };
 
   return (

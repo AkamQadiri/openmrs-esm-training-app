@@ -195,12 +195,6 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
         />
       )}
 
-      {!openAttemptUuid && !isFinished && (
-        <Button kind="primary" size="md" onClick={handleStartExercise} disabled={isBusy}>
-          {hasFailedAttempt ? t('retryExercise', 'Retry exercise') : t('startExercise', 'Start exercise')}
-        </Button>
-      )}
-
       <div ref={resultRef} tabIndex={-1} className={styles.feedbackSection}>
         {hasFailedAttempt && (
           <InlineNotification
@@ -268,6 +262,13 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
           />
         )}
       </div>
+
+      {/* After the feedback, which a student reads before trying again. */}
+      {!openAttemptUuid && !isFinished && (
+        <Button kind="primary" size="md" onClick={handleStartExercise} disabled={isBusy}>
+          {hasFailedAttempt ? t('retryExercise', 'Retry exercise') : t('startExercise', 'Start exercise')}
+        </Button>
+      )}
     </article>
   );
 };

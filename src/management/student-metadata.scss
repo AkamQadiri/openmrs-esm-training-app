@@ -11,8 +11,13 @@
 // Inside the card, as on the bulk creation page.
 .description {
   @include type.type-style('body-01');
-  padding: 0 layout.$spacing-05 layout.$spacing-05;
+  padding: layout.$spacing-05;
   color: $text-02;
+}
+
+// The search and the button for the selected rows in one line, as a table toolbar.
+.toolbar {
+  display: flex;
 }
 
 .empty {

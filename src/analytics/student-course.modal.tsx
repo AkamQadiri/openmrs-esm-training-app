@@ -137,7 +137,7 @@ const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, student
       { key: 'module', header: t('module', 'Module') },
       { key: 'status', header: t('status', 'Status') },
       { key: 'attempts', header: t('attempts', 'Attempts') },
-      ...(canManageCourses ? [{ key: 'action', header: '' }] : []),
+      ...(canManageCourses ? [{ key: 'action', header: t('actions', 'Actions'), isHidden: true }] : []),
     ];
     const rows = (courseStructure?.modules ?? []).map((module) => {
       const progress = records.progressByModule.get(module.uuid);
@@ -173,6 +173,10 @@ const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, student
           <Button
             ref={focusIfCancelled(module.uuid)}
             kind="ghost"
+            aria-label={t('resetModule', 'Reset: {{module}}', {
+              module: module.display,
+              interpolation: { escapeValue: false },
+            })}
             size="sm"
             disabled={isWorking}
             onClick={() => setPendingReset({ module, progressUuid: progress.uuid })}

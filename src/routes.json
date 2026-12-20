@@ -23,6 +23,23 @@
       "privileges": "Take Training Courses"
     },
     {
+      "name": "training-home-dashboard-link",
+      "component": "homeDashboardLink",
+      "slot": "homepage-dashboard-slot",
+      "meta": {
+        "name": "training",
+        "slot": "training-home-dashboard-slot",
+        "title": "Training"
+      },
+      "privileges": "Take Training Courses"
+    },
+    {
+      "name": "training-home-dashboard",
+      "component": "homeDashboard",
+      "slot": "training-home-dashboard-slot",
+      "privileges": "Take Training Courses"
+    },
+    {
       "name": "training-dashboard-left-panel-link",
       "component": "dashboardLeftPanelLink",
       "slot": "training-left-panel-slot",
@@ -74,6 +91,10 @@
     {
       "name": "training-student-course-modal",
       "component": "studentCourseModal"
+    },
+    {
+      "name": "training-add-existing-module-modal",
+      "component": "addExistingModuleModal"
     }
   ]
 }

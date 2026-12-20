@@ -9,12 +9,20 @@ import { type CourseDetail } from '../types';
 import { getModuleUrl, getResumeModule } from '../utils/helpers';
 import styles from './continue-learning.scss';
 
-/** The courses in progress, the one the student opened last (or enrolled in last, if they opened none) first. */
+/**
+ * The courses in progress: those due first, the one due soonest (or overdue longest) first, then the others, the one
+ * the student opened last (or enrolled in last, if they opened none) first.
+ */
 export function getCoursesInProgress(courseDetails: Array<CourseDetail>) {
   const lastActivity = (detail: CourseDetail) => detail.dateLastAccessed ?? detail.dateEnrolled;
   return courseDetails
     .filter((detail) => detail.dateCompleted == null)
-    .sort((a, b) => lastActivity(b) - lastActivity(a))
+    .sort((a, b) => {
+      if (a.dateDue != null || b.dateDue != null) {
+        return (a.dateDue ?? Infinity) - (b.dateDue ?? Infinity);
+      }
+      return lastActivity(b) - lastActivity(a);
+    })
     .map((detail) => detail.courseUuid);
 }
 

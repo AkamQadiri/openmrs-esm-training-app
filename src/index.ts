@@ -1,6 +1,7 @@
 import { getAsyncLifecycle, defineConfigSchema, getSyncLifecycle } from '@openmrs/esm-framework';
 import { configSchema } from './config-schema';
 import { createLeftPanelLink } from './navigation/training-left-panel-link.component';
+import HomeDashboardLink from './navigation/home-dashboard-link.component';
 import TrainingLink from './navigation/training-link.component';
 
 const moduleName = '@openmrs/esm-training-app';
@@ -26,6 +27,10 @@ export const continueLearningWidget = getAsyncLifecycle(
   options,
 );
 
+export const homeDashboardLink = getSyncLifecycle(HomeDashboardLink, options);
+
+export const homeDashboard = getAsyncLifecycle(() => import('./dashboard/home-dashboard.component'), options);
+
 export const confirmModal = getAsyncLifecycle(() => import('./components/confirm.modal'), options);
 
 export const assignCourseModal = getAsyncLifecycle(
@@ -34,6 +39,8 @@ export const assignCourseModal = getAsyncLifecycle(
 );
 
 export const studentCourseModal = getAsyncLifecycle(() => import('./analytics/student-course.modal'), options);
+
+export const addExistingModuleModal = getAsyncLifecycle(() => import('./authoring/add-existing-module.modal'), options);
 
 export const unsavedChangesModal = getAsyncLifecycle(() => import('./components/unsaved-changes.modal'), options);
 

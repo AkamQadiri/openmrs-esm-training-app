@@ -8,10 +8,15 @@ import ContinueLearning, { getCoursesInProgress } from './continue-learning.comp
 import StartLearning from './start-learning.component';
 import styles from './dashboard.scss';
 
-const Dashboard: React.FC = () => {
+interface DashboardProps {
+  /** Defaults to "Dashboard". */
+  title?: string;
+}
+
+const Dashboard: React.FC<DashboardProps> = ({ title: titleProp }) => {
   const { t } = useTranslation();
   const { userAnalytics, isLoading, error } = useUserAnalytics(useSession()?.user?.uuid);
-  const title = t('dashboard', 'Dashboard');
+  const title = titleProp ?? t('dashboard', 'Dashboard');
 
   let content: React.ReactNode = null;
   if (isLoading) {

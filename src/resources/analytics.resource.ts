@@ -1,7 +1,13 @@
 import { useCallback } from 'react';
 import { useSWRConfig } from 'swr';
 import { openmrsFetch, restBaseUrl, useOpenmrsPagination, useOpenmrsSWR } from '@openmrs/esm-framework';
-import { type CourseAnalytics, type CourseStudent, type UserAnalytics } from '../types';
+import {
+  type AssignedEnrollment,
+  type CourseAnalytics,
+  type CourseStudent,
+  type EnrollmentStatus,
+  type UserAnalytics,
+} from '../types';
 
 export function useCourseAnalytics(courseUuid: string) {
   const url = courseUuid ? `${restBaseUrl}/training/analytics/course/${courseUuid}` : null;
@@ -13,7 +19,7 @@ export function useCourseAnalytics(courseUuid: string) {
 
 const courseStudentRepresentation =
   'custom:(uuid,user:(uuid,display,person:(display)),progressPercentage,dateEnrolled,dateLastAccessed,dateCompleted,' +
-  'assigned,dateDue,score)';
+  'assigned,dateDue,score,passed)';
 
 /**
  * Returns a function that reloads a course's analytics and students, which other tabs of the analytics page may be
@@ -51,27 +57,70 @@ export function useCourseStudents(courseUuid: string, query: string, pageSize: n
   return { students: data ?? [], ...rest };
 }
 
+/** Fetches every enrollment in the course for an export. */
+export function fetchAllCourseStudents(courseUuid: string): Promise<Array<CourseStudent>> {
+  return fetchAllEnrollments<CourseStudent>(
+    new URLSearchParams({ course: courseUuid, v: courseStudentRepresentation }),
+  );
+}
+
+/** Who assigned enrollments are filtered by in the report of assigned training. Each one left out matches all. */
+export interface AssignedEnrollmentFilter {
+  courseUuid?: string;
+  /** Keeps the students who have the role. */
+  roleUuid?: string;
+  status?: EnrollmentStatus;
+  /** Keeps the students who have each of its words in their username or name. */
+  query?: string;
+}
+
+const assignedEnrollmentRepresentation =
+  'custom:(uuid,user:(uuid,display,person:(display)),course:(uuid,display),progressPercentage,dateEnrolled,' +
+  'dateLastAccessed,lastAccessedModule:(uuid),dateCompleted,assigned,dateDue,score,passed)';
+
+function assignedEnrollmentParams({ courseUuid, roleUuid, status, query }: AssignedEnrollmentFilter) {
+  const params = new URLSearchParams({ assigned: 'true', v: assignedEnrollmentRepresentation });
+  Object.entries({ course: courseUuid, role: roleUuid, status, q: query?.trim() }).forEach(([name, value]) => {
+    if (value) {
+      params.append(name, value);
+    }
+  });
+  return params;
+}
+
+/** Fetches a page of the open courses' assigned enrollments, those due first and the one due soonest first. */
+export function useAssignedEnrollments(filter: AssignedEnrollmentFilter, pageSize: number) {
+  const { data, ...rest } = useOpenmrsPagination<AssignedEnrollment>(
+    `${restBaseUrl}/training/enrollment?${assignedEnrollmentParams(filter)}`,
+    pageSize,
+    { swrConfig: { keepPreviousData: true } },
+  );
+  return { enrollments: data ?? [], ...rest };
+}
+
+/** Fetches every assigned enrollment that the filter keeps, for an export. */
+export function fetchAllAssignedEnrollments(filter: AssignedEnrollmentFilter): Promise<Array<AssignedEnrollment>> {
+  return fetchAllEnrollments<AssignedEnrollment>(assignedEnrollmentParams(filter));
+}
+
 /**
- * Fetches every enrollment in the course, page by page, for an export. It goes on while the server links a next page,
- * which it does whatever page size it allows.
+ * Fetches every enrollment that the search finds, page by page. It goes on while the server links a next page, which
+ * it does whatever page size it allows.
  */
-export async function fetchAllCourseStudents(courseUuid: string): Promise<Array<CourseStudent>> {
-  const students: Array<CourseStudent> = [];
+async function fetchAllEnrollments<T>(search: URLSearchParams): Promise<Array<T>> {
+  const enrollments: Array<T> = [];
   let hasNext = true;
   while (hasNext) {
-    const params = new URLSearchParams({
-      course: courseUuid,
-      v: courseStudentRepresentation,
-      limit: '100',
-      startIndex: String(students.length),
-    });
-    const { data } = await openmrsFetch<{ results: Array<CourseStudent>; links?: Array<{ rel: string }> }>(
+    const params = new URLSearchParams(search);
+    params.set('limit', '100');
+    params.set('startIndex', String(enrollments.length));
+    const { data } = await openmrsFetch<{ results: Array<T>; links?: Array<{ rel: string }> }>(
       `${restBaseUrl}/training/enrollment?${params}`,
     );
-    students.push(...data.results);
+    enrollments.push(...data.results);
     hasNext = data.results.length > 0 && Boolean(data.links?.some((link) => link.rel === 'next'));
   }
-  return students;
+  return enrollments;
 }
 
 /**

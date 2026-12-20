@@ -15,7 +15,8 @@ vi.mock('../resources/course.resource', () => ({ useAllCourses: vi.fn() }));
 
 const courseAnalytics: CourseAnalytics = {
   totalEnrollments: 5,
-  inProgressEnrollments: 5,
+  inProgressEnrollments: 3,
+  notStartedEnrollments: 2,
   completedEnrollments: 0,
   completionRate: 45.24,
   assignedEnrollments: 0,

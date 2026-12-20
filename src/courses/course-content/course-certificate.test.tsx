@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { useSession } from '@openmrs/esm-framework';
+import { useConfig, useSession } from '@openmrs/esm-framework';
 import { useCourseStructure } from '../../resources/course.resource';
 import { useEnrollment } from '../../resources/enrollment.resource';
 import { type CourseEnrollment, type CourseStructure } from '../../types';
@@ -46,6 +46,14 @@ describe('CourseCertificate', () => {
     render(<CourseCertificate />);
 
     expect(screen.getByText('on {{date}} with a score of {{score}}%')).toBeInTheDocument();
+  });
+
+  it('names the issuer that the configuration gives', () => {
+    vi.mocked(useConfig).mockReturnValue({ certificateIssuer: 'Kigali Training Center' });
+    mockCourse('2026-12-01T10:00:00.000+0000');
+    render(<CourseCertificate />);
+
+    expect(screen.getByText('Issued by {{issuer}}')).toBeInTheDocument();
   });
 
   it('gives no certificate to a student whose score is below the pass mark', () => {

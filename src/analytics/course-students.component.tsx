@@ -1,16 +1,21 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, DataTableSkeleton, InlineNotification, Pagination, Search } from '@carbon/react';
-import { DownloadIcon, isDesktop, showSnackbar, useDebounce, useLayoutType } from '@openmrs/esm-framework';
-import { CourseProgress, DataTableWrapper, EnrollmentTags, SectionCard } from '../components';
+import { Button, DataTableSkeleton, InlineNotification, Search } from '@carbon/react';
+import { DownloadIcon, showSnackbar, useDebounce } from '@openmrs/esm-framework';
+import {
+  CourseProgress,
+  DataTableWrapper,
+  EnrollmentTags,
+  pageSizes,
+  SectionCard,
+  TablePagination,
+} from '../components';
 import { fetchAllCourseStudents, useCourseStudents } from '../resources/analytics.resource';
 import { type User } from '../types';
 import { downloadCSV, toCSVDate, toCSVFileName } from '../utils/csv';
-import { formatOptionalDate, formatPercentage, getErrorMessage } from '../utils/helpers';
+import { formatOptionalDate, formatPassed, formatScore, getErrorMessage, getFinalScore } from '../utils/helpers';
 import StudentLink from './student-link.component';
 import styles from './course-students.scss';
-
-const pageSizes = [10, 25, 50];
 
 interface CourseStudentsProps {
   courseUuid: string;
@@ -68,6 +73,7 @@ const ExportStudentsButton: React.FC<{ courseUuid: string; courseName: string }>
           t('lastAccessed', 'Last accessed'),
           t('completedDate', 'Completed date'),
           t('scorePercent', 'Score (%)'),
+          t('passed', 'Passed'),
           t('assigned', 'Assigned'),
           t('dueDate', 'Due date'),
         ],
@@ -78,7 +84,8 @@ const ExportStudentsButton: React.FC<{ courseUuid: string; courseName: string }>
           toCSVDate(student.dateEnrolled),
           toCSVDate(student.dateLastAccessed),
           toCSVDate(student.dateCompleted),
-          student.score ?? '',
+          getFinalScore(student) ?? '',
+          formatPassed(t, student.passed) ?? '',
           student.assigned ? t('yes', 'Yes') : t('no', 'No'),
           toCSVDate(student.dateDue),
         ]),
@@ -123,7 +130,6 @@ const StudentsTable: React.FC<StudentsTableProps> = ({
   onSelectStudent,
 }) => {
   const { t } = useTranslation();
-  const layout = useLayoutType();
   const { students, totalCount, currentPage, goTo, isLoading, error } = useCourseStudents(courseUuid, query, pageSize);
 
   // Another page keeps the table, and with it the focus on the pagination, until it arrives.
@@ -159,6 +165,7 @@ const StudentsTable: React.FC<StudentsTableProps> = ({
     { key: 'username', header: t('username', 'Username') },
     { key: 'progress', header: t('progress', 'Progress') },
     { key: 'score', header: t('score', 'Score') },
+    { key: 'passed', header: t('passed', 'Passed') },
     { key: 'dateEnrolled', header: t('enrolledDate', 'Enrolled date') },
     { key: 'dateLastAccessed', header: t('lastAccessed', 'Last accessed') },
     { key: 'dateCompleted', header: t('completedDate', 'Completed date') },
@@ -174,7 +181,8 @@ const StudentsTable: React.FC<StudentsTableProps> = ({
     ),
     username: student.user.display,
     progress: <CourseProgress enrollment={student} />,
-    score: student.score != null ? formatPercentage(student.score) : '-',
+    score: formatScore(getFinalScore(student)),
+    passed: formatPassed(t, student.passed) ?? '-',
     dateEnrolled: formatOptionalDate(student.dateEnrolled),
     dateLastAccessed: formatOptionalDate(student.dateLastAccessed),
     dateCompleted: formatOptionalDate(student.dateCompleted),
@@ -183,18 +191,9 @@ const StudentsTable: React.FC<StudentsTableProps> = ({
   return (
     <>
       <DataTableWrapper ariaLabel={title} rows={rows} headers={headers} />
-      <Pagination
-        size={isDesktop(layout) ? 'sm' : 'lg'}
-        forwardText={t('nextPage', 'Next page')}
-        backwardText={t('previousPage', 'Previous page')}
-        itemsPerPageText={t('itemsPerPage', 'Items per page:')}
-        itemRangeText={(min, max, total) =>
-          t('paginationItemRange', '{{min}}–{{max}} of {{count}} items', { min, max, count: total })
-        }
-        pageRangeText={(_, total) => t('paginationPageRange', 'of {{count}} pages', { count: total })}
+      <TablePagination
         page={currentPage}
         pageSize={pageSize}
-        pageSizes={pageSizes}
         totalItems={totalCount}
         onChange={(change) => {
           onPageSizeChange(change.pageSize);

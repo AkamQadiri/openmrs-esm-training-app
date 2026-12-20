@@ -3,7 +3,8 @@ import { MemoryRouter, useParams } from 'react-router-dom';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { type EditableCourse, useEditableCourse } from './authoring.resource';
+import { showModal } from '@openmrs/esm-framework';
+import { type EditableCourse, saveCourse, useEditableCourse } from './authoring.resource';
 import CourseEditor from './course-editor.component';
 
 vi.mock('react-router-dom', async (importOriginal) => ({
@@ -16,6 +17,7 @@ vi.mock('../resources/analytics.resource', () => ({ useCourseEnrollmentCount: ()
 vi.mock('./authoring.resource', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./authoring.resource')>()),
   useEditableCourse: vi.fn(),
+  saveCourse: vi.fn(),
 }));
 
 function renderEditor(course: EditableCourse | undefined) {
@@ -88,5 +90,20 @@ describe('CourseEditor', () => {
       ],
     });
     expect(screen.getByRole('switch')).toBeInTheDocument();
+  });
+
+  it('asks before saving a course as unpublished, and saves once that is confirmed', async () => {
+    const user = userEvent.setup();
+    vi.mocked(saveCourse).mockResolvedValue({ data: { uuid: 'c1' } } as never);
+    renderEditor({ uuid: 'c1', names: { en: 'Registration' }, published: true, modules: [lessonModule] });
+
+    await user.click(screen.getByRole('switch'));
+    await user.click(screen.getByRole('button', { name: /save/i }));
+
+    expect(saveCourse).not.toHaveBeenCalled();
+    const [, props] = vi.mocked(showModal).mock.calls[0];
+    expect(props).toMatchObject({ title: 'Unpublish this course?', confirmLabel: 'Unpublish' });
+    (props as { onConfirm: () => void }).onConfirm();
+    expect(saveCourse).toHaveBeenCalledWith(expect.objectContaining({ published: false }));
   });
 });

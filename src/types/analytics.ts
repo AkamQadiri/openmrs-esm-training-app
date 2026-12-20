@@ -4,7 +4,10 @@ import { type ExerciseType } from './exercise';
 
 export interface CourseAnalytics {
   totalEnrollments: number;
+  /** The enrollments whose students have opened a module, without completing the course. */
   inProgressEnrollments: number;
+  /** The enrollments whose students have opened no module since enrolling or since the course was last reset. */
+  notStartedEnrollments: number;
   completedEnrollments: number;
   completionRate: number;
   assignedEnrollments: number;
@@ -65,6 +68,17 @@ export interface CourseStudent {
   assigned?: boolean;
   dateDue?: string;
   score?: number | null;
+  /** Whether the student completed the course with a score that reaches its pass mark; null without a pass mark. */
+  passed?: boolean | null;
+}
+
+/** Where a student is in a course, as the report of assigned training filters by it. */
+export type EnrollmentStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED' | 'OVERDUE';
+
+export interface AssignedEnrollment extends CourseStudent {
+  course: { uuid: string; display: string };
+  /** The module the student opened last, which no student who has not started has. */
+  lastAccessedModule?: { uuid: string } | null;
 }
 
 export interface FeedbackSummary {

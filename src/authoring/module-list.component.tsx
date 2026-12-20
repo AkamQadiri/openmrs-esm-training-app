@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox, IconButton, Tag } from '@carbon/react';
+import { Button, Checkbox, IconButton, InlineNotification, Tag } from '@carbon/react';
 import {
   AddIcon,
   ArrowDownIcon,
   ArrowUpIcon,
   navigate,
   PenIcon,
+  showModal,
   showSnackbar,
   TrashCanIcon,
 } from '@openmrs/esm-framework';
@@ -78,9 +79,25 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
       onConfirm: () => run(() => removeModule(courseUuid, module.uuid)),
     });
 
+  const withoutEstimate = modules.filter((module) => !hasEstimate(module)).length;
+
   return (
     <SectionCard title={t('courseContent', 'Course content')}>
       <p className={styles.note}>{t('contentSavesAtOnce', 'Changes to the content are saved as you make them.')}</p>
+      {withoutEstimate > 0 && (
+        <div className={styles.notice}>
+          <InlineNotification
+            kind="warning"
+            lowContrast
+            hideCloseButton
+            title={t('modulesWithoutEstimate', '{{count}} modules have no time estimate', { count: withoutEstimate })}
+            subtitle={t(
+              'modulesWithoutEstimateDetail',
+              "The course's time leaves them out, so it looks shorter than it is. Add an estimate in each lesson or exercise.",
+            )}
+          />
+        </div>
+      )}
       {modules.length === 0 ? (
         <p className={styles.empty}>{t('noModulesYet', 'The course has no lessons or exercises yet.')}</p>
       ) : (
@@ -96,6 +113,11 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
                   {module.exercise && (
                     <Tag type="gray" size="sm">
                       {exerciseTypeLabels[module.exercise.exerciseType] ?? module.exercise.exerciseType}
+                    </Tag>
+                  )}
+                  {!hasEstimate(module) && (
+                    <Tag type="outline" size="sm">
+                      {t('noTimeEstimate', 'No time estimate')}
                     </Tag>
                   )}
                 </div>
@@ -183,9 +205,23 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
         >
           {t('addExercise', 'Add exercise')}
         </Button>
+        <Button
+          kind="ghost"
+          size="sm"
+          renderIcon={AddIcon}
+          onClick={() =>
+            showModal('training-add-existing-module-modal', { size: 'md', courseUuid, modules, onAdded: onChange })
+          }
+        >
+          {t('addExisting', 'Add existing')}
+        </Button>
       </div>
     </SectionCard>
   );
 };
 
 export default ModuleList;
+
+function hasEstimate(module: EditableModule): boolean {
+  return (module.lesson ?? module.exercise)?.estimatedMinutes != null;
+}

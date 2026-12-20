@@ -1,6 +1,12 @@
 import { type TFunction } from 'i18next';
 import { formatDate, formatDuration, getLocale, parseDate, restBaseUrl } from '@openmrs/esm-framework';
-import { type CourseEnrollment, type CourseModule, type LocalizedText } from '../types';
+import {
+  type AssignedEnrollment,
+  type CourseEnrollment,
+  type CourseModule,
+  type EnrollmentStatus,
+  type LocalizedText,
+} from '../types';
 
 /**
  * Reads a date from the server. REST representations give dates as ISO 8601 text, with an offset such as "+0000" that
@@ -21,6 +27,30 @@ export function formatOptionalDate(date: string | number | undefined): string {
 /** A percentage from 0 to 100, rounded to one decimal and written as the user's language writes it: "66.7%", "66,7 %". */
 export function formatPercentage(value: number): string {
   return new Intl.NumberFormat(getLocale(), { style: 'percent', maximumFractionDigits: 1 }).format(value / 100);
+}
+
+/**
+ * The score of a completed course. Before then the score counts the exercises still ahead as wrong, which reads as a
+ * failing score.
+ */
+export function getFinalScore(enrollment: {
+  dateCompleted?: string | number;
+  score?: number | null;
+}): number | undefined {
+  return enrollment.dateCompleted ? (enrollment.score ?? undefined) : undefined;
+}
+
+/** A score as a percentage, or a dash for none. */
+export function formatScore(score: number | undefined): string {
+  return score != null ? formatPercentage(score) : '-';
+}
+
+/** Yes or No for whether a student passed, or undefined for a course without a pass mark or not completed yet. */
+export function formatPassed(t: TFunction, passed: boolean | null | undefined): string | undefined {
+  if (passed == null) {
+    return undefined;
+  }
+  return passed ? t('yes', 'Yes') : t('no', 'No');
 }
 
 /** The end of the chosen day in the user's time zone, so that a course is due through that day. */
@@ -258,4 +288,15 @@ export function canOpenModule(
       (module) =>
         !module.required || completedModuleUuids.has(module.uuid) || (module === previous && previousCompletesWhenLeft),
     );
+}
+
+/** The status that the report of assigned training filters by: an open course past its due date is overdue. */
+export function getEnrollmentStatus(enrollment: AssignedEnrollment): EnrollmentStatus {
+  if (enrollment.dateCompleted) {
+    return 'COMPLETED';
+  }
+  if (enrollment.dateDue && toDate(enrollment.dateDue).getTime() < Date.now()) {
+    return 'OVERDUE';
+  }
+  return enrollment.lastAccessedModule ? 'IN_PROGRESS' : 'NOT_STARTED';
 }

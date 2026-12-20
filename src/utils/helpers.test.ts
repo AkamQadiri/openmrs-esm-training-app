@@ -7,6 +7,7 @@ import {
   formatMinutes,
   formatPercentage,
   getErrorMessage,
+  getFinalScore,
   getLocalizedText,
   getResumeModule,
   getUploadErrorMessage,
@@ -220,5 +221,13 @@ describe('formatPercentage', () => {
     expect(formatPercentage(66.666)).toBe('66.7%');
     vi.mocked(getLocale).mockReturnValueOnce('fr');
     expect(formatPercentage(99.5)).toBe('99,5\u00a0%');
+  });
+});
+
+describe('getFinalScore', () => {
+  it('gives the score only once the course is completed', () => {
+    expect(getFinalScore({ score: 50 })).toBeUndefined();
+    expect(getFinalScore({ score: 50, dateCompleted: 1700000000000 })).toBe(50);
+    expect(getFinalScore({ score: null, dateCompleted: '2026-12-20T10:00:00.000+0000' })).toBeUndefined();
   });
 });

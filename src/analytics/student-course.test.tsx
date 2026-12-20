@@ -57,7 +57,7 @@ describe('StudentCourseModal', () => {
     expect(screen.getByText('Completed')).toBeInTheDocument();
     expect(screen.getByText('{{number}}: wrong')).toBeInTheDocument();
     expect(screen.getByText('{{number}}: correct')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reset: {{module}}' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reset course' })).not.toBeInTheDocument();
   });
 
@@ -66,7 +66,7 @@ describe('StudentCourseModal', () => {
     vi.mocked(resetModule).mockResolvedValue(undefined as never);
     const onChange = showStudentCourse(['View Training Analytics', 'Manage Training Courses']);
 
-    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    await user.click(screen.getByRole('button', { name: 'Reset: {{module}}' }));
     expect(screen.getByRole('heading', { name: "Reset {{student}}'s progress in {{module}}?" })).toBeInTheDocument();
     expect(resetModule).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Reset module' }));
@@ -105,11 +105,11 @@ describe('StudentCourseModal', () => {
     const user = userEvent.setup();
     showStudentCourse(['View Training Analytics', 'Manage Training Courses']);
 
-    const resetButtons = screen.getAllByRole('button', { name: 'Reset' });
+    const resetButtons = screen.getAllByRole('button', { name: 'Reset: {{module}}' });
     await user.click(resetButtons[resetButtons.length - 1]);
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
-    const resetButtonsAgain = screen.getAllByRole('button', { name: 'Reset' });
+    const resetButtonsAgain = screen.getAllByRole('button', { name: 'Reset: {{module}}' });
     expect(resetButtonsAgain[resetButtonsAgain.length - 1]).toHaveFocus();
   });
 

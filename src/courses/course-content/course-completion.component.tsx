@@ -152,14 +152,20 @@ const CourseCompletion: React.FC = () => {
               })}{' '}
               {enrollment.score != null && t('yourScore', 'Your score is {{score}}%.', { score: enrollment.score })}
             </p>
-            {enrollment.passed !== false && (
-              <Button
-                kind="tertiary"
-                onClick={() => navigate({ to: `${window.spaBase}/training/courses/${courseUuid}/certificate` })}
-              >
-                {t('viewCertificate', 'View certificate')}
+            <div className={styles.completedActions}>
+              {enrollment.passed !== false && (
+                <Button
+                  kind="tertiary"
+                  onClick={() => navigate({ to: `${window.spaBase}/training/courses/${courseUuid}/certificate` })}
+                >
+                  {t('viewCertificate', 'View certificate')}
+                </Button>
+              )}
+              {/* The dashboard offers the next course to continue, or the catalog when there is none. */}
+              <Button kind="ghost" onClick={() => navigate({ to: `${window.spaBase}/training/dashboard` })}>
+                {t('goToDashboard', 'Go to the dashboard')}
               </Button>
-            )}
+            </div>
           </div>
           {enrollment.passed === false && (
             <InlineNotification
@@ -195,6 +201,12 @@ const CourseCompletion: React.FC = () => {
                 />
               )}
 
+              <p className={styles.ratingsHelp}>
+                {t(
+                  'ratingsRequired',
+                  'Rate each of the four questions to submit your feedback. The comment is optional.',
+                )}
+              </p>
               <div className={styles.ratings}>
                 {ratingInputs.map((input) => (
                   <RatingInput

@@ -6,7 +6,8 @@ import { navigate } from '@openmrs/esm-framework';
 import { useUserAnalytics } from '../resources/analytics.resource';
 import { useCourseStructure } from '../resources/course.resource';
 import { useEnrollment } from '../resources/enrollment.resource';
-import { type CourseEnrollment, type CourseModule, type CourseStructure } from '../types';
+import { type CourseDetail, type CourseEnrollment, type CourseModule, type CourseStructure } from '../types';
+import { getCoursesInProgress } from './continue-learning.component';
 import Dashboard from './dashboard.component';
 
 vi.mock('../resources/analytics.resource', () => ({ useUserAnalytics: vi.fn() }));
@@ -102,5 +103,22 @@ describe('Dashboard', () => {
     await user.click(screen.getByRole('button', { name: /^Browse courses/ }));
 
     expect(navigate).toHaveBeenCalledWith({ to: expect.stringContaining('/training/courses') });
+  });
+});
+
+describe('getCoursesInProgress', () => {
+  it('puts the course due soonest first, then the one opened last', () => {
+    const due = (courseUuid: string, dateDue: string) => ({
+      ...courseDetails[1],
+      courseUuid,
+      dateDue: Date.parse(dateDue),
+    });
+    const details = [
+      ...courseDetails,
+      due('dueLater', '2027-01-10T23:59:59.000+0000'),
+      due('overdue', '2026-12-01T23:59:59.000+0000'),
+    ] as Array<CourseDetail>;
+
+    expect(getCoursesInProgress(details)).toEqual(['overdue', 'dueLater', 'latest', 'older']);
   });
 });

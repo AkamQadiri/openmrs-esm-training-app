@@ -6,6 +6,7 @@ import { ErrorState, navigate, showSnackbar } from '@openmrs/esm-framework';
 import { SectionCard } from '../../components';
 import { ExercisePreview } from '../../courses/course-content/exercises/exercise-viewer.component';
 import { type Exercise, type ExerciseType, type FillInBlankContent, type FormCreationContent } from '../../types';
+import { showConfirmModal } from '../../utils/confirm';
 import { useExerciseTypeLabels } from '../../utils/exercise-types';
 import { getErrorMessage, getLocalizedText } from '../../utils/helpers';
 import { useUnsavedChangesPrompt } from '../../utils/unsaved-changes';
@@ -73,6 +74,7 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
       ? withItemsInAnswerOrder(exercise)
       : { names: {}, allowRetry: true, ...createExerciseContent('MULTIPLE_CHOICE') },
   );
+  const initialGradingKey = useRef(getGradingKey(draft));
   const [isSaving, setIsSaving] = useState(false);
   const [blockedSaves, setBlockedSaves] = useState(0);
   const unpassableNotice = useRef<HTMLDivElement>(null);
@@ -113,21 +115,31 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
     }
   }, [blockedSaves]);
 
-  const handleSave = async () => {
+  const handleSave = () => {
     if (getUnpassableReason()) {
       setBlockedSaves((count) => count + 1);
       return;
     }
+    if (exercise?.answered && getGradingKey(draft) !== initialGradingKey.current) {
+      showConfirmModal({
+        title: t('changeCorrectAnswerQuestion', 'Change the correct answer?'),
+        explanation: t(
+          'changeCorrectAnswerExplanation',
+          'Students have already answered this exercise. Their answers keep the grades they got, and only new answers are graded against the changed answer.',
+        ),
+        confirmLabel: t('save', 'Save'),
+        isDanger: false,
+        onConfirm: save,
+      });
+      return;
+    }
+    save();
+  };
+
+  const save = async () => {
     setIsSaving(true);
     try {
-      const { data } = await saveExercise(
-        draft.exerciseType === 'FILL_IN_BLANK'
-          ? {
-              ...draft,
-              validation: withAnswersForBlanks(draft.content as FillInBlankContent, draft.validation as never),
-            }
-          : draft,
-      );
+      const { data } = await saveExercise({ ...draft, validation: getSavedValidation(draft) });
       // A retry after a failure updates the exercise instead of creating another, and adds its module only once.
       setDraft((current) => ({ ...current, uuid: data.uuid }));
       if (!exercise && !moduleAdded.current) {
@@ -266,3 +278,16 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
 };
 
 export default ExerciseEditor;
+
+/** The answer key as it is saved: a fill-in-blank exercise keeps the answers only of the blanks in its text. */
+function getSavedValidation(exercise: EditableExercise) {
+  return exercise.exerciseType === 'FILL_IN_BLANK'
+    ? withAnswersForBlanks(exercise.content as FillInBlankContent, exercise.validation as never)
+    : exercise.validation;
+}
+
+/** What the exercise is graded against: its answer key, or the requirements of a concept or form to create. */
+function getGradingKey(exercise: EditableExercise) {
+  const { requirements } = exercise.content as { requirements?: unknown };
+  return JSON.stringify({ validation: getSavedValidation(exercise), requirements });
+}

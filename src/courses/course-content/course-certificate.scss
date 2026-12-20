@@ -53,4 +53,9 @@
   @include type.type-style('heading-04');
 }
 
+.certificate .issuer {
+  margin-block-start: layout.$spacing-07;
+  @include type.type-style('heading-compact-01');
+}
+
 @include mixins.print-only(certificate);

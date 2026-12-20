@@ -8,6 +8,14 @@
   padding: 0 layout.$spacing-05 layout.$spacing-04;
 }
 
+.notice {
+  padding: 0 layout.$spacing-05 layout.$spacing-04;
+
+  > * {
+    max-inline-size: none;
+  }
+}
+
 .empty {
   @include type.type-style('body-01');
   color: $text-02;

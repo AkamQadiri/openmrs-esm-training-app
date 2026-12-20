@@ -42,6 +42,16 @@
   @include type.type-style('heading-03');
 }
 
+.completedActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: layout.$spacing-03;
+}
+
+.ratingsHelp {
+  @include type.type-style('body-01');
+}
+
 .feedbackForm {
   display: flex;
   flex-direction: column;

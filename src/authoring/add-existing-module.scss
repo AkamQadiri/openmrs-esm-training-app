@@ -1,0 +1,43 @@
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+.explanation {
+  @include type.type-style('body-01');
+  margin-block-end: layout.$spacing-05;
+}
+
+.noMatches {
+  @include type.type-style('body-compact-01');
+  color: $text-02;
+  margin-block-start: layout.$spacing-03;
+}
+
+.items {
+  margin-block-start: layout.$spacing-03;
+}
+
+.item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: layout.$spacing-03;
+  min-block-size: layout.$spacing-08;
+  border-block-end: 1px solid $ui-03;
+}
+
+.name {
+  @include type.type-style('body-compact-01');
+}
+
+// The action at the end of the line, as in a list editor.
+.add,
+.used {
+  margin-inline-start: auto;
+}
+
+.used {
+  @include type.type-style('helper-text-01');
+  color: $text-02;
+  padding-inline: layout.$spacing-05;
+}

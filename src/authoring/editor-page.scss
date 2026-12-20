@@ -59,6 +59,13 @@
   }
 }
 
+// Side by side on a phone, as in the forms of the patient chart. Carbon keeps room at the end of a button for an icon
+// these buttons do not have, which would wrap their labels at half a phone's width.
+:global(.omrs-breakpoint-lt-tablet) .buttons > * {
+  flex: 1 1 0;
+  padding-inline-end: calc(layout.$spacing-05 - 1px);
+}
+
 // Fields that sit side by side while there is room, such as a number next to a choice.
 .row {
   display: flex;

@@ -8,8 +8,10 @@
   gap: layout.$spacing-05;
 }
 
+// Inside the card, as on the bulk creation page.
 .description {
   @include type.type-style('body-01');
+  padding: 0 layout.$spacing-05 layout.$spacing-05;
   color: $text-02;
 }
 

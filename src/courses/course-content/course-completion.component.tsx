@@ -198,14 +198,16 @@ const CourseCompletion: React.FC = () => {
                   />
                 )}
 
-                {ratingInputs.map((input) => (
-                  <RatingInput
-                    key={input.name}
-                    {...input}
-                    value={ratingValues[input.name]}
-                    onChange={(value) => setRatingValues((current) => ({ ...current, [input.name]: value }))}
-                  />
-                ))}
+                <div className={styles.ratings}>
+                  {ratingInputs.map((input) => (
+                    <RatingInput
+                      key={input.name}
+                      {...input}
+                      value={ratingValues[input.name]}
+                      onChange={(value) => setRatingValues((current) => ({ ...current, [input.name]: value }))}
+                    />
+                  ))}
+                </div>
 
                 <TextArea
                   id="comment"

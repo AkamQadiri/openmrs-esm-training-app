@@ -91,6 +91,12 @@ const StudentMetadataPage: React.FC = () => {
     }));
     content = (
       <SectionCard title={title}>
+        <p className={styles.description}>
+          {t(
+            'studentConceptsAndFormsDescription',
+            'Concepts and forms that students named in their answers to concept and form exercises. Retire the practice ones so that they stay out of the concept dictionary and form lists.',
+          )}
+        </p>
         <Search
           labelText={t('searchStudentMetadata', 'Search by name, student, exercise or course')}
           placeholder={t('searchStudentMetadata', 'Search by name, student, exercise or course')}
@@ -109,12 +115,6 @@ const StudentMetadataPage: React.FC = () => {
   return (
     <article className={styles.container}>
       <PageHeader title={title} illustration={<CoursesPictogram />} />
-      <p className={styles.description}>
-        {t(
-          'studentConceptsAndFormsDescription',
-          'Concepts and forms that students named in their answers to concept and form exercises. Retire the practice ones so that they stay out of the concept dictionary and form lists.',
-        )}
-      </p>
       {content}
     </article>
   );

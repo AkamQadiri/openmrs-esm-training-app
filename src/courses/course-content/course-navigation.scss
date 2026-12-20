@@ -57,4 +57,16 @@
     inline-size: 100%;
     max-inline-size: none;
   }
+
+  // On the first module there is nothing to go back to, and the stacked buttons have no layout to keep.
+  .previous:disabled {
+    display: none;
+  }
+
+  .navigationContainer:has(.previous:disabled) {
+    grid-template-areas:
+      'position'
+      'next'
+      'reason';
+  }
 }

@@ -54,6 +54,13 @@
   gap: layout.$spacing-06;
 }
 
+// The four ratings two by two where they fit, so the form is half as long.
+.ratings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  gap: layout.$spacing-06;
+}
+
 :global(.omrs-breakpoint-lt-tablet) {
   .completionCard {
     padding: layout.$spacing-05;

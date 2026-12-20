@@ -45,6 +45,11 @@
   gap: layout.$spacing-05;
 }
 
+// Carbon gives a notification a maximum width; in the form it is as wide as the cards around it.
+.page :global(.cds--inline-notification) {
+  max-inline-size: none;
+}
+
 .buttons {
   justify-content: flex-end;
 

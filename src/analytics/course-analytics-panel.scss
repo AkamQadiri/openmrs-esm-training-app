@@ -38,6 +38,26 @@
     margin-block-start: layout.$spacing-06;
   }
 
+  // The count and share columns have the same width in every question's table, so they line up down the card. A phone
+  // has no room to spare for that, so there the columns fit their content.
+  :global(table) {
+    table-layout: fixed;
+  }
+
+  :global(th:not(:first-child)) {
+    inline-size: 9rem;
+  }
+
+  :global(.omrs-breakpoint-lt-tablet) & {
+    :global(table) {
+      table-layout: auto;
+    }
+
+    :global(th:not(:first-child)) {
+      inline-size: auto;
+    }
+  }
+
   h5 {
     @include type.type-style('heading-compact-01');
     padding-block-end: layout.$spacing-03;

@@ -21,7 +21,7 @@ const ImportCourseButton: React.FC = () => {
       showSnackbar({
         kind: 'success',
         title: t('courseImported', 'Course imported'),
-        subtitle: t('courseImportedAsDraft', '{{name}} is a draft until you publish it.', {
+        subtitle: t('courseImportedUnpublished', '{{name}} stays unpublished until you publish it.', {
           name: data.name,
           interpolation: { escapeValue: false },
         }),

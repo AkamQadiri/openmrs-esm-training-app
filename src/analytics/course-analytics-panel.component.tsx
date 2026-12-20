@@ -1,22 +1,32 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DataTableSkeleton, Layer, Select, SelectItem, SelectSkeleton, Tag } from '@carbon/react';
+import { DataTableSkeleton, Layer, Select, SelectItem, SelectItemGroup, SelectSkeleton, Tag } from '@carbon/react';
 import { EmptyCard, ErrorState } from '@openmrs/esm-framework';
 import { DataTableWrapper, SectionCard, StatisticTile } from '../components';
 import { useCourseAnalytics } from '../resources/analytics.resource';
 import { useAllCourses } from '../resources/course.resource';
-import { type CourseAnalytics } from '../types';
+import { type CourseAnalytics, type User } from '../types';
 import { useExerciseTypeLabels } from '../utils/exercise-types';
 import { formatMinutes } from '../utils/helpers';
 import CourseStudents from './course-students.component';
 import panelStyles from './analytics-panel.scss';
 import styles from './course-analytics-panel.scss';
 
-const CourseAnalyticsPanel: React.FC = () => {
+interface CourseAnalyticsPanelProps {
+  /** Shows a student's progress in every course. */
+  onSelectStudent: (user: User) => void;
+}
+
+const CourseAnalyticsPanel: React.FC<CourseAnalyticsPanelProps> = ({ onSelectStudent }) => {
   const { t } = useTranslation();
   const [selectedCourseUuid, setSelectedCourseUuid] = useState('');
   const { courses, isLoading: isLoadingCourses, error: coursesError } = useAllCourses();
-  const courseUuid = selectedCourseUuid || courses[0]?.uuid;
+  // Published courses come first, and two courses with the same name differ by the group they are in.
+  const courseGroups = [
+    { label: t('published', 'Published'), courses: courses.filter((course) => course.published) },
+    { label: t('unpublished', 'Unpublished'), courses: courses.filter((course) => !course.published) },
+  ].filter((group) => group.courses.length > 0);
+  const courseUuid = selectedCourseUuid || courseGroups[0]?.courses[0].uuid;
   const { courseAnalytics, isLoading, error } = useCourseAnalytics(courseUuid);
   const title = t('courseAnalytics', 'Course analytics');
 
@@ -52,13 +62,17 @@ const CourseAnalyticsPanel: React.FC = () => {
           value={courseUuid}
           onChange={(event) => setSelectedCourseUuid(event.target.value)}
         >
-          {courses.map((course) => (
-            <SelectItem key={course.uuid} value={course.uuid} text={course.name} />
+          {courseGroups.map((group) => (
+            <SelectItemGroup key={group.label} label={group.label}>
+              {group.courses.map((course) => (
+                <SelectItem key={course.uuid} value={course.uuid} text={course.name} />
+              ))}
+            </SelectItemGroup>
           ))}
         </Select>
       </Layer>
       {content}
-      <CourseStudents courseUuid={courseUuid} />
+      <CourseStudents courseUuid={courseUuid} onSelectStudent={onSelectStudent} />
     </section>
   );
 };

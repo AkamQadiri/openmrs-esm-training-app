@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useContentLanguage } from '../../../utils/content-language';
 import { RadioButton, RadioButtonGroup } from '@carbon/react';
@@ -8,15 +8,23 @@ import { getLocalizedText } from '../../../utils/helpers';
 interface TrueFalseProps {
   content: TrueFalseContent;
   onResponseChange: (response: TrueFalseResponse) => void;
-  /** The answer the student submitted, shown once the exercise is finished. */
-  submittedResponse?: TrueFalseResponse;
+  /** The answer the student submitted last, which the inputs start from. */
+  initialResponse?: TrueFalseResponse;
   readOnly?: boolean;
 }
 
-const TrueFalse: React.FC<TrueFalseProps> = ({ content, onResponseChange, submittedResponse, readOnly = false }) => {
+const TrueFalse: React.FC<TrueFalseProps> = ({ content, onResponseChange, initialResponse, readOnly = false }) => {
   const { t } = useTranslation();
   const language = useContentLanguage();
-  const [selectedAnswer, setSelectedAnswer] = useState(submittedResponse ? String(submittedResponse.answer) : '');
+  const [selectedAnswer, setSelectedAnswer] = useState(initialResponse ? String(initialResponse.answer) : '');
+
+  // A retry starts from the last answer, which can be submitted again unchanged.
+  useEffect(() => {
+    if (initialResponse) {
+      onResponseChange({ answer: initialResponse.answer });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleChange = (value: string) => {
     setSelectedAnswer(value);

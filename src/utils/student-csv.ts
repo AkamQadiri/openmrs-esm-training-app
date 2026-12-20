@@ -1,11 +1,39 @@
 import { type CheckedStudentRow, type ParsedStudentRow } from '../types';
-import { parseCSV } from './csv-parser';
+import { parseCSV } from './csv';
 
 /** What core's user validator accepts: 2 to 50 ASCII letters, digits, underscores, hyphens and periods. */
 const usernamePattern = /^\w[\w.-]{1,49}$/;
 
 /** The length of core's name columns. */
 const maxNameLength = 50;
+
+/** The genders the reference application offers: male, female, other and unknown. */
+const genders = ['M', 'F', 'O', 'U'];
+
+/** Whether the password meets core's default password policy. A server can set a stricter one. */
+function meetsPasswordPolicy(password: string) {
+  return password.length >= 8 && /[A-Z]/.test(password) && /[a-z]/.test(password) && /\d/.test(password);
+}
+
+/** Letters and digits that cannot be taken for one another, such as O and 0, since students may copy it from paper. */
+const passwordCharacters = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+const generatedPasswordLength = 12;
+
+/** Makes a random password that meets core's default password policy. */
+export function generatePassword(): string {
+  // Bytes from the largest multiple of the number of characters up are skipped, so every character is equally likely.
+  const limit = 256 - (256 % passwordCharacters.length);
+  for (;;) {
+    const password = Array.from(crypto.getRandomValues(new Uint8Array(generatedPasswordLength * 2)))
+      .filter((byte) => byte < limit)
+      .slice(0, generatedPasswordLength)
+      .map((byte) => passwordCharacters[byte % passwordCharacters.length])
+      .join('');
+    if (password.length === generatedPasswordLength && meetsPasswordPolicy(password)) {
+      return password;
+    }
+  }
+}
 
 /** Reads student records from CSV text, accepting several spellings of each header. */
 export function parseStudentCSV(text: string): ParsedStudentRow[] {
@@ -28,7 +56,6 @@ export function parseStudentCSV(text: string): ParsedStudentRow[] {
 /** Checks each row in file order. Usernames are compared ignoring case, as the database does. */
 export function validateStudents(
   rows: ParsedStudentRow[],
-  hasDefaultPassword: boolean,
   t: (key: string, defaultValue: string) => string,
 ): CheckedStudentRow[] {
   const usernames = new Set<string>();
@@ -61,12 +88,20 @@ export function validateStudents(
       errors.push(t('familyNameTooLong', 'Family name is longer than 50 characters'));
     }
 
-    if (!['M', 'F'].includes(student.gender.toUpperCase())) {
-      errors.push(t('genderMustBeMOrF', 'Gender must be M or F'));
+    if (!genders.includes(student.gender.toUpperCase())) {
+      errors.push(t('genderInvalid', 'Gender must be M, F, O or U'));
     }
 
-    if (!hasDefaultPassword && !student.password) {
-      errors.push(t('passwordRequired', 'Password is required'));
+    // An empty password is generated when the student is created.
+    if (student.password && student.password === username) {
+      errors.push(t('passwordIsUsername', 'Password must not be the username'));
+    } else if (student.password && !meetsPasswordPolicy(student.password)) {
+      errors.push(
+        t(
+          'passwordTooWeak',
+          'Password must be at least 8 characters, with uppercase and lowercase letters and a digit',
+        ),
+      );
     }
 
     return { row, student, errors };

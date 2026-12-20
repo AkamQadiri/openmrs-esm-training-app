@@ -10,44 +10,53 @@ import styles from './ordering.scss';
 interface OrderingProps {
   content: OrderingContent;
   onResponseChange: (response: OrderingResponse) => void;
-  /** The answer the student submitted, shown once the exercise is finished. */
-  submittedResponse?: OrderingResponse;
+  /** The answer the student submitted last, which the inputs start from. */
+  initialResponse?: OrderingResponse;
   readOnly?: boolean;
 }
 
-const Ordering: React.FC<OrderingProps> = ({ content, onResponseChange, submittedResponse, readOnly = false }) => {
+const Ordering: React.FC<OrderingProps> = ({ content, onResponseChange, initialResponse, readOnly = false }) => {
   const { t } = useTranslation();
   const language = useContentLanguage();
   const [order, setOrder] = useState(() => {
     const itemIds = content.items.map((item) => item.id);
-    // Items removed from the exercise since the answer was submitted are left out.
-    return submittedResponse ? submittedResponse.order.filter((id) => itemIds.includes(id)) : shuffle(itemIds);
+    if (!initialResponse) {
+      return shuffle(itemIds);
+    }
+    // Items removed from the exercise since the answer was submitted are left out, and items added go last.
+    const kept = initialResponse.order.filter((id) => itemIds.includes(id));
+    return [...kept, ...itemIds.filter((id) => !kept.includes(id))];
   });
 
   // The shown order is already an answer, so it is reported before the student moves anything.
   useEffect(() => {
     onResponseChange({ order });
-  }, [order, onResponseChange]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const swap = (index: number, otherIndex: number) => {
     const newOrder = [...order];
     [newOrder[index], newOrder[otherIndex]] = [newOrder[otherIndex], newOrder[index]];
     setOrder(newOrder);
+    onResponseChange({ order: newOrder });
   };
 
   return (
     <ol className={styles.itemsList}>
       {order.map((itemId, index) => {
-        const item = content.items.find((candidate) => candidate.id === itemId);
+        const text = getLocalizedText(language, content.items.find((candidate) => candidate.id === itemId)?.text);
 
         return (
           <li key={itemId} className={styles.orderItem}>
-            <span className={styles.itemText}>{getLocalizedText(language, item?.text)}</span>
+            <span className={styles.itemText}>{text}</span>
             <Button
               kind="ghost"
               size="sm"
               renderIcon={(props) => <ArrowUpIcon size={16} {...props} />}
-              iconDescription={t('moveUp', 'Move up')}
+              iconDescription={t('moveUpItem', 'Move {{item}} up', {
+                item: text,
+                interpolation: { escapeValue: false },
+              })}
               hasIconOnly
               onClick={() => swap(index, index - 1)}
               disabled={readOnly || index === 0}
@@ -56,7 +65,10 @@ const Ordering: React.FC<OrderingProps> = ({ content, onResponseChange, submitte
               kind="ghost"
               size="sm"
               renderIcon={(props) => <ArrowDownIcon size={16} {...props} />}
-              iconDescription={t('moveDown', 'Move down')}
+              iconDescription={t('moveDownItem', 'Move {{item}} down', {
+                item: text,
+                interpolation: { escapeValue: false },
+              })}
               hasIconOnly
               onClick={() => swap(index, index + 1)}
               disabled={readOnly || index === order.length - 1}

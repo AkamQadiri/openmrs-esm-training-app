@@ -2,7 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import classNames from 'classnames';
-import { Button, InlineNotification, SkeletonText, Tag } from '@carbon/react';
+import { Button, SkeletonText, Tag } from '@carbon/react';
 import {
   ConfigurableLink,
   DownloadIcon,
@@ -13,18 +13,25 @@ import {
   useSession,
 } from '@openmrs/esm-framework';
 import {
+  CourseNotFound,
   CourseProgress,
-  CourseTags,
+  CourseStatusTag,
   DurationDisplay,
   ModuleStatusIcon,
   ModuleTypeTag,
   SectionCard,
 } from '../../components';
 import { PRIVILEGE_MANAGE_COURSES } from '../../constants/privileges';
-import { getCourseArchiveUrl, useCourseStructure } from '../../resources/course.resource';
+import { getCourseArchiveUrl, useCourseFeedback, useCourseStructure } from '../../resources/course.resource';
 import { useEnrollment } from '../../resources/enrollment.resource';
 import { useExerciseTypeLabels } from '../../utils/exercise-types';
-import { canOpenModule, getCourseActionLabel, getModuleUrl, getResumeModule } from '../../utils/helpers';
+import {
+  canOpenModule,
+  getCourseActionLabel,
+  getModuleUrl,
+  getResumeModule,
+  isNotFoundError,
+} from '../../utils/helpers';
 import EnrollButton from './enroll-button.component';
 import styles from './course-overview.scss';
 
@@ -40,6 +47,10 @@ const CourseOverview: React.FC = () => {
     isLoading: isLoadingEnrollment,
     error: enrollmentError,
   } = useEnrollment(courseUuid);
+  // Only a completed course can have feedback.
+  const { feedback, isLoading: isLoadingFeedback } = useCourseFeedback(
+    enrollment?.dateCompleted ? enrollment.uuid : undefined,
+  );
   const error = courseError ?? enrollmentError;
   const canManageCourses = userHasAccess(PRIVILEGE_MANAGE_COURSES, useSession()?.user);
   const exerciseTypeLabels = useExerciseTypeLabels();
@@ -53,14 +64,17 @@ const CourseOverview: React.FC = () => {
     );
   }
 
+  // Students get a 404 for an unpublished course they are not enrolled in.
+  if (isNotFoundError(courseError)) {
+    return <CourseNotFound />;
+  }
+
   if (error) {
     return <ErrorState headerTitle={t('course', 'Course')} error={error} />;
   }
 
   if (!courseStructure) {
-    return (
-      <InlineNotification kind="error" title={t('courseNotFound', 'Course not found')} lowContrast hideCloseButton />
-    );
+    return <CourseNotFound />;
   }
 
   const modules = courseStructure.modules;
@@ -87,7 +101,7 @@ const CourseOverview: React.FC = () => {
         <p className={styles.description}>{courseStructure.description}</p>
         <div className={styles.details}>
           {courseStructure.estimatedMinutes > 0 && <DurationDisplay minutes={courseStructure.estimatedMinutes} />}
-          <CourseTags course={courseStructure} />
+          <CourseStatusTag course={courseStructure} />
         </div>
         <div className={styles.headerAction}>
           <CourseProgress enrollment={enrollment} />
@@ -96,8 +110,16 @@ const CourseOverview: React.FC = () => {
               {getCourseActionLabel(t, enrollment)}
             </Button>
           ) : (
-            // A draft cannot be enrolled in, so its managers see only the buttons to edit and export it.
+            // An unpublished course cannot be enrolled in, so its managers see only the buttons to edit and export it.
             courseStructure.published && <EnrollButton courseUuid={courseUuid} onEnroll={mutateEnrollment} />
+          )}
+          {enrollment?.dateCompleted && !isLoadingFeedback && !feedback && (
+            <Button
+              kind="secondary"
+              onClick={() => navigate({ to: `${window.spaBase}/training/courses/${courseUuid}/feedback` })}
+            >
+              {t('giveFeedback', 'Give feedback')}
+            </Button>
           )}
           {canManageCourses && (
             <Button

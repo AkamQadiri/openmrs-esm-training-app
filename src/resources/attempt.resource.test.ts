@@ -12,7 +12,16 @@ describe('useExerciseAttempts', () => {
     renderHook(() => useExerciseAttempts('enrollment-uuid', 'exercise-uuid'));
 
     expect(requestedFields(mockUseOpenmrsFetchAll.mock.calls[0][0] as string)).toEqual(
-      expect.arrayContaining(['uuid', 'exercise', 'status', 'correct', 'feedback', 'allowRetry', 'response']),
+      expect.arrayContaining([
+        'uuid',
+        'exercise',
+        'status',
+        'correct',
+        'feedback',
+        'allowRetry',
+        'response',
+        'correctAnswer',
+      ]),
     );
   });
 });

@@ -49,6 +49,10 @@
     {
       "name": "training-remove-module-modal",
       "component": "removeModuleModal"
+    },
+    {
+      "name": "training-unsaved-changes-modal",
+      "component": "unsavedChangesModal"
     }
   ]
 }

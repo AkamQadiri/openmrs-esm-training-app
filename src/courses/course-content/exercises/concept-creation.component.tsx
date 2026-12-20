@@ -12,8 +12,8 @@ import styles from './requirements.scss';
 interface ConceptCreationProps {
   content: ConceptCreationContent;
   onResponseChange: (response: ConceptCreationResponse | null) => void;
-  /** The answer the student submitted, shown once the exercise is finished. */
-  submittedResponse?: ConceptCreationResponse;
+  /** The answer the student submitted last, which the inputs start from. */
+  initialResponse?: ConceptCreationResponse;
   readOnly?: boolean;
 }
 
@@ -21,7 +21,7 @@ interface ConceptCreationProps {
 const ConceptCreation: React.FC<ConceptCreationProps> = ({
   content,
   onResponseChange,
-  submittedResponse,
+  initialResponse,
   readOnly = false,
 }) => {
   const { t } = useTranslation();
@@ -187,11 +187,11 @@ const ConceptCreation: React.FC<ConceptCreationProps> = ({
             )}
           </p>
 
-          <h3>{t('howToGetConceptUuid', 'How to get the UUID of the concept')}</h3>
+          <h3>{t('howConceptIsChecked', 'How your concept is checked')}</h3>
           <p>
             {t(
-              'conceptUuidDescription',
-              'After clicking Save, you will automatically be redirected to the concept details page. The UUID is displayed in the URL or in the concept details section.',
+              'conceptCheckDescription',
+              'Check my work finds the concept you created with the fully specified name above. If you gave it another name, enter its UUID instead, which the concept details page shows after you click Save.',
             )}
           </p>
 
@@ -216,10 +216,9 @@ const ConceptCreation: React.FC<ConceptCreationProps> = ({
 
       <UuidInput
         id="concept-uuid-input"
-        labelText={t('conceptUuid', 'Concept UUID')}
-        placeholder={t('enterConceptUuid', 'Enter concept UUID')}
-        initialValue={submittedResponse?.conceptUuid}
-        onChange={(uuid) => onResponseChange(uuid ? { conceptUuid: uuid } : null)}
+        labelText={t('conceptUuidOptional', 'Or enter the UUID of your concept')}
+        initialValue={initialResponse?.conceptUuid}
+        onChange={(uuid) => onResponseChange(uuid === null ? null : uuid ? { conceptUuid: uuid } : {})}
         readOnly={readOnly}
       />
     </>

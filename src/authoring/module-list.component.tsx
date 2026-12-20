@@ -103,6 +103,11 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
                   className={styles.required}
                   id={`required-${module.uuid}`}
                   labelText={t('required', 'Required')}
+                  // Names the module, as every row has a box labeled Required.
+                  aria-label={t('requiredItem', 'Required: {{item}}', {
+                    item: module.display,
+                    interpolation: { escapeValue: false },
+                  })}
                   checked={module.required}
                   disabled={isBusy}
                   onChange={(_, { checked }) => run(() => updateModule(courseUuid, module.uuid, { required: checked }))}

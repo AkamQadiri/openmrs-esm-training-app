@@ -75,3 +75,15 @@ export function parseCSV(text: string): CSVParseResult {
   const [header, ...rows] = records;
   return { headers: (header?.values ?? []).map((name) => name.toLowerCase()), rows };
 }
+
+/** Saves rows as a CSV file to the user's downloads, quoting the values that need it. */
+export function downloadCSV(fileName: string, rows: string[][]) {
+  const quote = (value: string) => (/[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
+  const text = rows.map((row) => row.map(quote).join(',')).join('\n') + '\n';
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  URL.revokeObjectURL(url);
+}

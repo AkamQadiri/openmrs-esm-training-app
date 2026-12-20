@@ -172,14 +172,9 @@
   box-shadow: inset 3px 0 0 $brand-01;
 }
 
-.moduleList .locked {
-  .moduleName,
-  .moduleNumber,
-  .moduleDetails,
-  .moduleDuration,
-  .moduleDescription {
-    color: $text-03;
-  }
+// Muted like the rest of the row; a lighter gray would fall below the contrast minimum.
+.moduleList .locked .moduleName {
+  color: $text-02;
 }
 
 :global(.omrs-breakpoint-lt-tablet) .moduleList {

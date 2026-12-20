@@ -1,8 +1,11 @@
 import React from 'react';
 import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { useMediaFile } from '../../../resources/media.resource';
 import { type ContentBlock } from '../../../types';
 import LessonContentBlock from './lesson-content-block.component';
+
+vi.mock('../../../resources/media.resource', () => ({ useMediaFile: vi.fn() }));
 
 describe('LessonContentBlock', () => {
   it('shows an uploaded image from the training media endpoint', () => {
@@ -46,5 +49,46 @@ describe('LessonContentBlock', () => {
         .map((header) => header.textContent),
     ).toEqual(['Field', 'Required', '']);
     expect(within(table).getAllByRole('row')[2]).toHaveTextContent('PhoneNoOptional for children');
+  });
+
+  it('plays audio in the lesson, with its caption', () => {
+    const block = { type: 'audio', properties: { uuid: 'audio-uuid', caption: { en: 'Interview' } } } as ContentBlock;
+    render(<LessonContentBlock block={block} />);
+
+    // The text shows only in browsers without audio, inside the player.
+    const audio = screen.getByText('Your browser does not support the audio tag');
+    expect(audio).toHaveAttribute('controls');
+    expect(audio).toHaveAttribute('src', expect.stringMatching(/\/training\/media\/audio-uuid$/));
+    expect(screen.getByText('Interview')).toBeInTheDocument();
+  });
+
+  it('offers to open a file in a new tab or download it, under its title', () => {
+    vi.mocked(useMediaFile).mockReturnValue({ filename: 'guide.pdf', size: 2400000 } as ReturnType<
+      typeof useMediaFile
+    >);
+    const block = {
+      type: 'file',
+      properties: { uuid: 'file-uuid', title: { en: 'Registration guide' } },
+    } as ContentBlock;
+    render(<LessonContentBlock block={block} />);
+
+    expect(screen.getByText('Registration guide')).toBeInTheDocument();
+    expect(screen.queryByText('guide.pdf')).not.toBeInTheDocument();
+    expect(screen.getByText('2.4 MB')).toBeInTheDocument();
+    const open = screen.getByRole('link', { name: 'Open {{name}} in a new tab' });
+    expect(open).toHaveAttribute('href', expect.stringMatching(/\/training\/media\/file-uuid$/));
+    expect(open).toHaveAttribute('target', '_blank');
+    expect(open).toHaveAttribute('rel', expect.stringContaining('noopener'));
+    expect(screen.getByRole('link', { name: /^Download/ })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/training\/media\/file-uuid\?download=true$/),
+    );
+  });
+
+  it('names a file without a title by its file name', () => {
+    vi.mocked(useMediaFile).mockReturnValue({ filename: 'guide.pdf' } as ReturnType<typeof useMediaFile>);
+    render(<LessonContentBlock block={{ type: 'file', properties: { uuid: 'file-uuid' } }} />);
+
+    expect(screen.getByText('guide.pdf')).toBeInTheDocument();
   });
 });

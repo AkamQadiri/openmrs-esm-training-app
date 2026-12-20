@@ -44,6 +44,33 @@
   white-space: pre-wrap;
 }
 
+.answerText {
+  @include type.type-style('body-compact-01');
+}
+
+// A notification puts its text beside the title, and a list goes below it.
+.answerPairs,
+.answerOrder {
+  @include type.type-style('body-compact-01');
+  flex-basis: 100%;
+  margin-block-start: layout.$spacing-02;
+}
+
+.answerPairs {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: layout.$spacing-02 layout.$spacing-05;
+
+  dt {
+    @include type.type-style('heading-compact-01');
+  }
+}
+
+.answerOrder {
+  padding-inline-start: layout.$spacing-05;
+  list-style: decimal;
+}
+
 .unknownType {
   @include mixins.unknown-type-notice;
 }

@@ -8,7 +8,7 @@ import {
 import { type Course, type CourseFeedback, type CourseStructure } from '../types';
 
 const courseStructureRepresentation =
-  'custom:(name,description,estimatedMinutes,version,published,' +
+  'custom:(name,description,estimatedMinutes,published,' +
   'modules:(uuid,display,moduleType,required,' +
   'lesson:(uuid,name,description,estimatedMinutes),exercise:(uuid,name,exerciseType)))';
 
@@ -22,7 +22,7 @@ export function useCourseStructure(courseUuid: string) {
 }
 
 /** The fields of a course the app reads; searches would otherwise return only uuid and display. */
-const courseRepresentation = 'custom:(uuid,name,description,estimatedMinutes,version,published)';
+const courseRepresentation = 'custom:(uuid,name,description,estimatedMinutes,published)';
 
 /**
  * Fetches courses page by page, optionally filtered by name. The backend gives students only published courses;

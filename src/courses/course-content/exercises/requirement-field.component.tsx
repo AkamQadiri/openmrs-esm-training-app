@@ -23,7 +23,7 @@ const RequirementField: React.FC<RequirementFieldProps> = ({ label, value, copya
         {value}
         {copyable && (
           <CopyButton
-            iconDescription={t('copyToClipboard', 'Copy to clipboard')}
+            iconDescription={t('copyItem', 'Copy {{item}}', { item: label, interpolation: { escapeValue: false } })}
             feedback={t('copied', 'Copied to clipboard')}
             onClick={() => navigator.clipboard.writeText(String(value))}
           />

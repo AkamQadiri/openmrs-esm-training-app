@@ -3,6 +3,8 @@ import { type LocalizedText } from './localization';
 interface ExerciseBase {
   uuid: string;
   name: string;
+  /** Whether a student can try again after a wrong answer. */
+  allowRetry?: boolean;
 }
 
 /** An exercise in the full representation, whose content has the shape its type gives. */
@@ -36,6 +38,11 @@ export interface ExerciseAttempt {
   evaluationErrors?: string[];
   /** The student's answer, in the shape its exercise type gives, once the attempt is completed. */
   response?: unknown;
+  /**
+   * The right answer in the shape of a response, once the student cannot get the exercise wrong again: the attempt was
+   * correct, or the exercise allows no retries. Null before then, and for concept and form creation.
+   */
+  correctAnswer?: unknown;
 }
 
 export type ExerciseAttemptStatus = 'IN_PROGRESS' | 'COMPLETED';
@@ -92,12 +99,14 @@ export interface OrderingResponse {
   order: string[];
 }
 
+/** Without a uuid, the concept the student created with the required name is checked. */
 export interface ConceptCreationResponse {
-  conceptUuid: string;
+  conceptUuid?: string;
 }
 
+/** Without a uuid, the form the student created with the required name is checked. */
 export interface FormCreationResponse {
-  formUuid: string;
+  formUuid?: string;
 }
 
 export interface OrderingContent extends BaseExerciseContent {

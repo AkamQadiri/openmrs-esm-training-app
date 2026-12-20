@@ -3,19 +3,19 @@ import { useTranslation } from 'react-i18next';
 import { Button, FileUploaderDropContainer } from '@carbon/react';
 import { DownloadIcon } from '@openmrs/esm-framework';
 import { DataTableWrapper, SectionCard } from '../components';
+import { downloadCSV } from '../utils/csv';
 import styles from './bulk-student-creation.scss';
 
 /** The file's columns. Their names are not translated, since the file must use them as they are. */
 const columns = ['username', 'givenName', 'familyName', 'gender', 'password'];
 
 interface CsvUploadProps {
-  defaultPassword: string;
   /** Gets no file when the one dropped was refused, such as a file without an extension. */
   onFileSelected: (file: File | undefined) => void;
 }
 
 /** Explains the file format and takes the file. */
-const CsvUpload: React.FC<CsvUploadProps> = ({ defaultPassword, onFileSelected }) => {
+const CsvUpload: React.FC<CsvUploadProps> = ({ onFileSelected }) => {
   const { t } = useTranslation();
   const required = t('required', 'Required');
   const optional = t('optional', 'Optional');
@@ -24,17 +24,20 @@ const CsvUpload: React.FC<CsvUploadProps> = ({ defaultPassword, onFileSelected }
     { id: 'username', column: <code>username</code>, required, values: t('usernameColumn', 'Unique sign-in name') },
     { id: 'givenName', column: <code>givenName</code>, required, values: '' },
     { id: 'familyName', column: <code>familyName</code>, required: optional, values: '' },
-    { id: 'gender', column: <code>gender</code>, required, values: t('genderColumn', 'M or F') },
+    {
+      id: 'gender',
+      column: <code>gender</code>,
+      required,
+      values: t('genderValues', 'M (male), F (female), O (other) or U (unknown)'),
+    },
     {
       id: 'password',
       column: <code>password</code>,
-      required: defaultPassword ? optional : required,
-      values: defaultPassword
-        ? t('passwordColumnWithDefault', 'Defaults to {{password}}', {
-            password: defaultPassword,
-            interpolation: { escapeValue: false },
-          })
-        : '',
+      required: optional,
+      values: t(
+        'passwordColumn',
+        'At least 8 characters, with uppercase and lowercase letters and a digit. Left empty, a password is generated and shown once, after the students are created.',
+      ),
     },
   ];
 
@@ -44,20 +47,11 @@ const CsvUpload: React.FC<CsvUploadProps> = ({ defaultPassword, onFileSelected }
     { key: 'values', header: t('notes', 'Notes') },
   ];
 
-  const downloadTemplate = () => {
-    const url = URL.createObjectURL(new Blob([columns.join(',') + '\n'], { type: 'text/csv' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'students.csv';
-    link.click();
-    URL.revokeObjectURL(url);
-  };
-
   return (
     <SectionCard
       title={t('uploadStudentFile', 'Upload a student file')}
       headerAction={
-        <Button kind="ghost" size="sm" renderIcon={DownloadIcon} onClick={downloadTemplate}>
+        <Button kind="ghost" size="sm" renderIcon={DownloadIcon} onClick={() => downloadCSV('students.csv', [columns])}>
           {t('downloadTemplate', 'Download template')}
         </Button>
       }

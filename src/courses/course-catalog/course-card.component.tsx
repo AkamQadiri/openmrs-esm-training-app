@@ -2,7 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Tile, Button } from '@carbon/react';
 import { navigate } from '@openmrs/esm-framework';
-import { CourseProgress, CourseTags, DurationDisplay } from '../../components';
+import { CourseProgress, CourseStatusTag, DurationDisplay } from '../../components';
 import { type CourseEnrollment, type Course } from '../../types';
 import { getCourseActionLabel } from '../../utils/helpers';
 import styles from './course-card.scss';
@@ -30,7 +30,7 @@ const CourseCard: React.FC<CourseCardProps> = ({ course, enrollment }) => {
         <footer className={styles.cardFooter}>
           <div className={styles.details}>
             {course.estimatedMinutes > 0 && <DurationDisplay minutes={course.estimatedMinutes} />}
-            <CourseTags course={course} />
+            <CourseStatusTag course={course} />
           </div>
           <div className={styles.progress}>
             <CourseProgress enrollment={enrollment} />

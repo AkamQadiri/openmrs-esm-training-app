@@ -1,7 +1,7 @@
 import { openmrsFetch, restBaseUrl, useOpenmrsFetchAll } from '@openmrs/esm-framework';
 import { type ExerciseAttempt } from '../types';
 
-const attemptRepresentation = 'custom:(uuid,exercise:(uuid),status,correct,feedback,allowRetry,response)';
+const attemptRepresentation = 'custom:(uuid,exercise:(uuid),status,correct,feedback,allowRetry,response,correctAnswer)';
 
 function attemptUrl(enrollmentUuid: string) {
   return `${restBaseUrl}/training/enrollment/${enrollmentUuid}/attempt`;

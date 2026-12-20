@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useContentLanguage } from '../../../utils/content-language';
 import { RadioButton, RadioButtonGroup } from '@carbon/react';
@@ -8,20 +8,33 @@ import { getLocalizedText } from '../../../utils/helpers';
 interface MultipleChoiceProps {
   content: MultipleChoiceContent;
   onResponseChange: (response: MultipleChoiceResponse) => void;
-  /** The answer the student submitted, shown once the exercise is finished. */
-  submittedResponse?: MultipleChoiceResponse;
+  /** The answer the student submitted last, which the inputs start from. */
+  initialResponse?: MultipleChoiceResponse;
   readOnly?: boolean;
 }
 
 const MultipleChoice: React.FC<MultipleChoiceProps> = ({
   content,
   onResponseChange,
-  submittedResponse,
+  initialResponse,
   readOnly = false,
 }) => {
   const { t } = useTranslation();
   const language = useContentLanguage();
-  const [selectedOption, setSelectedOption] = useState(submittedResponse?.selectedOption ?? '');
+  // An option removed from the exercise since the answer was submitted is left out.
+  const [selectedOption, setSelectedOption] = useState(() =>
+    content.options.some((option) => option.id === initialResponse?.selectedOption)
+      ? initialResponse.selectedOption
+      : '',
+  );
+
+  // A retry starts from the last answer, which can be submitted again unchanged.
+  useEffect(() => {
+    if (selectedOption) {
+      onResponseChange({ selectedOption });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleChange = (value: string) => {
     setSelectedOption(value);

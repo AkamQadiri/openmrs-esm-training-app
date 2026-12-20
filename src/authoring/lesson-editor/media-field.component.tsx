@@ -2,26 +2,38 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FileUploaderButton, InlineLoading, TextInput } from '@carbon/react';
 import { showSnackbar } from '@openmrs/esm-framework';
-import { type MediaProperties } from '../../types';
+import FileBlock from '../../courses/course-content/lessons/file-block.component';
 import { getMediaUrl, getUploadErrorMessage } from '../../utils/helpers';
 import { uploadMedia } from '../authoring.resource';
 import styles from './lesson-editor.scss';
 
-interface MediaFieldProps {
+type MediaKind = 'image' | 'video' | 'audio' | 'file';
+
+interface MediaFieldProps<P> {
   id: string;
-  kind: 'image' | 'video';
-  properties: MediaProperties;
-  onChange: (properties: MediaProperties) => void;
+  kind: MediaKind;
+  properties: P;
+  onChange: (properties: P) => void;
   onUploadingChange: (isUploading: boolean) => void;
 }
 
-const acceptedTypes = {
+const acceptedTypes: Record<MediaKind, string[]> = {
   image: ['image/jpeg', 'image/png', 'image/gif', 'image/webp'],
   video: ['video/mp4', 'video/webm'],
+  audio: ['audio/mpeg', 'audio/webm', 'audio/mp4', 'audio/ogg'],
+  file: ['application/pdf'],
 };
 
-/** Shows the file of an image or video block, which is either uploaded to the server or linked by its address. */
-const MediaField: React.FC<MediaFieldProps> = ({ id, kind, properties, onChange, onUploadingChange }) => {
+/**
+ * Shows the file of a media block, which is uploaded to the server or, except for a file block, linked by its address.
+ */
+function MediaField<P extends { uuid?: string; url?: string }>({
+  id,
+  kind,
+  properties,
+  onChange,
+  onUploadingChange,
+}: MediaFieldProps<P>) {
   const { t } = useTranslation();
   const [isUploading, setIsUploading] = useState(false);
   const { uuid, url, ...texts } = properties;
@@ -35,7 +47,7 @@ const MediaField: React.FC<MediaFieldProps> = ({ id, kind, properties, onChange,
     setIsUploading(true);
     onUploadingChange(true);
     try {
-      onChange({ ...texts, uuid: await uploadMedia(file) });
+      onChange({ ...texts, uuid: await uploadMedia(file) } as P);
     } catch (error) {
       showSnackbar({
         kind: 'error',
@@ -50,12 +62,7 @@ const MediaField: React.FC<MediaFieldProps> = ({ id, kind, properties, onChange,
 
   return (
     <div className={styles.media}>
-      {src &&
-        (kind === 'image' ? (
-          <img className={styles.preview} src={src} alt="" />
-        ) : (
-          <video className={styles.preview} src={src} controls />
-        ))}
+      {src && <MediaPreview kind={kind} src={src} uuid={uuid} />}
       <div className={styles.mediaSource}>
         {isUploading ? (
           <InlineLoading description={t('uploading', 'Uploading') + '...'} />
@@ -69,17 +76,36 @@ const MediaField: React.FC<MediaFieldProps> = ({ id, kind, properties, onChange,
             onChange={handleUpload}
           />
         )}
-        <TextInput
-          id={`${id}-url`}
-          labelText={t('orLinkToFile', 'Or link to a file')}
-          type="url"
-          placeholder="https://"
-          value={uuid ? '' : (url ?? '')}
-          onChange={(event) => onChange({ ...texts, ...(event.target.value && { url: event.target.value }) })}
-        />
+        {kind !== 'file' && (
+          <TextInput
+            id={`${id}-url`}
+            labelText={t('orLinkToFile', 'Or link to a file')}
+            type="url"
+            placeholder="https://"
+            value={uuid ? '' : (url ?? '')}
+            onChange={(event) => onChange({ ...texts, ...(event.target.value && { url: event.target.value }) } as P)}
+          />
+        )}
       </div>
     </div>
   );
+}
+
+const MediaPreview: React.FC<{ kind: MediaKind; src: string; uuid?: string }> = ({ kind, src, uuid }) => {
+  switch (kind) {
+    case 'image':
+      return <img className={styles.preview} src={src} alt="" />;
+    case 'video':
+      return <video className={styles.preview} src={src} controls />;
+    case 'audio':
+      return <audio className={styles.audioPreview} src={src} controls />;
+    case 'file':
+      return (
+        <div className={styles.filePreview}>
+          <FileBlock uuid={uuid} />
+        </div>
+      );
+  }
 };
 
 export default MediaField;

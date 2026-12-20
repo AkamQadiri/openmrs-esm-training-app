@@ -8,13 +8,11 @@ export interface Course {
   name: string;
   description?: string;
   estimatedMinutes?: number;
-  version?: number;
   published?: boolean;
 }
 
 /** A course with its modules in order, holding only the fields the course structure request asks for. */
-export interface CourseStructure
-  extends Pick<Course, 'name' | 'description' | 'estimatedMinutes' | 'version' | 'published'> {
+export interface CourseStructure extends Pick<Course, 'name' | 'description' | 'estimatedMinutes' | 'published'> {
   modules: CourseModule[];
 }
 

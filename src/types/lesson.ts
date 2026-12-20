@@ -16,6 +16,8 @@ export type ContentBlock =
   | { type: 'alert'; content?: LocalizedText; properties?: AlertProperties }
   | { type: 'image'; properties?: MediaProperties }
   | { type: 'video'; properties?: MediaProperties }
+  | { type: 'audio'; properties?: MediaProperties }
+  | { type: 'file'; properties?: FileProperties }
   | { type: 'table'; properties?: TableProperties };
 
 export type AlertKind = 'error' | 'info' | 'info-square' | 'success' | 'warning' | 'warning-alt';
@@ -39,6 +41,13 @@ export interface MediaProperties {
   url?: string;
   alt?: LocalizedText;
   caption?: LocalizedText;
+}
+
+/** A file for students to open or download, such as a PDF, uploaded through the training media endpoint. */
+export interface FileProperties {
+  uuid?: string;
+  /** Without it, students see the file name. */
+  title?: LocalizedText;
 }
 
 export interface TableProperties {

@@ -1,59 +1,99 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { InlineLoading, Layer, Search } from '@carbon/react';
 import { ErrorState, useDebounce } from '@openmrs/esm-framework';
 import { UserProgress } from '../components';
-import { useUserAnalytics, useUserByUsername } from '../resources/analytics.resource';
+import { useStudentSearch, useUserAnalytics } from '../resources/analytics.resource';
+import { type User } from '../types';
+import StudentLink from './student-link.component';
 import panelStyles from './analytics-panel.scss';
 import styles from './user-analytics-panel.scss';
 
-const UserAnalyticsPanel: React.FC = () => {
+interface UserAnalyticsPanelProps {
+  user: User | null;
+  onSelectStudent: (user: User) => void;
+}
+
+/** The progress in every course of a student, found here or chosen in the students of a course. */
+const UserAnalyticsPanel: React.FC<UserAnalyticsPanelProps> = ({ user, onSelectStudent }) => {
   const { t } = useTranslation();
-  const [username, setUsername] = useState('');
-  const debouncedUsername = useDebounce(username, 500);
-  const { user, isLoading: isLoadingUser, error: userError } = useUserByUsername(debouncedUsername);
-  const { userAnalytics, isLoading: isLoadingAnalytics, error: analyticsError } = useUserAnalytics(user?.uuid);
-  const error = userError ?? analyticsError;
+  const { userAnalytics, isLoading, error } = useUserAnalytics(user?.uuid);
+  // The student may be chosen on the other tab, which is hidden then, so the focus comes here.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, [user]);
 
   let content: React.ReactNode;
-  if (isLoadingUser || isLoadingAnalytics) {
+  if (!user) {
+    content = null;
+  } else if (isLoading) {
     content = <InlineLoading description={t('loading', 'Loading...')} />;
   } else if (error) {
     content = <ErrorState headerTitle={t('userAnalytics', 'User analytics')} error={error} />;
   } else if (userAnalytics) {
-    content = (
-      <>
-        {userAnalytics.user && (
-          <h2 className={styles.userName}>
-            {t('analyticsFor', 'Analytics for {{name}}', {
-              name: userAnalytics.user.display,
-              interpolation: { escapeValue: false },
-            })}
-          </h2>
-        )}
-        <UserProgress userAnalytics={userAnalytics} />
-      </>
-    );
-  } else if (debouncedUsername.trim() && !user) {
-    content = <p>{t('userNotFound', 'User not found')}</p>;
-  } else {
-    content = <p>{t('enterUsernameToViewAnalytics', 'Enter username to view analytics')}</p>;
+    content = <UserProgress userAnalytics={userAnalytics} />;
   }
 
   return (
     <section className={panelStyles.panel}>
-      {/* The layer gives the field the white background it needs on the gray page. */}
-      <Layer className={panelStyles.filter}>
-        <Search
-          id="user-search"
-          labelText={t('searchUser', 'Search user')}
-          placeholder={t('enterUsername', 'Enter username')}
-          value={username}
-          onChange={(event) => setUsername(event.target.value)}
-        />
-      </Layer>
+      <StudentSearch onSelectStudent={onSelectStudent} />
+      {user && (
+        <h2 ref={headingRef} tabIndex={-1} className={styles.userName}>
+          {t('analyticsFor', 'Analytics for {{name}}', { name: user.display, interpolation: { escapeValue: false } })}
+        </h2>
+      )}
       {content}
     </section>
+  );
+};
+
+const StudentSearch: React.FC<{ onSelectStudent: (user: User) => void }> = ({ onSelectStudent }) => {
+  const { t } = useTranslation();
+  const [query, setQuery] = useState('');
+  const debouncedQuery = useDebounce(query);
+  const { students, isLoading, error } = useStudentSearch(debouncedQuery);
+
+  const choose = (student: User) => {
+    setQuery('');
+    onSelectStudent(student);
+  };
+
+  let results: React.ReactNode = null;
+  if (!debouncedQuery.trim()) {
+    results = null;
+  } else if (isLoading) {
+    results = <InlineLoading description={t('searching', 'Searching...')} />;
+  } else if (error) {
+    results = <ErrorState headerTitle={t('findStudent', 'Find a student')} error={error} />;
+  } else if (students.length === 0) {
+    results = <p className={styles.empty}>{t('noStudentsMatch', 'No students match the search')}</p>;
+  } else {
+    results = (
+      <ul className={styles.results} aria-label={t('matchingStudents', 'Matching students')}>
+        {students.map((student) => (
+          <li key={student.uuid}>
+            <StudentLink student={student} onSelect={choose} />{' '}
+            <span className={styles.username}>{student.display}</span>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  return (
+    <div className={styles.search}>
+      {/* The layer gives the field the white background it needs on the gray page. */}
+      <Layer>
+        <Search
+          labelText={t('findStudent', 'Find a student')}
+          placeholder={t('findStudentByNameOrUsername', 'Find a student by name or username')}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      </Layer>
+      {results}
+    </div>
   );
 };
 

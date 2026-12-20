@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseStudentCSV, validateStudents } from './student-csv';
+import { generatePassword, parseStudentCSV, validateStudents } from './student-csv';
 
 const t = (key: string) => key;
 
@@ -50,7 +50,7 @@ describe('parseStudentCSV', () => {
   });
 });
 
-const ready = { givenName: 'Jane', familyName: 'Doe', gender: 'F', password: 'x' };
+const ready = { givenName: 'Jane', familyName: 'Doe', gender: 'F', password: 'Secret12' };
 
 describe('validateStudents', () => {
   it('checks every row and keeps its spreadsheet row', () => {
@@ -59,16 +59,39 @@ describe('validateStudents', () => {
       { row: 4, student: { ...ready, username: ' ', gender: 'X', password: '' } },
     ];
 
-    expect(validateStudents(rows, true, t)).toEqual([
+    expect(validateStudents(rows, t)).toEqual([
       { ...rows[0], errors: [] },
-      { ...rows[1], errors: ['usernameRequired', 'genderMustBeMOrF'] },
+      { ...rows[1], errors: ['usernameRequired', 'genderInvalid'] },
     ]);
   });
 
-  it('requires a password on every row when there is no default password', () => {
-    const rows = [{ row: 2, student: { ...ready, username: 'jdoe', password: '' } }];
+  it('accepts the genders OpenMRS offers', () => {
+    const rows = ['M', 'F', 'O', 'u'].map((gender, index) => ({
+      row: index + 2,
+      student: { ...ready, username: `student${index}`, gender },
+    }));
 
-    expect(validateStudents(rows, false, t)[0].errors).toEqual(['passwordRequired']);
+    expect(validateStudents(rows, t).map((row) => row.errors)).toEqual([[], [], [], []]);
+  });
+
+  it('flags a password that the default OpenMRS password policy refuses, and accepts an empty one', () => {
+    const students = [
+      { username: 'short', password: 'Secret1' },
+      { username: 'lower', password: 'secret12' },
+      { username: 'upper', password: 'SECRET12' },
+      { username: 'nodigit', password: 'SecretAb' },
+      { username: 'Jdoe1234', password: 'Jdoe1234' },
+      { username: 'strong', password: 'Secret12' },
+      { username: 'empty', password: '' },
+    ];
+    const rows = students.map((student, index) => ({ row: index + 2, student: { ...ready, ...student } }));
+
+    expect(validateStudents(rows, t).map((row) => row.errors)).toEqual([
+      ...Array(4).fill(['passwordTooWeak']),
+      ['passwordIsUsername'],
+      [],
+      [],
+    ]);
   });
 
   it('flags a username that an earlier row already uses, whatever its case', () => {
@@ -77,7 +100,7 @@ describe('validateStudents', () => {
       { row: 3, student: { ...ready, username: 'JDoe ' } },
     ];
 
-    expect(validateStudents(rows, false, t).map((row) => row.errors)).toEqual([[], ['usernameRepeated']]);
+    expect(validateStudents(rows, t).map((row) => row.errors)).toEqual([[], ['usernameRepeated']]);
   });
 
   it('flags usernames that OpenMRS refuses', () => {
@@ -93,11 +116,7 @@ describe('validateStudents', () => {
     ];
     const rows = usernames.map((username, index) => ({ row: index + 2, student: { ...ready, username } }));
 
-    expect(validateStudents(rows, false, t).map((row) => row.errors)).toEqual([
-      ...Array(6).fill(['usernameInvalid']),
-      [],
-      [],
-    ]);
+    expect(validateStudents(rows, t).map((row) => row.errors)).toEqual([...Array(6).fill(['usernameInvalid']), [], []]);
   });
 
   it('flags names longer than OpenMRS stores', () => {
@@ -105,6 +124,15 @@ describe('validateStudents', () => {
       { row: 2, student: { ...ready, username: 'jdoe', givenName: 'a'.repeat(51), familyName: 'b'.repeat(51) } },
     ];
 
-    expect(validateStudents(rows, false, t)[0].errors).toEqual(['givenNameTooLong', 'familyNameTooLong']);
+    expect(validateStudents(rows, t)[0].errors).toEqual(['givenNameTooLong', 'familyNameTooLong']);
+  });
+});
+
+describe('generatePassword', () => {
+  it('makes different passwords that meet the default OpenMRS password policy', () => {
+    const passwords = Array.from({ length: 50 }, generatePassword);
+
+    expect(new Set(passwords).size).toBe(50);
+    passwords.forEach((password) => expect(password).toMatch(/^(?=.*[A-Z])(?=.*[a-z])(?=.*\d).{12}$/));
   });
 });

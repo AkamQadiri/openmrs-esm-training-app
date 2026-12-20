@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { InlineLoading, NumberInput, Toggle } from '@carbon/react';
+import { InlineLoading, InlineNotification, NumberInput, Toggle } from '@carbon/react';
 import { ErrorState, navigate, showSnackbar } from '@openmrs/esm-framework';
 import { SectionCard } from '../components';
+import { useCourseEnrollmentCount } from '../resources/analytics.resource';
 import { getErrorMessage } from '../utils/helpers';
+import { useTrainingAccess } from '../utils/training-access';
+import { useUnsavedChangesPrompt } from '../utils/unsaved-changes';
 import { type EditableCourse, saveCourse, useEditableCourse } from './authoring.resource';
 import EditorPage from './editor-page.component';
 import LocalizedTextInput from './localized-text-input.component';
@@ -35,12 +38,17 @@ const CourseForm: React.FC<CourseFormProps> = ({ course, onSaved }) => {
   const { t } = useTranslation();
   const [draft, setDraft] = useState<EditableCourse>(course ?? { names: {} });
   const [isSaving, setIsSaving] = useState(false);
-  const change = (changes: Partial<EditableCourse>) => setDraft((current) => ({ ...current, ...changes }));
+  const setHasUnsavedChanges = useUnsavedChangesPrompt();
+  const change = (changes: Partial<EditableCourse>) => {
+    setHasUnsavedChanges(true);
+    setDraft((current) => ({ ...current, ...changes }));
+  };
 
   const handleSave = async () => {
     setIsSaving(true);
     try {
       const { data } = await saveCourse(draft);
+      setHasUnsavedChanges(false);
       showSnackbar({ kind: 'success', isLowContrast: true, title: t('courseSaved', 'Course saved') });
       if (course) {
         onSaved();
@@ -67,6 +75,7 @@ const CourseForm: React.FC<CourseFormProps> = ({ course, onSaved }) => {
       onSave={handleSave}
       after={course && <ModuleList courseUuid={course.uuid} modules={course.modules ?? []} onChange={onSaved} />}
     >
+      {course?.published && <PublishedCourseNotice courseUuid={course.uuid} />}
       <SectionCard title={t('details', 'Details')} padded>
         <LocalizedTextInput
           id="course-name"
@@ -91,17 +100,51 @@ const CourseForm: React.FC<CourseFormProps> = ({ course, onSaved }) => {
             value={draft.estimatedMinutes ?? ''}
             onChange={(_, { value }) => change({ estimatedMinutes: value === '' ? null : Number(value) })}
           />
-          <Toggle
-            id="course-published"
-            labelText={t('published', 'Published')}
-            labelA={t('no', 'No')}
-            labelB={t('yes', 'Yes')}
-            toggled={draft.published ?? false}
-            onToggle={(published) => change({ published })}
-          />
+          {/* The server publishes only a course that has modules, which a new course gets after it is saved. A
+              course that is or is about to be published keeps the toggle, so that it can be switched off. */}
+          {(course?.modules?.length > 0 || course?.published || draft.published) && (
+            <Toggle
+              id="course-published"
+              labelText={t('status', 'Status')}
+              labelA={t('unpublished', 'Unpublished')}
+              labelB={t('published', 'Published')}
+              toggled={draft.published ?? false}
+              onToggle={(published) => change({ published })}
+            />
+          )}
         </div>
       </SectionCard>
     </EditorPage>
+  );
+};
+
+/** Tells that students see changes to a published course at once, and how many of them, for those who may know. */
+const PublishedCourseNotice: React.FC<{ courseUuid: string }> = ({ courseUuid }) => {
+  const { t } = useTranslation();
+  const { canViewAnalytics } = useTrainingAccess();
+  // Only analysts may list the enrollments of other users.
+  const { count } = useCourseEnrollmentCount(canViewAnalytics ? courseUuid : null);
+
+  return (
+    <InlineNotification
+      kind="info"
+      lowContrast
+      hideCloseButton
+      title={t('courseIsPublished', 'This course is published')}
+      subtitle={
+        count != null
+          ? t(
+              'publishedChangesVisibleToEnrolled',
+              'Students see changes to its lessons and exercises right away. {{count}} students are enrolled.',
+              {
+                count,
+                defaultValue_one:
+                  'Students see changes to its lessons and exercises right away. {{count}} student is enrolled.',
+              },
+            )
+          : t('publishedChangesVisible', 'Students see changes to its lessons and exercises right away.')
+      }
+    />
   );
 };
 

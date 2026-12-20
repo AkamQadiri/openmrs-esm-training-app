@@ -10,8 +10,8 @@ interface MatchingProps {
   content: MatchingContent;
   /** Receives the right item id matched to each left item id, or null until every left item is matched. */
   onResponseChange: (response: MatchingResponse | null) => void;
-  /** The answer the student submitted, shown once the exercise is finished. */
-  submittedResponse?: MatchingResponse;
+  /** The answer the student submitted last, which the inputs start from. */
+  initialResponse?: MatchingResponse;
   readOnly?: boolean;
 }
 
@@ -20,13 +20,13 @@ interface Position {
   y: number;
 }
 
-const Matching: React.FC<MatchingProps> = ({ content, onResponseChange, submittedResponse, readOnly = false }) => {
+const Matching: React.FC<MatchingProps> = ({ content, onResponseChange, initialResponse, readOnly = false }) => {
   const { t } = useTranslation();
   const language = useContentLanguage();
   const [matches, setMatches] = useState<MatchingResponse>(() =>
     // Matches with items removed from the exercise since the answer was submitted are left out.
     Object.fromEntries(
-      Object.entries(submittedResponse ?? {}).filter(
+      Object.entries(initialResponse ?? {}).filter(
         ([leftId, rightId]) =>
           content.leftItems.some((item) => item.id === leftId) &&
           content.rightItems.some((item) => item.id === rightId),
@@ -79,11 +79,21 @@ const Matching: React.FC<MatchingProps> = ({ content, onResponseChange, submitte
     return () => window.removeEventListener('resize', updatePositions);
   }, [updatePositions]);
 
+  const reportMatches = (newMatches: MatchingResponse) => {
+    const isComplete = Object.keys(newMatches).length === content.leftItems.length;
+    onResponseChange(isComplete ? newMatches : null);
+  };
+
+  // A retry starts from the last answer, which can be submitted again unchanged.
+  useEffect(() => {
+    reportMatches(matches);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const updateMatches = (newMatches: MatchingResponse) => {
     setMatches(newMatches);
     setSelectedLeft(null);
-    const isComplete = Object.keys(newMatches).length === content.leftItems.length;
-    onResponseChange(isComplete ? newMatches : null);
+    reportMatches(newMatches);
   };
 
   const handleLeftClick = (itemId: string) => {

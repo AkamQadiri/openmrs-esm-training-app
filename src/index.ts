@@ -23,6 +23,8 @@ export const trainingLink = getSyncLifecycle(TrainingLink, options);
 
 export const removeModuleModal = getAsyncLifecycle(() => import('./authoring/remove-module.modal'), options);
 
+export const unsavedChangesModal = getAsyncLifecycle(() => import('./components/unsaved-changes.modal'), options);
+
 // The links translate their key at runtime, so these comments are how the extractor finds them.
 // t('dashboard', 'Dashboard')
 export const dashboardLeftPanelLink = getSyncLifecycle(

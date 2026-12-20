@@ -13,8 +13,8 @@ import styles from './form-creation.scss';
 interface FormCreationProps {
   content: FormCreationContent;
   onResponseChange: (response: FormCreationResponse | null) => void;
-  /** The answer the student submitted, shown once the exercise is finished. */
-  submittedResponse?: FormCreationResponse;
+  /** The answer the student submitted last, which the inputs start from. */
+  initialResponse?: FormCreationResponse;
   readOnly?: boolean;
 }
 
@@ -22,7 +22,7 @@ interface FormCreationProps {
 const FormCreation: React.FC<FormCreationProps> = ({
   content,
   onResponseChange,
-  submittedResponse,
+  initialResponse,
   readOnly = false,
 }) => {
   const { t } = useTranslation();
@@ -192,11 +192,11 @@ const FormCreation: React.FC<FormCreationProps> = ({
             </li>
           </ol>
 
-          <h3>{t('howToGetFormUuid', 'How to get the UUID of the form')}</h3>
+          <h3>{t('howFormIsChecked', 'How your form is checked')}</h3>
           <p>
             {t(
-              'formUuidDescription',
-              'After saving the form, the UUID can be found in the Audit Details tab or in the URL when viewing the form details.',
+              'formCheckDescription',
+              'Check my work finds the form you created with the name above. If you gave it another name, enter its UUID instead, which the Audit Details tab of the form shows after you save it.',
             )}
           </p>
 
@@ -221,10 +221,9 @@ const FormCreation: React.FC<FormCreationProps> = ({
 
       <UuidInput
         id="form-uuid-input"
-        labelText={t('formUuid', 'Form UUID')}
-        placeholder={t('enterFormUuid', 'Enter form UUID')}
-        initialValue={submittedResponse?.formUuid}
-        onChange={(uuid) => onResponseChange(uuid ? { formUuid: uuid } : null)}
+        labelText={t('formUuidOptional', 'Or enter the UUID of your form')}
+        initialValue={initialResponse?.formUuid}
+        onChange={(uuid) => onResponseChange(uuid === null ? null : uuid ? { formUuid: uuid } : {})}
         readOnly={readOnly}
       />
     </>

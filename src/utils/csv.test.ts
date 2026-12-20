@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodeCSV } from './csv-parser';
+import { decodeCSV } from './csv';
 
 describe('decodeCSV', () => {
   it('decodes files Excel saved in Windows-1252 as well as UTF-8', () => {

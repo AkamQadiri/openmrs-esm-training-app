@@ -2,6 +2,7 @@ import React from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { showModal } from '@openmrs/esm-framework';
 import { createStudent } from '../resources/user.resource';
 import BulkStudentCreation from './bulk-student-creation.component';
 
@@ -9,11 +10,32 @@ vi.mock('../resources/user.resource', () => ({ createStudent: vi.fn() }));
 
 const csv = [
   'username,givenName,familyName,gender,password',
-  'amina,Amina,Okafor,F,secret1',
-  'taken,Taken,User,M,secret2',
-  ',Missing,Username,F,secret3',
-  'AMINA,Amina,Again,F,secret4',
+  'amina,Amina,Okafor,F,Secret123',
+  'taken,Taken,User,M,Secret223',
+  ',Missing,Username,F,Secret323',
+  'AMINA,Amina,Again,F,Secret423',
 ].join('\n');
+
+/** Starts a navigation to another page as single-spa announces it, and returns the function that can hold it. */
+function navigateAway() {
+  const cancelNavigation = vi.fn();
+  window.dispatchEvent(
+    new CustomEvent('single-spa:before-routing-event', {
+      detail: {
+        oldUrl: 'http://localhost/openmrs/spa/training/students/create',
+        newUrl: 'http://localhost/openmrs/spa/training/courses',
+        cancelNavigation,
+      },
+    }),
+  );
+  return cancelNavigation;
+}
+
+function closeTab() {
+  const event = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+}
 
 describe('BulkStudentCreation', () => {
   it('creates only the rows that are ready and reports each by its row in the file', async () => {
@@ -51,6 +73,125 @@ describe('BulkStudentCreation', () => {
     expect(results.map((row) => within(row).getAllByRole('cell')[0].textContent)).toEqual(['2', '3']);
     expect(results[0]).toHaveTextContent('Created');
     expect(results[1]).toHaveTextContent('FailedtakenTakenUserMUsername taken is already in use.');
+  });
+
+  it('generates a password for a row without one and shows it only in the results', async () => {
+    const user = userEvent.setup();
+    vi.mocked(createStudent).mockResolvedValue(undefined);
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:passwords');
+    render(<BulkStudentCreation />);
+
+    await user.upload(
+      screen.getByLabelText(/Drag and drop a CSV file/),
+      new File(['username,givenName,gender,password\njdoe,Jane,F,\nasmith,Alex,M,Secret123'], 'class.csv', {
+        type: 'text/csv',
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: /Create/ }));
+
+    const [[, generated], [, given]] = vi.mocked(createStudent).mock.calls;
+    expect(generated).toMatch(/^(?=.*[A-Z])(?=.*[a-z])(?=.*\d).{12}$/);
+    expect(given).toBe('Secret123');
+    const results = within(await screen.findByRole('table', { name: 'class.csv' }))
+      .getAllByRole('row')
+      .slice(1);
+    expect(results[0]).toHaveTextContent(generated);
+    expect(results[1]).not.toHaveTextContent('Secret123');
+
+    await user.click(screen.getByRole('button', { name: /Download passwords/ }));
+
+    expect(await (createObjectURL.mock.calls[0][0] as Blob).text()).toBe(`username,password\njdoe,${generated}\n`);
+  });
+
+  it('asks before the manager leaves the generated passwords without downloading them', async () => {
+    const user = userEvent.setup();
+    vi.mocked(createStudent).mockResolvedValue(undefined);
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:passwords');
+    render(<BulkStudentCreation />);
+
+    await user.upload(
+      screen.getByLabelText(/Drag and drop a CSV file/),
+      new File(['username,givenName,gender\njdoe,Jane,F'], 'class.csv', { type: 'text/csv' }),
+    );
+    await user.click(screen.getByRole('button', { name: /Create/ }));
+    await screen.findByRole('button', { name: /Download passwords/ });
+
+    const cancelNavigation = navigateAway();
+    expect(cancelNavigation).toHaveBeenCalled();
+    expect(vi.mocked(showModal).mock.lastCall[1]).toMatchObject({ title: 'Leave without the passwords?' });
+    expect(closeTab()).toBe(true);
+
+    await user.click(screen.getByRole('button', { name: /Download passwords/ }));
+
+    expect(closeTab()).toBe(false);
+  });
+
+  it('asks before the manager leaves while students with generated passwords are being created', async () => {
+    const user = userEvent.setup();
+    let finishCreating: () => void;
+    vi.mocked(createStudent).mockReturnValue(new Promise((resolve) => (finishCreating = () => resolve(undefined))));
+    render(<BulkStudentCreation />);
+
+    await user.upload(
+      screen.getByLabelText(/Drag and drop a CSV file/),
+      new File(['username,givenName,gender\njdoe,Jane,F'], 'class.csv', { type: 'text/csv' }),
+    );
+    await user.click(screen.getByRole('button', { name: /Create/ }));
+
+    expect(navigateAway()).toHaveBeenCalled();
+    expect(vi.mocked(showModal).mock.lastCall[1]).toMatchObject({ title: 'Leave without the passwords?' });
+
+    finishCreating();
+    await user.click(await screen.findByRole('button', { name: /Download passwords/ }));
+
+    expect(closeTab()).toBe(false);
+  });
+
+  it('stops creating students once the manager has left the page', async () => {
+    const user = userEvent.setup();
+    let finishCreating: () => void;
+    vi.mocked(createStudent).mockReset();
+    vi.mocked(createStudent).mockReturnValue(new Promise((resolve) => (finishCreating = () => resolve(undefined))));
+    const { unmount } = render(<BulkStudentCreation />);
+
+    await user.upload(
+      screen.getByLabelText(/Drag and drop a CSV file/),
+      new File(['username,givenName,gender\njdoe,Jane,F\nasmith,Alex,M'], 'class.csv', { type: 'text/csv' }),
+    );
+    await user.click(screen.getByRole('button', { name: /Create/ }));
+    unmount();
+    finishCreating();
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(createStudent).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks before Create more students leaves the generated passwords without downloading them', async () => {
+    const user = userEvent.setup();
+    vi.mocked(createStudent).mockResolvedValue(undefined);
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:passwords');
+    render(<BulkStudentCreation />);
+
+    await user.upload(
+      screen.getByLabelText(/Drag and drop a CSV file/),
+      new File(['username,givenName,gender\njdoe,Jane,F'], 'class.csv', { type: 'text/csv' }),
+    );
+    await user.click(screen.getByRole('button', { name: /Create/ }));
+    await screen.findByRole('button', { name: /Download passwords/ });
+
+    vi.mocked(showModal).mockClear();
+    await user.click(screen.getByRole('button', { name: 'Create more students' }));
+    const [, props, onClose] = vi.mocked(showModal).mock.lastCall;
+    expect(props).toMatchObject({ title: 'Leave without the passwords?' });
+    onClose();
+    expect(await screen.findByRole('button', { name: /Download passwords/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Download passwords/ }));
+    vi.mocked(showModal).mockClear();
+    await user.click(screen.getByRole('button', { name: 'Create more students' }));
+
+    expect(showModal).not.toHaveBeenCalled();
+    expect(await screen.findByLabelText(/Drag and drop a CSV file/)).toBeInTheDocument();
   });
 
   it('shows each value as the file has it', async () => {

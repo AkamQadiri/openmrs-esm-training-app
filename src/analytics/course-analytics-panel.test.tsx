@@ -1,12 +1,16 @@
 import React from 'react';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { useCourseAnalytics, useCourseStudents } from '../resources/analytics.resource';
 import { useAllCourses } from '../resources/course.resource';
-import { type CourseAnalytics } from '../types';
+import { type Course, type CourseAnalytics } from '../types';
 import CourseAnalyticsPanel from './course-analytics-panel.component';
 
-vi.mock('../resources/analytics.resource', () => ({ useCourseAnalytics: vi.fn(), useCourseStudents: vi.fn() }));
+vi.mock('../resources/analytics.resource', () => ({
+  useCourseAnalytics: vi.fn(),
+  useCourseStudents: vi.fn(),
+}));
 vi.mock('../resources/course.resource', () => ({ useAllCourses: vi.fn() }));
 
 const courseAnalytics: CourseAnalytics = {
@@ -57,11 +61,10 @@ const courseAnalytics: CourseAnalytics = {
   },
 };
 
-function showPanel() {
-  vi.mocked(useAllCourses).mockReturnValue({
-    courses: [{ uuid: 'course-uuid', name: 'Registering patients' }],
-    isLoading: false,
-  } as ReturnType<typeof useAllCourses>);
+function mockAnalytics(
+  courses: Array<Course> = [{ uuid: 'course-uuid', name: 'Registering patients', published: true }],
+) {
+  vi.mocked(useAllCourses).mockReturnValue({ courses, isLoading: false } as ReturnType<typeof useAllCourses>);
   vi.mocked(useCourseAnalytics).mockReturnValue({ courseAnalytics, isLoading: false } as ReturnType<
     typeof useCourseAnalytics
   >);
@@ -74,9 +77,17 @@ function showPanel() {
         dateEnrolled: '2025-02-01T10:00:00.000+0000',
       },
     ],
+    totalCount: 1,
+    currentPage: 1,
+    goTo: vi.fn(),
     isLoading: false,
-  } as ReturnType<typeof useCourseStudents>);
-  render(<CourseAnalyticsPanel />);
+  } as unknown as ReturnType<typeof useCourseStudents>);
+}
+
+function showPanel(onSelectStudent = vi.fn()) {
+  mockAnalytics();
+  render(<CourseAnalyticsPanel onSelectStudent={onSelectStudent} />);
+  return onSelectStudent;
 }
 
 describe('CourseAnalyticsPanel', () => {
@@ -103,5 +114,29 @@ describe('CourseAnalyticsPanel', () => {
 
     expect(screen.getByText('45.2%')).toBeInTheDocument();
     expect(screen.getByText('5.0 / 5')).toBeInTheDocument();
+  });
+
+  it('searches the students of the course on the server', async () => {
+    const user = userEvent.setup();
+    showPanel();
+
+    await user.type(screen.getByRole('searchbox', { name: 'Search students' }), 'nadia r');
+
+    expect(useCourseStudents).toHaveBeenLastCalledWith('course-uuid', 'nadia r', 10);
+  });
+
+  it('lists the published courses first, apart from the unpublished ones', () => {
+    mockAnalytics([
+      { uuid: 'draft', name: 'Registering patients', published: false },
+      { uuid: 'live', name: 'Registering patients', published: true },
+    ]);
+    render(<CourseAnalyticsPanel onSelectStudent={vi.fn()} />);
+
+    const select = screen.getByRole('combobox', { name: 'Select course' }) as HTMLSelectElement;
+    expect(select.value).toBe('live');
+    const [published, unpublished] = within(select).getAllByRole('group');
+    expect(published).toHaveAttribute('label', 'Published');
+    expect(unpublished).toHaveAttribute('label', 'Unpublished');
+    expect(useCourseAnalytics).toHaveBeenLastCalledWith('live');
   });
 });

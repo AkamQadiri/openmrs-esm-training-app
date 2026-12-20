@@ -1,7 +1,8 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useSession } from '@openmrs/esm-framework';
 import { startExerciseAttempt, submitExerciseAttempt, useExerciseAttempts } from '../../../resources/attempt.resource';
 import { useExercise } from '../../../resources/exercise.resource';
 import { type CourseEnrollment, type Exercise, type ExerciseAttempt } from '../../../types';
@@ -52,6 +53,11 @@ function gradeNextSubmission(fields: Partial<ExerciseAttempt>) {
   });
 }
 
+/** The text of what has the focus, which the result takes after a submission. */
+function focusedText() {
+  return document.activeElement.textContent;
+}
+
 function showExerciseViewer(mutateEnrollment = vi.fn()) {
   render(<ExerciseViewer exerciseUuid={exercise.uuid} enrollment={enrollment} mutateEnrollment={mutateEnrollment} />);
   return mutateEnrollment;
@@ -59,6 +65,7 @@ function showExerciseViewer(mutateEnrollment = vi.fn()) {
 
 describe('ExerciseViewer', () => {
   beforeEach(() => {
+    vi.mocked(useSession).mockReturnValue({ user: { username: 'student' } } as ReturnType<typeof useSession>);
     mockUseExercise.mockReturnValue({ exercise, isLoading: false } as ReturnType<typeof useExercise>);
     savedAttempts = [];
     mockUseExerciseAttempts.mockImplementation(
@@ -91,6 +98,8 @@ describe('ExerciseViewer', () => {
     expect(mutateEnrollment).toHaveBeenCalled();
     expect(screen.getByText('Well done')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument();
+    // The focus goes from the submit button, which is gone, to the result, so that a screen reader reads it.
+    expect(focusedText()).toContain('Well done');
     expect(screen.queryByText('No attempts left')).not.toBeInTheDocument();
   });
 
@@ -136,9 +145,22 @@ describe('ExerciseViewer', () => {
 
     expect(mutateEnrollment).not.toHaveBeenCalled();
     expect(screen.getByText('Not quite')).toBeInTheDocument();
+    expect(focusedText()).toContain('Not quite');
     expect(screen.getByText('Check the license.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retry exercise' })).toBeInTheDocument();
     expect(screen.queryByText('No attempts left')).not.toBeInTheDocument();
+  });
+
+  it('says that the answer is wrong when the exercise has no feedback for it', async () => {
+    const user = userEvent.setup();
+    gradeNextSubmission({ correct: false, allowRetry: true });
+    showExerciseViewer();
+
+    await user.click(screen.getByRole('button', { name: 'Start exercise' }));
+    await user.click(screen.getByRole('radio', { name: 'False' }));
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+
+    expect(focusedText()).toContain('Wrong answer');
   });
 
   it('ends the exercise after a wrong answer when no retry is allowed', async () => {
@@ -155,6 +177,238 @@ describe('ExerciseViewer', () => {
     expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retry exercise' })).not.toBeInTheDocument();
     expect(screen.getByText('No attempts left')).toBeInTheDocument();
+  });
+
+  it('moves the focus to the exercise when it starts, since the start button is gone', async () => {
+    const user = userEvent.setup();
+    showExerciseViewer();
+
+    await user.click(screen.getByRole('button', { name: 'Start exercise' }));
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Open source' })).toHaveFocus();
+  });
+
+  it('says that an exercise without retries allows one attempt before it starts', async () => {
+    const user = userEvent.setup();
+    mockUseExercise.mockReturnValue({ exercise: { ...exercise, allowRetry: false }, isLoading: false } as ReturnType<
+      typeof useExercise
+    >);
+    showExerciseViewer();
+
+    expect(screen.getByText('This exercise allows one attempt.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Start exercise' }));
+    expect(screen.queryByText('This exercise allows one attempt.')).not.toBeInTheDocument();
+  });
+
+  it('does not mention attempts for an exercise that allows retries', () => {
+    mockUseExercise.mockReturnValue({ exercise: { ...exercise, allowRetry: true }, isLoading: false } as ReturnType<
+      typeof useExercise
+    >);
+    showExerciseViewer();
+
+    expect(screen.queryByText('This exercise allows one attempt.')).not.toBeInTheDocument();
+  });
+
+  it('keeps the wrong answer in view, unchangeable, and retries from it', async () => {
+    const user = userEvent.setup();
+    gradeNextSubmission({ correct: false, allowRetry: true, correctAnswer: null, response: { answer: false } });
+    showExerciseViewer();
+
+    await user.click(screen.getByRole('button', { name: 'Start exercise' }));
+    await user.click(screen.getByRole('radio', { name: 'False' }));
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+
+    expect(screen.getByRole('heading', { name: 'OpenMRS is open source.' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'False' })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: 'True' }));
+    expect(screen.getByRole('radio', { name: 'False' })).toBeChecked();
+    expect(screen.getByText('Wrong answer')).toBeInTheDocument();
+    expect(screen.queryByText('The correct answer')).not.toBeInTheDocument();
+
+    mockStartExerciseAttempt.mockImplementation(async () => {
+      savedAttempts = [attempt({ uuid: 'second-attempt-uuid' }), ...savedAttempts];
+      return { data: savedAttempts[0] } as Awaited<ReturnType<typeof startExerciseAttempt>>;
+    });
+    await user.click(screen.getByRole('button', { name: 'Retry exercise' }));
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Open source' })).toHaveFocus();
+    expect(screen.getByRole('radio', { name: 'False' })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(mockSubmitExerciseAttempt).toHaveBeenLastCalledWith('enrollment-uuid', 'second-attempt-uuid', {
+      answer: false,
+    });
+  });
+
+  it('submits the changes made to an answer that a retry started from', async () => {
+    const user = userEvent.setup();
+    mockUseExercise.mockReturnValue({
+      exercise: {
+        ...exercise,
+        exerciseType: 'ORDERING',
+        content: {
+          items: [
+            { id: '1', text: { en: 'Start a visit' } },
+            { id: '2', text: { en: 'Fill in a form' } },
+            { id: '3', text: { en: 'End the visit' } },
+          ],
+        },
+      } as Exercise,
+      isLoading: false,
+    } as ReturnType<typeof useExercise>);
+    savedAttempts = [
+      attempt({ status: 'COMPLETED', correct: false, allowRetry: true, response: { order: ['1', '3', '2'] } }),
+    ];
+    mockStartExerciseAttempt.mockImplementation(async () => {
+      savedAttempts = [attempt({ uuid: 'second-attempt-uuid' }), ...savedAttempts];
+      return { data: savedAttempts[0] } as Awaited<ReturnType<typeof startExerciseAttempt>>;
+    });
+    gradeNextSubmission({ uuid: 'second-attempt-uuid', correct: true });
+    showExerciseViewer();
+
+    await user.click(screen.getByRole('button', { name: 'Retry exercise' }));
+    // The i18n mock leaves the item out of the name, so the third button moves the third item.
+    await user.click(screen.getAllByRole('button', { name: 'Move {{item}} up' })[2]);
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+
+    expect(mockSubmitExerciseAttempt).toHaveBeenLastCalledWith('enrollment-uuid', 'second-attempt-uuid', {
+      order: ['1', '2', '3'],
+    });
+  });
+
+  it('starts the retry of a practical task without the uuid of the concept graded last time', async () => {
+    const user = userEvent.setup();
+    mockUseExercise.mockReturnValue({
+      exercise: {
+        ...exercise,
+        exerciseType: 'CONCEPT_CREATION',
+        content: { requirements: { name: { primary: { en: 'Weight' } } } },
+      } as Exercise,
+      isLoading: false,
+    } as ReturnType<typeof useExercise>);
+    const gradedUuid = '5089aaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    savedAttempts = [
+      attempt({ status: 'COMPLETED', correct: false, allowRetry: true, response: { conceptUuid: gradedUuid } }),
+    ];
+    mockStartExerciseAttempt.mockImplementation(async () => {
+      savedAttempts = [attempt({ uuid: 'second-attempt-uuid' }), ...savedAttempts];
+      return { data: savedAttempts[0] } as Awaited<ReturnType<typeof startExerciseAttempt>>;
+    });
+    gradeNextSubmission({ uuid: 'second-attempt-uuid', correct: true });
+    showExerciseViewer();
+
+    expect(screen.getByRole('textbox', { name: 'Or enter the UUID of your concept' })).toHaveValue(gradedUuid);
+    await user.click(screen.getByRole('button', { name: 'Retry exercise' }));
+    expect(screen.getByRole('textbox', { name: 'Or enter the UUID of your concept' })).toHaveValue('');
+    await user.click(screen.getByRole('button', { name: 'Check my work' }));
+
+    expect(mockSubmitExerciseAttempt).toHaveBeenLastCalledWith('enrollment-uuid', 'second-attempt-uuid', {});
+  });
+
+  it('shows the uuid of the concept that was found by its name once the attempt is graded', async () => {
+    const user = userEvent.setup();
+    mockUseExercise.mockReturnValue({
+      exercise: {
+        ...exercise,
+        exerciseType: 'CONCEPT_CREATION',
+        content: { requirements: { name: { primary: { en: 'Weight' } } } },
+      } as Exercise,
+      isLoading: false,
+    } as ReturnType<typeof useExercise>);
+    const foundUuid = '5089aaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    gradeNextSubmission({ correct: true, response: { conceptUuid: foundUuid } });
+    const { rerender } = render(
+      <ExerciseViewer exerciseUuid={exercise.uuid} enrollment={enrollment} mutateEnrollment={vi.fn()} />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Start exercise' }));
+    rerender(<ExerciseViewer exerciseUuid={exercise.uuid} enrollment={enrollment} mutateEnrollment={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'Check my work' }));
+    rerender(<ExerciseViewer exerciseUuid={exercise.uuid} enrollment={enrollment} mutateEnrollment={vi.fn()} />);
+
+    expect(screen.getByRole('textbox', { name: 'Or enter the UUID of your concept' })).toHaveValue(foundUuid);
+  });
+
+  it('shows the correct answer once no attempts are left', async () => {
+    const user = userEvent.setup();
+    gradeNextSubmission({ correct: false, allowRetry: false, correctAnswer: { answer: true } });
+    showExerciseViewer();
+
+    await user.click(screen.getByRole('button', { name: 'Start exercise' }));
+    await user.click(screen.getByRole('radio', { name: 'False' }));
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+
+    const correctAnswer = screen
+      .getAllByRole('status')
+      .find((notification) => within(notification).queryByText('The correct answer'));
+    expect(correctAnswer).toHaveTextContent('True');
+  });
+
+  it('shows nothing about the correct answer while the server withholds it', () => {
+    savedAttempts = [
+      attempt({
+        status: 'COMPLETED',
+        correct: false,
+        allowRetry: false,
+        correctAnswer: null,
+        response: { answer: false },
+      }),
+    ];
+    showExerciseViewer();
+
+    expect(screen.getByText('No attempts left')).toBeInTheDocument();
+    expect(screen.queryByText('The correct answer')).not.toBeInTheDocument();
+  });
+
+  it('checks a practical exercise without a uuid, but not with an invalid one', async () => {
+    const user = userEvent.setup();
+    mockUseExercise.mockReturnValue({
+      exercise: {
+        uuid: exercise.uuid,
+        name: 'Create a concept',
+        exerciseType: 'CONCEPT_CREATION',
+        content: { requirements: { name: { primary: { en: 'Weight' } } } },
+      } as Exercise,
+      isLoading: false,
+    } as ReturnType<typeof useExercise>);
+    gradeNextSubmission({ correct: true, allowRetry: false });
+    showExerciseViewer();
+
+    await user.click(screen.getByRole('button', { name: 'Start exercise' }));
+    const uuidInput = screen.getByRole('textbox', { name: 'Or enter the UUID of your concept' });
+    await user.type(uuidInput, 'not a uuid');
+    expect(screen.getByRole('button', { name: 'Check my work' })).toBeDisabled();
+
+    await user.clear(uuidInput);
+    await user.click(screen.getByRole('button', { name: 'Check my work' }));
+    expect(mockSubmitExerciseAttempt).toHaveBeenLastCalledWith('enrollment-uuid', 'attempt-uuid', {});
+  });
+
+  it('sends the uuid of a practical exercise when the student enters one', async () => {
+    const user = userEvent.setup();
+    mockUseExercise.mockReturnValue({
+      exercise: {
+        uuid: exercise.uuid,
+        name: 'Create a form',
+        exerciseType: 'FORM_CREATION',
+        content: {
+          requirements: { name: { en: 'Vitals' }, description: {}, version: '1.0', encounterType: 'Vitals', pages: [] },
+        },
+      } as Exercise,
+      isLoading: false,
+    } as ReturnType<typeof useExercise>);
+    gradeNextSubmission({ correct: true, allowRetry: false });
+    showExerciseViewer();
+
+    await user.click(screen.getByRole('button', { name: 'Start exercise' }));
+    await user.type(
+      screen.getByRole('textbox', { name: 'Or enter the UUID of your form' }),
+      '3F1A2B4C-0000-4000-8000-000000000001',
+    );
+    await user.click(screen.getByRole('button', { name: 'Check my work' }));
+
+    expect(mockSubmitExerciseAttempt).toHaveBeenLastCalledWith('enrollment-uuid', 'attempt-uuid', {
+      formUuid: '3f1a2b4c-0000-4000-8000-000000000001',
+    });
   });
 
   it('shows the result of an exercise the student finished earlier instead of offering to start it', () => {

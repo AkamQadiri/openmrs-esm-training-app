@@ -1,14 +1,15 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PageHeader, showSnackbar, useConfig } from '@openmrs/esm-framework';
 import { AddStudentsPictogram } from '../components';
 import { type Config } from '../config-schema';
 import { createStudent } from '../resources/user.resource';
 import { type CheckedStudentRow, type StudentCreationResult } from '../types';
-import { decodeCSV } from '../utils/csv-parser';
+import { decodeCSV } from '../utils/csv';
 import { getErrorMessage } from '../utils/helpers';
-import { parseStudentCSV, validateStudents } from '../utils/student-csv';
-import CreationResults from './creation-results.component';
+import { generatePassword, parseStudentCSV, validateStudents } from '../utils/student-csv';
+import { useUnsavedChangesPrompt } from '../utils/unsaved-changes';
+import CreationResults, { getPasswordsLeavePrompt } from './creation-results.component';
 import CsvUpload from './csv-upload.component';
 import StudentReview from './student-review.component';
 import styles from './bulk-student-creation.scss';
@@ -25,6 +26,16 @@ const BulkStudentCreation: React.FC = () => {
   const [file, setFile] = useState<StudentFile | null>(null);
   const [sentCount, setSentCount] = useState<number | null>(null);
   const [results, setResults] = useState<StudentCreationResult[] | null>(null);
+  // The results guard the passwords once they show; until then, leaving loses those of the students created so far.
+  const setCreatingWithPasswords = useUnsavedChangesPrompt(getPasswordsLeavePrompt(t));
+  // Students created after the manager left would get passwords that nobody sees.
+  const hasLeft = useRef(false);
+  useEffect(() => {
+    hasLeft.current = false;
+    return () => {
+      hasLeft.current = true;
+    };
+  }, []);
 
   const readFile = async (selected: File | undefined) => {
     if (!selected?.name.toLowerCase().endsWith('.csv')) {
@@ -58,21 +69,22 @@ const BulkStudentCreation: React.FC = () => {
       return;
     }
 
-    setFile({ name: selected.name, rows: validateStudents(students, Boolean(config.defaultStudentPassword), t) });
+    setFile({ name: selected.name, rows: validateStudents(students, t) });
   };
 
   const createStudents = async () => {
     const readyRows = file.rows.filter((row) => row.errors.length === 0);
     const sent: StudentCreationResult[] = [];
     setSentCount(0);
+    setCreatingWithPasswords(readyRows.some(({ student }) => !student.password));
     for (const { row, student } of readyRows) {
+      if (hasLeft.current) {
+        return;
+      }
+      const generatedPassword = student.password ? undefined : generatePassword();
       try {
-        await createStudent(
-          student,
-          student.password || config.defaultStudentPassword,
-          config.defaultStudentLocationUuid,
-        );
-        sent.push({ row, student });
+        await createStudent(student, student.password || generatedPassword, config.defaultStudentLocationUuid);
+        sent.push({ row, student, generatedPassword });
       } catch (error) {
         sent.push({
           row,
@@ -82,6 +94,7 @@ const BulkStudentCreation: React.FC = () => {
       }
       setSentCount(sent.length);
     }
+    setCreatingWithPasswords(false);
     setResults(sent);
     setSentCount(null);
   };
@@ -93,9 +106,9 @@ const BulkStudentCreation: React.FC = () => {
 
   return (
     <article className={styles.bulkCreationContainer}>
-      <PageHeader title={t('bulkStudentCreation', 'Bulk student creation')} illustration={<AddStudentsPictogram />} />
+      <PageHeader title={t('bulkCreateStudents', 'Bulk create students')} illustration={<AddStudentsPictogram />} />
 
-      {!file && <CsvUpload defaultPassword={config.defaultStudentPassword} onFileSelected={readFile} />}
+      {!file && <CsvUpload onFileSelected={readFile} />}
 
       {file && !results && (
         <StudentReview

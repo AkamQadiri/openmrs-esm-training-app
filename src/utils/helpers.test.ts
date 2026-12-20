@@ -3,6 +3,7 @@ import { formatDuration } from '@openmrs/esm-framework';
 import { type TFunction } from 'i18next';
 import { type CourseModule } from '../types';
 import {
+  formatFileSize,
   formatMinutes,
   getErrorMessage,
   getLocalizedText,
@@ -37,15 +38,20 @@ describe('formatMinutes', () => {
     vi.mocked(formatDuration).mockReturnValue('formatted');
 
     expect(formatMinutes(45)).toBe('formatted');
-    expect(formatDuration).toHaveBeenLastCalledWith({ hours: 0, minutes: 45, seconds: 0 }, { style: 'short' });
+    expect(formatDuration).toHaveBeenLastCalledWith({ minutes: 45 }, { style: 'short' });
     formatMinutes(120);
-    expect(formatDuration).toHaveBeenLastCalledWith({ hours: 2, minutes: 0, seconds: 0 }, { style: 'short' });
+    expect(formatDuration).toHaveBeenLastCalledWith({ hours: 2 }, { style: 'short' });
     formatMinutes(95);
-    expect(formatDuration).toHaveBeenLastCalledWith({ hours: 1, minutes: 35, seconds: 0 }, { style: 'short' });
+    expect(formatDuration).toHaveBeenLastCalledWith({ hours: 1, minutes: 35 }, { style: 'short' });
     formatMinutes(2.5);
-    expect(formatDuration).toHaveBeenLastCalledWith({ hours: 0, minutes: 2, seconds: 30 }, { style: 'short' });
-    formatMinutes(0);
-    expect(formatDuration).toHaveBeenLastCalledWith({ minutes: 0 }, { style: 'short', minutesDisplay: 'always' });
+    expect(formatDuration).toHaveBeenLastCalledWith({ minutes: 2, seconds: 30 }, { style: 'short' });
+  });
+
+  it('gives a time under a minute in seconds alone', () => {
+    formatMinutes(0.1);
+    expect(formatDuration).toHaveBeenLastCalledWith({ seconds: 6 }, { style: 'short' });
+    formatMinutes(0.001);
+    expect(formatDuration).toHaveBeenLastCalledWith({ seconds: 0 }, { style: 'short', secondsDisplay: 'always' });
   });
 });
 
@@ -183,5 +189,19 @@ describe('getResumeModule', () => {
     // m1 was added after the student completed m0 and opened m2.
     const completed = new Set(['m0', 'm2']);
     expect(getResumeModule(modules, { lastAccessedModule: { uuid: 'm2' } }, completed, completed)).toBe(modules[1]);
+  });
+});
+
+describe('formatFileSize', () => {
+  it('uses the largest unit the size has at least one of', () => {
+    expect(formatFileSize(999)).toBe('999 bytes');
+    expect(formatFileSize(1)).toBe('1 byte');
+    expect(formatFileSize(2_400_000)).toBe('2.4 MB');
+  });
+
+  it('moves to the next unit when the rounded size reaches 1,000', () => {
+    expect(formatFileSize(999_949)).toBe('999.9 kB');
+    expect(formatFileSize(999_950)).toBe('1 MB');
+    expect(formatFileSize(999_999)).toBe('1 MB');
   });
 });

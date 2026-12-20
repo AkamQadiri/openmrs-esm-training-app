@@ -5,6 +5,7 @@ import { InlineNotification, UnorderedList, OrderedList, ListItem } from '@carbo
 import { DataTableWrapper } from '../../../components';
 import { type ContentBlock, type LocalizedText } from '../../../types';
 import { getLocalizedText, getMediaUrl } from '../../../utils/helpers';
+import FileBlock from './file-block.component';
 import styles from './lesson-content-block.scss';
 
 interface LessonContentBlockProps {
@@ -71,13 +72,39 @@ const LessonContentBlock: React.FC<LessonContentBlockProps> = ({ block }) => {
       }
       return (
         <figure className={styles.contentFigure}>
-          <video controls className={styles.contentVideo}>
+          <video controls className={styles.contentVideo} aria-label={localize(caption) || t('video', 'Video')}>
             <source src={src} />
             {t('videoNotSupported', 'Your browser does not support the video tag')}
           </video>
           {caption && <figcaption className={styles.contentCaption}>{localize(caption)}</figcaption>}
         </figure>
       );
+    }
+
+    case 'audio': {
+      const { caption } = block.properties ?? {};
+      const src = getMediaUrl(block.properties ?? {});
+      if (!src) {
+        return null;
+      }
+      return (
+        <figure className={styles.contentFigure}>
+          <audio
+            controls
+            src={src}
+            className={styles.contentAudio}
+            aria-label={localize(caption) || t('audio', 'Audio')}
+          >
+            {t('audioNotSupported', 'Your browser does not support the audio tag')}
+          </audio>
+          {caption && <figcaption className={styles.contentCaption}>{localize(caption)}</figcaption>}
+        </figure>
+      );
+    }
+
+    case 'file': {
+      const { uuid, title } = block.properties ?? {};
+      return uuid ? <FileBlock uuid={uuid} title={localize(title)} /> : null;
     }
 
     case 'table': {

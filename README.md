@@ -7,13 +7,13 @@ OpenMRS 3.x microfrontend for managing and delivering training courses.
 The Training App is a learning module for OpenMRS, featuring:
 
 * **Courses**: Lessons and exercises in order, some of them optional. A module opens once the required modules before it are completed. Students rate a course and leave a comment when they finish it
-* **Lessons**: Headings, paragraphs, lists, alerts, images, videos and tables
-* **Exercises**: Multiple choice, true/false, fill-in-blank, matching, ordering, concept creation, and form creation exercises
-* **Course Editor**: Create courses as drafts and publish them, and write their lessons and exercises in every language the server allows, with a preview of each as students see it
+* **Lessons**: Headings, paragraphs, lists, alerts, images, videos, audio, PDF files that students open or download, and tables
+* **Exercises**: Multiple choice, true/false, fill-in-blank, matching, ordering, concept creation, and form creation exercises. A wrong answer stays on screen with the feedback, a retry starts from it (except a concept or form creation retry, which finds the student's work by name again), and the correct answer is shown once no attempts are left. An exercise that allows one attempt says so before it starts. Check my work grades a concept or form creation exercise against the concept or form the student created with the required name, or the one whose UUID they enter
+* **Course Editor**: Create unpublished courses and publish them, and write their lessons and exercises in every language the server allows, with a preview of each as students see it. The editors ask before a page with unsaved changes is left, and the editor of a published course says that students see changes right away
 * **Course Import and Export**: Download a course as a ZIP archive and import it on another server
 * **Progress Tracking**: A dashboard where students continue the course they worked on last and see their progress
-* **Analytics Dashboard**: Enrollments, completion rates, statistics for each module, feedback and the students of each course, and the progress of each user
-* **Bulk Student Creation**: Create students from a CSV file, after a review that shows which rows need fixes
+* **Analytics Dashboard**: Enrollments, completion rates, statistics for each module, feedback and the students of each course, in pages that can be searched by name or username, and the progress of each student, found by name or username
+* **Bulk Student Creation**: Create students from a CSV file, after a review that shows which rows need fixes. A student whose row has no password gets a random one, which the results show once and offer as a CSV download; the page asks before it is left while they are not downloaded. Passwords given in the file must meet the default OpenMRS password policy. Gender is M, F, O or U
 
 ## Getting Started
 
@@ -64,13 +64,11 @@ The app supports the following configuration options:
 ```json
 {
   "@openmrs/esm-training-app": {
-    "defaultStudentPassword": "",
     "defaultStudentLocationUuid": "44c3efb0-2583-4c80-a79e-1f756a03c0a1"
   }
 }
 ```
 
-- `defaultStudentPassword`: the password for bulk created students whose CSV row has none. It is empty by default, so every row needs a password until you set one.
 - `defaultStudentLocationUuid`: the uuid of the location set as the default location of bulk created students, such as Outpatient Clinic in the reference application's demo data. Optional; leave it out to set none.
 
 The backend module sets the size and types of media uploads, through the `training.media.maxFileSize` and `training.media.allowedMimeTypes` global properties.
@@ -82,6 +80,8 @@ Requires the OpenMRS Training backend module (version 1.0.0 or later) and the RE
 ```
 https://github.com/akamqadiri/openmrs-module-training
 ```
+
+The backend module's README lists its known limitations.
 
 ## Deployment
 

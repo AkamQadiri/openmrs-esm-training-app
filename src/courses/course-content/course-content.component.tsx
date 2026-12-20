@@ -3,10 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { Navigate, useParams } from 'react-router-dom';
 import { InlineNotification, SkeletonText } from '@carbon/react';
 import { ConfigurableLink, ErrorState } from '@openmrs/esm-framework';
-import { ModuleTypeTag } from '../../components';
+import { CourseNotFound, ModuleTypeTag } from '../../components';
 import { useCourseStructure } from '../../resources/course.resource';
 import { startModule, useEnrollment } from '../../resources/enrollment.resource';
-import { getErrorMessage } from '../../utils/helpers';
+import { getErrorMessage, isNotFoundError } from '../../utils/helpers';
 import CourseNavigation from './course-navigation.component';
 import CourseOutline from './course-outline.component';
 import ExerciseViewer from './exercises/exercise-viewer.component';
@@ -69,6 +69,10 @@ const CourseContent: React.FC = () => {
 
   if (isLoading) {
     return <SkeletonText paragraph lineCount={4} />;
+  }
+
+  if (isNotFoundError(courseError)) {
+    return <CourseNotFound />;
   }
 
   if (error) {

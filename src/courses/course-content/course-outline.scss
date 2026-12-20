@@ -53,9 +53,7 @@
   @include mixins.stretched-link;
 }
 
-.locked {
-  .moduleNumber,
-  .moduleName {
-    color: $text-03;
-  }
+// Muted like the number; a lighter gray would fall below the contrast minimum.
+.locked .moduleName {
+  color: $text-02;
 }

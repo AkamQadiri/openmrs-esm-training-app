@@ -20,6 +20,8 @@ export function createBlock(type: BlockType): ContentBlock {
       return { type, content: {}, properties: { variant: 'info' } };
     case 'image':
     case 'video':
+    case 'audio':
+    case 'file':
       return { type, properties: {} };
     case 'table':
       return { type, properties: { headers: [{}, {}], rows: [[{}, {}]] } };
@@ -37,6 +39,8 @@ export function useBlockTypeLabels(): Record<BlockType, string> {
     alert: t('alert', 'Alert'),
     image: t('image', 'Image'),
     video: t('video', 'Video'),
+    audio: t('audio', 'Audio'),
+    file: t('pdfFile', 'PDF file'),
     table: t('table', 'Table'),
   };
 }
@@ -135,7 +139,7 @@ const BlockFields: React.FC<BlockFieldsProps> = ({ id, block, onChange, onUpload
           </Select>
           <LocalizedTextInput
             id={`${id}-title`}
-            labelText={t('alertTitle', 'Title (optional)')}
+            labelText={t('titleOptional', 'Title (optional)')}
             value={block.properties?.title}
             onChange={(title) => onChange({ ...block, properties: { variant: 'info', ...block.properties, title } })}
           />
@@ -149,7 +153,8 @@ const BlockFields: React.FC<BlockFieldsProps> = ({ id, block, onChange, onUpload
         </>
       );
     case 'image':
-    case 'video': {
+    case 'video':
+    case 'audio': {
       const properties = block.properties ?? {};
       return (
         <>
@@ -174,6 +179,27 @@ const BlockFields: React.FC<BlockFieldsProps> = ({ id, block, onChange, onUpload
             labelText={t('captionOptional', 'Caption (optional)')}
             value={properties.caption}
             onChange={(caption) => onChange({ ...block, properties: { ...properties, caption } })}
+          />
+        </>
+      );
+    }
+    case 'file': {
+      const properties = block.properties ?? {};
+      return (
+        <>
+          <MediaField
+            id={id}
+            kind="file"
+            properties={properties}
+            onChange={(changed) => onChange({ ...block, properties: changed })}
+            onUploadingChange={onUploadingChange}
+          />
+          <LocalizedTextInput
+            id={`${id}-title`}
+            labelText={t('titleOptional', 'Title (optional)')}
+            helperText={t('fileTitleHelper', 'Without a title, students see the file name.')}
+            value={properties.title}
+            onChange={(title) => onChange({ ...block, properties: { ...properties, title } })}
           />
         </>
       );

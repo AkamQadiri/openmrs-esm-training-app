@@ -8,6 +8,7 @@ import { ExercisePreview } from '../../courses/course-content/exercises/exercise
 import { type Exercise, type ExerciseType, type FillInBlankContent, type FormCreationContent } from '../../types';
 import { useExerciseTypeLabels } from '../../utils/exercise-types';
 import { getErrorMessage, getLocalizedText } from '../../utils/helpers';
+import { useUnsavedChangesPrompt } from '../../utils/unsaved-changes';
 import {
   addModule,
   type EditableExercise,
@@ -73,7 +74,11 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
   );
   const [isSaving, setIsSaving] = useState(false);
   const moduleAdded = useRef(false);
-  const change = (changes: Partial<EditableExercise>) => setDraft((current) => ({ ...current, ...changes }));
+  const setHasUnsavedChanges = useUnsavedChangesPrompt();
+  const change = (changes: Partial<EditableExercise>) => {
+    setHasUnsavedChanges(true);
+    setDraft((current) => ({ ...current, ...changes }));
+  };
   const changeAnswer = (content: unknown, validation: unknown) =>
     change({ content: content as EditableExercise['content'], validation: validation as object });
 
@@ -129,6 +134,7 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
         moduleAdded.current = true;
       }
       await onSaved();
+      setHasUnsavedChanges(false);
       showSnackbar({ kind: 'success', isLowContrast: true, title: t('exerciseSaved', 'Exercise saved') });
       navigate({ to: `${window.spaBase}/training/courses/${courseUuid}/edit` });
     } catch (error) {

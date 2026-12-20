@@ -16,7 +16,6 @@ export interface EditableCourse {
   /** Null clears it, since the server keeps a field that an update leaves out. */
   estimatedMinutes?: number | null;
   published?: boolean;
-  version?: number;
   modules?: EditableModule[];
 }
 
@@ -51,7 +50,7 @@ export interface EditableExercise {
 }
 
 const courseRepresentation =
-  'custom:(uuid,names,descriptions,estimatedMinutes,published,version,' +
+  'custom:(uuid,names,descriptions,estimatedMinutes,published,' +
   'modules:(uuid,display,moduleType,sortWeight,required,lesson:(uuid),exercise:(uuid,exerciseType)))';
 
 export function useEditableCourse(courseUuid: string | undefined) {
@@ -85,7 +84,7 @@ function save<T extends { uuid?: string }>(resource: string, { uuid, ...item }: 
   });
 }
 
-export function saveCourse({ modules, version, ...course }: EditableCourse) {
+export function saveCourse({ modules, ...course }: EditableCourse) {
   return save('course', course);
 }
 

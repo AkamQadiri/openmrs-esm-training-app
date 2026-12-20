@@ -20,7 +20,7 @@ function getCoursesInProgress(courseDetails: Array<CourseDetail>) {
 const Dashboard: React.FC = () => {
   const { t } = useTranslation();
   const { userAnalytics, isLoading, error } = useUserAnalytics(useSession()?.user?.uuid);
-  const title = t('myProgress', 'My progress');
+  const title = t('dashboard', 'Dashboard');
 
   let content: React.ReactNode = null;
   if (isLoading) {

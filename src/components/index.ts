@@ -1,5 +1,6 @@
+export { default as CourseNotFound } from './course-not-found.component';
 export { default as CourseProgress } from './course-progress.component';
-export { default as CourseTags } from './course-tags.component';
+export { default as CourseStatusTag } from './course-status-tag.component';
 export { default as DataTableWrapper } from './data-table-wrapper.component';
 export { default as DurationDisplay } from './duration-display.component';
 export { AddStudentsPictogram, AnalyticsPictogram, CoursesPictogram, ProgressPictogram } from './pictograms.component';

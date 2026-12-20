@@ -21,4 +21,6 @@ export interface CheckedStudentRow extends ParsedStudentRow {
 export interface StudentCreationResult extends ParsedStudentRow {
   /** Why the student was not created; absent when they were. */
   error?: string;
+  /** The password made for a created student whose row had none. */
+  generatedPassword?: string;
 }

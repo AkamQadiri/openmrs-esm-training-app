@@ -6,6 +6,7 @@ import { ErrorState, navigate, showSnackbar } from '@openmrs/esm-framework';
 import { SectionCard } from '../../components';
 import { LessonBody } from '../../courses/course-content/lessons/lesson-viewer.component';
 import { getErrorMessage, getLocalizedText } from '../../utils/helpers';
+import { useUnsavedChangesPrompt } from '../../utils/unsaved-changes';
 import {
   addModule,
   type EditableLesson,
@@ -63,7 +64,11 @@ const LessonForm: React.FC<LessonFormProps> = ({ courseUuid, modules, lesson, on
   const [isSaving, setIsSaving] = useState(false);
   const moduleAdded = useRef(false);
   const [isUploading, setIsUploading] = useState(false);
-  const change = (changes: Partial<EditableLesson>) => setDraft((current) => ({ ...current, ...changes }));
+  const setHasUnsavedChanges = useUnsavedChangesPrompt();
+  const change = (changes: Partial<EditableLesson>) => {
+    setHasUnsavedChanges(true);
+    setDraft((current) => ({ ...current, ...changes }));
+  };
 
   const handleSave = async () => {
     setIsSaving(true);
@@ -81,6 +86,7 @@ const LessonForm: React.FC<LessonFormProps> = ({ courseUuid, modules, lesson, on
         moduleAdded.current = true;
       }
       await onSaved();
+      setHasUnsavedChanges(false);
       showSnackbar({ kind: 'success', isLowContrast: true, title: t('lessonSaved', 'Lesson saved') });
       navigate({ to: `${window.spaBase}/training/courses/${courseUuid}/edit` });
     } catch (error) {

@@ -13,7 +13,7 @@ describe('course requests', () => {
     renderHook(() => useCourses('forms', true));
 
     expect(requestedFields(mockUseOpenmrsInfinite.mock.calls[0][0] as string)).toEqual(
-      expect.arrayContaining(['uuid', 'name', 'description', 'estimatedMinutes', 'version', 'published']),
+      expect.arrayContaining(['uuid', 'name', 'description', 'estimatedMinutes', 'published']),
     );
   });
 

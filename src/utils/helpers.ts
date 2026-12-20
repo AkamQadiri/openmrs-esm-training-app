@@ -1,5 +1,5 @@
 import { type TFunction } from 'i18next';
-import { formatDate, formatDuration, parseDate, restBaseUrl } from '@openmrs/esm-framework';
+import { formatDate, formatDuration, getLocale, parseDate, restBaseUrl } from '@openmrs/esm-framework';
 import { type CourseEnrollment, type CourseModule, type LocalizedText } from '../types';
 
 /**
@@ -13,21 +13,24 @@ export function formatOptionalDate(date: string | number | undefined): string {
   return formatDate(typeof date === 'number' ? new Date(date) : parseDate(date), { time: false });
 }
 
-/** Formats a number of minutes, which may have a fraction, in the user's locale, such as "1 hr, 35 min". */
+/**
+ * Formats a number of minutes, which may have a fraction, in the user's locale, such as "1 hr, 35 min" or "40 sec".
+ * Only the units that are not zero are passed, so that a time under a minute is in seconds alone.
+ */
 export function formatMinutes(minutes: number): string {
   const totalSeconds = Math.round(minutes * 60);
   if (totalSeconds === 0) {
     // DurationFormat gives an empty string when every unit is zero.
-    return formatDuration({ minutes: 0 }, { style: 'short', minutesDisplay: 'always' });
+    return formatDuration({ seconds: 0 }, { style: 'short', secondsDisplay: 'always' });
   }
-  return formatDuration(
-    {
-      hours: Math.floor(totalSeconds / 3600),
-      minutes: Math.floor((totalSeconds % 3600) / 60),
-      seconds: totalSeconds % 60,
-    },
-    { style: 'short' },
-  );
+  const units = {
+    hours: Math.floor(totalSeconds / 3600),
+    minutes: Math.floor((totalSeconds % 3600) / 60),
+    seconds: totalSeconds % 60,
+  };
+  return formatDuration(Object.fromEntries(Object.entries(units).filter(([, value]) => value > 0)), {
+    style: 'short',
+  });
 }
 
 /**
@@ -47,6 +50,23 @@ export function getLocalizedText(language: string, localizedContent: LocalizedTe
     Object.values(localizedContent)[0] ||
     ''
   );
+}
+
+/** Formats a file size in the user's locale, such as "2.4 MB". */
+export function formatFileSize(bytes: number): string {
+  const units = ['byte', 'kilobyte', 'megabyte', 'gigabyte'];
+  let index = Math.min(Math.floor(Math.log10(Math.max(bytes, 1)) / 3), units.length - 1);
+  // Rounding to one decimal can carry a size into the next unit: 999,999 bytes would show as 1,000 kB.
+  if (index > 0 && index < units.length - 1 && bytes / 1000 ** index >= 999.95) {
+    index++;
+  }
+  return new Intl.NumberFormat(getLocale(), {
+    style: 'unit',
+    unit: units[index],
+    // The short form of byte has no plural in English: "591 byte".
+    unitDisplay: index === 0 ? 'long' : 'short',
+    maximumFractionDigits: index === 0 ? 0 : 1,
+  }).format(bytes / 1000 ** index);
 }
 
 /** The address of a lesson's media file: an uploaded file by its uuid, or else an external URL. */
@@ -80,6 +100,11 @@ export function getErrorMessage(error: unknown, fallback: string): string {
   );
   // Core reports some service errors as a list, such as "[Username admin is already in use.]".
   return reasons.length > 0 ? reasons.join(' ') : restError.message.replace(/^\[(.*)\]$/s, '$1');
+}
+
+/** Whether a request failed because the server has no such item, or does not show it to the user. */
+export function isNotFoundError(error: unknown): boolean {
+  return (error as { response?: { status?: number } })?.response?.status === 404;
 }
 
 /**

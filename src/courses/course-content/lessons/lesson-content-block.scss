@@ -55,6 +55,43 @@ h3.contentHeading {
   height: auto;
 }
 
+.contentAudio {
+  inline-size: 30rem;
+  max-inline-size: 100%;
+}
+
+.fileBlock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: layout.$spacing-03 layout.$spacing-05;
+  padding: layout.$spacing-05;
+  background-color: $ui-02;
+  border: 1px solid $ui-03;
+}
+
+.fileIcon {
+  display: flex;
+  color: $interactive-01;
+}
+
+.fileDetails {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.fileName {
+  @include type.type-style('heading-compact-01');
+  overflow-wrap: anywhere;
+}
+
+.fileSize {
+  @include type.type-style('label-01');
+  color: $text-02;
+}
+
 .contentCaption {
   @include type.type-style('label-01');
   color: $text-02;

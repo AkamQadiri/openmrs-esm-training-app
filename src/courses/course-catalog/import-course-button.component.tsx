@@ -3,21 +3,28 @@ import { useTranslation } from 'react-i18next';
 import { FileUploaderButton } from '@carbon/react';
 import { navigate, showSnackbar } from '@openmrs/esm-framework';
 import { importCourse } from '../../resources/course.resource';
+import { showConfirmModal } from '../../utils/confirm';
 import { getUploadErrorMessage } from '../../utils/helpers';
 
-/** Imports a course archive and opens the course it creates, so that the manager can review it before publishing. */
+/**
+ * Imports a course archive and opens the course it creates, so that the manager can review it before publishing. A
+ * course the server already has, such as an earlier version, can be imported as a copy.
+ */
 const ImportCourseButton: React.FC = () => {
   const { t } = useTranslation();
   const [isImporting, setIsImporting] = useState(false);
 
-  const handleChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (!file) {
-      return;
+    if (file) {
+      importFile(file, false);
     }
+  };
+
+  const importFile = async (file: File, asCopy: boolean) => {
     setIsImporting(true);
     try {
-      const { data } = await importCourse(file);
+      const { data } = await importCourse(file, asCopy);
       showSnackbar({
         kind: 'success',
         title: t('courseImported', 'Course imported'),
@@ -28,6 +35,22 @@ const ImportCourseButton: React.FC = () => {
       });
       navigate({ to: `${window.spaBase}/training/courses/${data.uuid}` });
     } catch (error) {
+      if (!asCopy && (error as { response?: { status?: number } })?.response?.status === 409) {
+        showConfirmModal({
+          title: t('importAsCopyQuestion', 'Import {{file}} as a copy?', {
+            file: file.name,
+            interpolation: { escapeValue: false },
+          }),
+          explanation: t(
+            'importAsCopyExplanation',
+            'This course, or part of it, is already on the server, probably from an earlier import. A copy is a separate course, so students keep their progress in the earlier one, which you can retire once the copy is published.',
+          ),
+          confirmLabel: t('importAsCopy', 'Import as copy'),
+          isDanger: false,
+          onConfirm: () => importFile(file, true),
+        });
+        return;
+      }
       showSnackbar({
         kind: 'error',
         title: t('courseImportFailed', 'The course could not be imported'),

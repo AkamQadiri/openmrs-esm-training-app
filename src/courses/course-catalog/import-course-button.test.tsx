@@ -1,8 +1,8 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { navigate, showSnackbar } from '@openmrs/esm-framework';
+import { navigate, showModal, showSnackbar } from '@openmrs/esm-framework';
 import { importCourse } from '../../resources/course.resource';
 import ImportCourseButton from './import-course-button.component';
 
@@ -23,7 +23,7 @@ describe('ImportCourseButton', () => {
 
     await chooseArchive();
 
-    expect(importCourse).toHaveBeenCalledWith(archive);
+    expect(importCourse).toHaveBeenCalledWith(archive, false);
     expect(navigate).toHaveBeenCalledWith({ to: expect.stringContaining('/training/courses/c1') });
   });
 
@@ -38,5 +38,26 @@ describe('ImportCourseButton', () => {
     expect(showSnackbar).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'error', subtitle: 'The archive has no file for the media m1' }),
     );
+  });
+
+  it('offers to import a course the server already has as a copy', async () => {
+    vi.mocked(importCourse)
+      .mockRejectedValueOnce({ response: { status: 409 } })
+      .mockResolvedValueOnce({ data: { uuid: 'c2', name: 'Registering patients' } } as Awaited<
+        ReturnType<typeof importCourse>
+      >);
+
+    await chooseArchive();
+
+    expect(showSnackbar).not.toHaveBeenCalled();
+    const [, { onConfirm, confirmLabel }] = vi.mocked(showModal).mock.lastCall as [
+      string,
+      { onConfirm: () => Promise<void>; confirmLabel: string },
+    ];
+    expect(confirmLabel).toBe('Import as copy');
+    await act(() => onConfirm());
+
+    expect(importCourse).toHaveBeenLastCalledWith(archive, true);
+    expect(navigate).toHaveBeenCalledWith({ to: expect.stringContaining('/training/courses/c2') });
   });
 });

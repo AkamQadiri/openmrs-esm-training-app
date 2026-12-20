@@ -7,13 +7,22 @@ export interface ConfirmModalProps {
   explanation: string;
   /** The label of the button that does it, such as "Remove". */
   confirmLabel: string;
+  /** Whether the action removes or resets something, which the button's color warns of. */
+  isDanger?: boolean;
   onConfirm: () => void;
   /** Given by the framework's showModal. */
   close: () => void;
 }
 
-/** Asks before something that students notice or that cannot be undone. */
-const ConfirmModal: React.FC<ConfirmModalProps> = ({ title, explanation, confirmLabel, onConfirm, close }) => {
+/** Asks before something that students notice or that cannot be undone, or before a choice the user has to make. */
+const ConfirmModal: React.FC<ConfirmModalProps> = ({
+  title,
+  explanation,
+  confirmLabel,
+  isDanger = true,
+  onConfirm,
+  close,
+}) => {
   const { t } = useTranslation();
 
   return (
@@ -28,7 +37,7 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({ title, explanation, confirm
           {t('cancel', 'Cancel')}
         </Button>
         <Button
-          kind="danger"
+          kind={isDanger ? 'danger' : 'primary'}
           onClick={() => {
             close();
             onConfirm();

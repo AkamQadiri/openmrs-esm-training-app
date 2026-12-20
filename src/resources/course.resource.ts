@@ -110,12 +110,18 @@ export function getCourseArchiveUrl(courseUuid: string) {
   return `${window.openmrsBase}${restBaseUrl}/training/coursearchive/${courseUuid}`;
 }
 
-/** Creates a course from a course archive, or from a course.json on its own, as an unpublished draft. */
-export function importCourse(file: File) {
+/**
+ * Creates a course from a course archive, or from a course.json on its own, as an unpublished draft. The server
+ * answers 409 for a course it already has, which can be imported again as a copy under new uuids.
+ */
+export function importCourse(file: File, asCopy = false) {
   const body = new FormData();
   body.append('file', file);
-  return openmrsFetch<{ uuid: string; name: string }>(`${restBaseUrl}/training/coursearchive`, {
-    method: 'POST',
-    body,
-  });
+  return openmrsFetch<{ uuid: string; name: string }>(
+    `${restBaseUrl}/training/coursearchive${asCopy ? '?asCopy=true' : ''}`,
+    {
+      method: 'POST',
+      body,
+    },
+  );
 }

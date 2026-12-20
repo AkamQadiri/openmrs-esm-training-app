@@ -115,7 +115,13 @@ function ListEditor<T>({
         </ol>
       )}
       {createItem && (
-        <Button kind="ghost" size="sm" renderIcon={AddIcon} onClick={() => add(createItem())}>
+        <Button
+          className={styles.addButton}
+          kind="ghost"
+          size="sm"
+          renderIcon={AddIcon}
+          onClick={() => add(createItem())}
+        >
           {addLabel}
         </Button>
       )}

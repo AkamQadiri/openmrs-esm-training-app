@@ -1,6 +1,7 @@
 @use '@carbon/layout';
 @use '@carbon/type';
 @use '@openmrs/esm-styleguide/src/vars' as *;
+@use '../../mixins';
 
 .fields {
   display: contents;
@@ -12,6 +13,10 @@
 
 .addBlock {
   align-self: flex-start;
+}
+
+.addBlockBelow {
+  @include mixins.ghost-button-start;
 }
 
 .media {

@@ -2,6 +2,12 @@
 @use '@carbon/layout';
 @use '@openmrs/esm-styleguide/src/vars' as *;
 
+// A ghost button that starts a line, moved by its padding so that its label lines up with the text above and below
+// it rather than its background.
+@mixin ghost-button-start {
+  margin-inline-start: calc(-1 * #{layout.$spacing-05});
+}
+
 // A link back to a course, colored like a link and underlined on hover.
 @mixin course-link {
   color: $interactive-01;

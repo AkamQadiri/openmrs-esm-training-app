@@ -1,5 +1,6 @@
 @use '@carbon/layout';
 @use '@carbon/type';
+@use '../mixins';
 
 .page {
   display: flex;
@@ -26,6 +27,7 @@
 }
 
 .backButton {
+  @include mixins.ghost-button-start;
   grid-column: 1 / -1;
   justify-self: start;
 }

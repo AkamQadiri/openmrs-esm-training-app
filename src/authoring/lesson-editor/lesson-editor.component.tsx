@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import classNames from 'classnames';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { InlineLoading, InlineNotification, MenuButton, MenuItem, NumberInput } from '@carbon/react';
@@ -255,7 +256,12 @@ interface AddBlockMenuProps {
 const AddBlockMenu: React.FC<AddBlockMenuProps> = ({ label, kind, size, onAdd }) => {
   const blockTypeLabels = useBlockTypeLabels();
   return (
-    <MenuButton kind={kind} size={size} label={label} className={styles.addBlock}>
+    <MenuButton
+      kind={kind}
+      size={size}
+      label={label}
+      className={classNames(styles.addBlock, { [styles.addBlockBelow]: kind === 'ghost' })}
+    >
       {(Object.keys(blockTypeLabels) as BlockType[]).map((type) => (
         <MenuItem key={type} label={blockTypeLabels[type]} onClick={() => onAdd(type)} />
       ))}

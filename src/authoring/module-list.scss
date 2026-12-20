@@ -81,9 +81,10 @@
   }
 }
 
+// The first button's label lines up with the text of the rows above, rather than its background.
 .addButtons {
   display: flex;
   flex-wrap: wrap;
-  padding: layout.$spacing-03 layout.$spacing-05;
+  padding: layout.$spacing-03 layout.$spacing-05 layout.$spacing-03 0;
   border-top: 1px solid $ui-03;
 }

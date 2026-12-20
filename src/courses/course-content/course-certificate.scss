@@ -1,0 +1,56 @@
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+@use '../../mixins';
+
+.certificatePage {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-05;
+  max-width: 56.25rem;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: layout.$spacing-05;
+}
+
+.courseLink {
+  @include mixins.course-link;
+  @include type.type-style('body-compact-02');
+}
+
+// A landscape page with a double frame, the student and the course in the largest type.
+.certificate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: layout.$spacing-04;
+  aspect-ratio: 297 / 210;
+  padding: layout.$spacing-09 layout.$spacing-07;
+  background-color: $ui-02;
+  border: 0.5rem double var(--brand-01);
+  text-align: center;
+
+  h1 {
+    @include type.type-style('heading-05');
+    margin-block-end: layout.$spacing-06;
+  }
+
+  p {
+    @include type.type-style('body-02');
+  }
+}
+
+.certificate .name,
+.certificate .course {
+  @include type.type-style('heading-04');
+}
+
+@include mixins.print-only(certificate);

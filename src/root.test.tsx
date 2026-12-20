@@ -12,11 +12,17 @@ vi.mock('./authoring/exercise-editor/exercise-editor.component', () => ({
 }));
 vi.mock('./authoring/lesson-editor/lesson-editor.component', () => ({ default: () => <p>Lesson editor page</p> }));
 vi.mock('./courses/course-catalog/course-catalog.component', () => ({ default: () => <p>Course catalog page</p> }));
+vi.mock('./courses/course-content/course-certificate.component', () => ({
+  default: () => <p>Course certificate page</p>,
+}));
 vi.mock('./courses/course-content/course-content.component', () => ({ default: () => <p>Course content page</p> }));
-vi.mock('./courses/course-content/course-feedback.component', () => ({ default: () => <p>Course feedback page</p> }));
+vi.mock('./courses/course-content/course-completion.component', () => ({
+  default: () => <p>Course completion page</p>,
+}));
 vi.mock('./courses/course-overview/course-overview.component', () => ({ default: () => <p>Course overview page</p> }));
 vi.mock('./dashboard/dashboard.component', () => ({ default: () => <p>Dashboard page</p> }));
 vi.mock('./management/bulk-student-creation.component', () => ({ default: () => <p>Bulk creation page</p> }));
+vi.mock('./management/student-metadata.component', () => ({ default: () => <p>Student metadata page</p> }));
 
 /** Signs in a user with the privileges and opens the address under the training app. */
 function showPage(path: string, privileges: Array<string>) {
@@ -44,7 +50,7 @@ describe('Root', () => {
     expect(screen.getByText('Dashboard page')).toBeInTheDocument();
   });
 
-  it.each(['/analytics', '/bulk-create-students', '/courses/course-uuid/edit'])(
+  it.each(['/analytics', '/bulk-create-students', '/student-metadata', '/courses/course-uuid/edit'])(
     'sends a student who opens %s, which needs another privilege, to the start page',
     (path) => {
       showPage(path, [PRIVILEGE_TAKE_COURSES]);

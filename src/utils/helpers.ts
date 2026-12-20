@@ -3,14 +3,36 @@ import { formatDate, formatDuration, getLocale, parseDate, restBaseUrl } from '@
 import { type CourseEnrollment, type CourseModule, type LocalizedText } from '../types';
 
 /**
- * Formats a date without its time, or a dash when there is none. REST representations give dates as ISO 8601 text, with
- * an offset such as "+0000" that not every browser parses, and the analytics give them as epoch milliseconds.
+ * Reads a date from the server. REST representations give dates as ISO 8601 text, with an offset such as "+0000" that
+ * not every browser parses, and the analytics give them as epoch milliseconds.
  */
+export function toDate(date: string | number): Date {
+  return typeof date === 'number' ? new Date(date) : parseDate(date);
+}
+
+/** Formats a date from the server without its time, or a dash when there is none. */
 export function formatOptionalDate(date: string | number | undefined): string {
   if (!date) {
     return '-';
   }
-  return formatDate(typeof date === 'number' ? new Date(date) : parseDate(date), { time: false });
+  return formatDate(toDate(date), { time: false });
+}
+
+/** A percentage rounded to one decimal, such as "66.7%". */
+export function formatPercentage(value: number): string {
+  return `${Math.round(value * 10) / 10}%`;
+}
+
+/** The end of the chosen day in the user's time zone, so that a course is due through that day. */
+export function toDueDate(date: Date): string {
+  const end = new Date(date);
+  end.setHours(23, 59, 59, 999);
+  return end.toISOString();
+}
+
+/** A date written out, such as "20 December 2026", for a certificate, where "Today" would not do. */
+export function formatLongDate(date: string): string {
+  return new Intl.DateTimeFormat(getLocale(), { dateStyle: 'long' }).format(parseDate(date));
 }
 
 /**
@@ -87,13 +109,13 @@ interface RestErrorBody {
 }
 
 /**
- * Returns the message of a REST error response, with the reasons a validation error gives, or the
- * fallback for any other error.
+ * Returns the message of a REST error response, with the reasons a validation error gives, or a message that the
+ * error is unknown for any other error.
  */
-export function getErrorMessage(error: unknown, fallback: string): string {
+export function getErrorMessage(t: TFunction, error: unknown): string {
   const restError = (error as { responseBody?: RestErrorBody })?.responseBody?.error;
   if (!restError?.message) {
-    return fallback;
+    return t('unknownError', 'An unknown error occurred');
   }
   const reasons = [...(restError.globalErrors ?? []), ...Object.values(restError.fieldErrors ?? {}).flat()].map(
     (reason) => reason.message,
@@ -118,20 +140,38 @@ export function getUploadErrorMessage(t: TFunction, error: unknown): string {
       'The file is larger than the server accepts. An administrator can raise the upload limit.',
     );
   }
-  return getErrorMessage(error, t('unknownError', 'An unknown error occurred'));
+  return getErrorMessage(t, error);
 }
 
-/** Returns the items in a random order other than the given one, so the order they were written in gives nothing away. */
-export function shuffle<T>(items: T[]): T[] {
+/**
+ * Returns the items in a random order other than the given one, so the order they were written in gives nothing away.
+ * With a seed, the order is the same every time for that seed, so that items shown again keep their places.
+ */
+export function shuffle<T>(items: T[], seed?: string): T[] {
+  const random = seed === undefined ? Math.random : seededRandom(seed);
   const shuffled = [...items];
   for (let index = shuffled.length - 1; index > 0; index--) {
-    const otherIndex = Math.floor(Math.random() * (index + 1));
+    const otherIndex = Math.floor(random() * (index + 1));
     [shuffled[index], shuffled[otherIndex]] = [shuffled[otherIndex], shuffled[index]];
   }
   if (shuffled.length > 1 && shuffled.every((item, index) => item === items[index])) {
     shuffled.push(shuffled.shift());
   }
   return shuffled;
+}
+
+/** A generator of numbers from 0 to 1 that repeats for the same seed (mulberry32 on a hash of the seed). */
+function seededRandom(seed: string): () => number {
+  let state = 0;
+  for (let index = 0; index < seed.length; index++) {
+    state = Math.imul(31, state) + seed.charCodeAt(index);
+  }
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+  };
 }
 
 /** The label of the button that opens a course the student is enrolled in. */

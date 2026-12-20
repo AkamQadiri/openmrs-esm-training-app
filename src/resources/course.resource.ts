@@ -8,9 +8,9 @@ import {
 import { type Course, type CourseFeedback, type CourseStructure } from '../types';
 
 const courseStructureRepresentation =
-  'custom:(name,description,estimatedMinutes,published,' +
+  'custom:(name,description,estimatedMinutes,published,retired,passMark,' +
   'modules:(uuid,display,moduleType,required,' +
-  'lesson:(uuid,description,estimatedMinutes),exercise:(uuid,exerciseType)))';
+  'lesson:(uuid,description,estimatedMinutes),exercise:(uuid,exerciseType,estimatedMinutes)))';
 
 /** Fetches the course with its modules in order, and each module's lesson or exercise. */
 export function useCourseStructure(courseUuid: string) {
@@ -22,16 +22,29 @@ export function useCourseStructure(courseUuid: string) {
 }
 
 /** The fields of a course the app reads; searches would otherwise return only uuid and display. */
-const courseRepresentation = 'custom:(uuid,name,description,estimatedMinutes,published)';
+const courseRepresentation =
+  'custom:(uuid,name,description,estimatedMinutes,published,retired,languages,modules:(uuid))';
+
+/** The order courses are listed in: as they were created, newest first, or by name. */
+export type CourseSort = 'oldest' | 'newest' | 'name';
 
 /**
  * Fetches courses page by page, optionally filtered by name. The backend gives students only published courses;
- * publishedOnly also leaves out the drafts for other users.
+ * publishedOnly also leaves out the drafts for other users, and includeRetired adds the retired courses.
  */
-export function useCourses(query: string, publishedOnly: boolean) {
+export function useCourses(
+  query: string,
+  { publishedOnly, includeRetired, sort }: { publishedOnly: boolean; includeRetired: boolean; sort: CourseSort },
+) {
   const params = new URLSearchParams({ v: courseRepresentation });
+  if (sort !== 'oldest') {
+    params.append('sort', sort);
+  }
   if (publishedOnly) {
     params.append('published', 'true');
+  }
+  if (includeRetired) {
+    params.append('includeAll', 'true');
   }
   if (query.trim()) {
     params.append('q', query.trim());
@@ -62,6 +75,34 @@ export function submitCourseFeedback(enrollmentUuid: string, feedback: CourseFee
     headers: { 'Content-Type': 'application/json' },
     body: feedback,
   });
+}
+
+/** Takes the course out of the catalog, so that nobody can enroll in it. Its students keep their progress. */
+export function retireCourse(courseUuid: string) {
+  return openmrsFetch(`${restBaseUrl}/training/course/${courseUuid}`, { method: 'DELETE' });
+}
+
+export function restoreCourse(courseUuid: string) {
+  return openmrsFetch(`${restBaseUrl}/training/course/${courseUuid}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    // The server takes a POST for a restore only when deleted is the string "false" and the only property.
+    body: { deleted: 'false' },
+  });
+}
+
+/** Creates an unpublished copy of the course, with copies of its lessons and exercises. */
+export function duplicateCourse(courseUuid: string) {
+  return openmrsFetch<{ uuid: string }>(`${restBaseUrl}/training/course`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: { copyOf: courseUuid },
+  });
+}
+
+/** Removes the course from the database. The server refuses it once anybody has enrolled. */
+export function purgeCourse(courseUuid: string) {
+  return openmrsFetch(`${restBaseUrl}/training/course/${courseUuid}?purge=true`, { method: 'DELETE' });
 }
 
 /** The address that downloads the course as a course archive, a ZIP file another server can import. */

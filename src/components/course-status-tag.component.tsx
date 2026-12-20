@@ -4,13 +4,21 @@ import { Tag } from '@carbon/react';
 import { type Course } from '../types';
 import { useTrainingAccess } from '../utils/training-access';
 
-/** Whether a course is published, for those who manage courses. */
-const CourseStatusTag: React.FC<{ course: Pick<Course, 'published'> }> = ({ course }) => {
+/** Whether a course is published or retired, for those who manage courses. */
+const CourseStatusTag: React.FC<{ course: Pick<Course, 'published' | 'retired'> }> = ({ course }) => {
   const { t } = useTranslation();
   const { canManageCourses } = useTrainingAccess();
 
   if (!canManageCourses) {
     return null;
+  }
+
+  if (course.retired) {
+    return (
+      <Tag type="warm-gray" size="sm">
+        {t('retired', 'Retired')}
+      </Tag>
+    );
   }
 
   return course.published ? (

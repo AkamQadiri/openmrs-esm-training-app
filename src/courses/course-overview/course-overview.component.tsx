@@ -3,34 +3,43 @@ import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import classNames from 'classnames';
 import { Button, SkeletonText, Tag } from '@carbon/react';
-import { ConfigurableLink, DownloadIcon, PenIcon, ErrorState, navigate } from '@openmrs/esm-framework';
+import { ConfigurableLink, ErrorState, navigate, showSnackbar } from '@openmrs/esm-framework';
 import {
   CourseNotFound,
   CourseProgress,
   CourseStatusTag,
   DurationDisplay,
+  EnrollmentTags,
   ModuleStatusIcon,
   ModuleTypeTag,
   SectionCard,
 } from '../../components';
-import { getCourseArchiveUrl, useCourseFeedback, useCourseStructure } from '../../resources/course.resource';
-import { useEnrollment } from '../../resources/enrollment.resource';
+import { useCourseFeedback, useCourseStructure } from '../../resources/course.resource';
+import { resetEnrollment, useEnrollment } from '../../resources/enrollment.resource';
 import { useExerciseTypeLabels } from '../../utils/exercise-types';
 import {
   canOpenModule,
   getCourseActionLabel,
+  getErrorMessage,
   getModuleUrl,
   getResumeModule,
   isNotFoundError,
 } from '../../utils/helpers';
+import { showConfirmModal } from '../../utils/confirm';
 import { useTrainingAccess } from '../../utils/training-access';
+import CourseManageActions from './course-manage-actions.component';
 import EnrollButton from './enroll-button.component';
 import styles from './course-overview.scss';
 
 const CourseOverview: React.FC = () => {
   const { t } = useTranslation();
   const { courseUuid } = useParams<{ courseUuid: string }>();
-  const { courseStructure, isLoading: isLoadingCourse, error: courseError } = useCourseStructure(courseUuid);
+  const {
+    courseStructure,
+    isLoading: isLoadingCourse,
+    error: courseError,
+    mutate: mutateCourse,
+  } = useCourseStructure(courseUuid);
   const {
     enrollment,
     completedModuleUuids,
@@ -44,8 +53,8 @@ const CourseOverview: React.FC = () => {
     enrollment?.dateCompleted ? enrollment.uuid : undefined,
   );
   const error = courseError ?? enrollmentError;
-  const { canManageCourses } = useTrainingAccess();
   const exerciseTypeLabels = useExerciseTypeLabels();
+  const { canManageCourses } = useTrainingAccess();
 
   if (isLoadingCourse || isLoadingEnrollment) {
     return (
@@ -85,6 +94,25 @@ const CourseOverview: React.FC = () => {
     navigate({ to: getModuleUrl(courseUuid, resumeModule) });
   };
 
+  const handleStartOver = () =>
+    showConfirmModal({
+      title: t('startOverQuestion', 'Start the course over?'),
+      explanation: t('startOverExplanation', 'Your progress and answers in this test enrollment are cleared.'),
+      confirmLabel: t('startOver', 'Start over'),
+      onConfirm: async () => {
+        try {
+          await resetEnrollment(enrollment.uuid);
+          await mutateEnrollment();
+        } catch (resetError) {
+          showSnackbar({
+            kind: 'error',
+            title: t('courseNotReset', 'The course could not be reset'),
+            subtitle: getErrorMessage(t, resetError),
+          });
+        }
+      },
+    });
+
   return (
     <article className={styles.overviewContainer}>
       <header className={styles.overviewHeader}>
@@ -94,6 +122,7 @@ const CourseOverview: React.FC = () => {
         <div className={styles.details}>
           {courseStructure.estimatedMinutes > 0 && <DurationDisplay minutes={courseStructure.estimatedMinutes} />}
           <CourseStatusTag course={courseStructure} />
+          {enrollment && <EnrollmentTags enrollment={enrollment} />}
         </div>
         <div className={styles.headerAction}>
           <CourseProgress enrollment={enrollment} />
@@ -102,35 +131,40 @@ const CourseOverview: React.FC = () => {
               {getCourseActionLabel(t, enrollment)}
             </Button>
           ) : (
-            // An unpublished course cannot be enrolled in, so its managers see only the buttons to edit and export it.
-            courseStructure.published && <EnrollButton courseUuid={courseUuid} onEnroll={mutateEnrollment} />
+            // A retired course cannot be enrolled in. Managers try out an unpublished one in a test enrollment.
+            !courseStructure.retired &&
+            (courseStructure.published || canManageCourses) && (
+              <EnrollButton courseUuid={courseUuid} test={!courseStructure.published} onEnroll={mutateEnrollment} />
+            )
+          )}
+          {/* Resetting needs the privilege that made the test enrollment, which the user may have lost since. */}
+          {enrollment?.test && canManageCourses && (
+            <Button kind="ghost" onClick={handleStartOver}>
+              {t('startOver', 'Start over')}
+            </Button>
+          )}
+          {enrollment?.dateCompleted && enrollment.passed !== false && (
+            <Button
+              kind="secondary"
+              onClick={() => navigate({ to: `${window.spaBase}/training/courses/${courseUuid}/certificate` })}
+            >
+              {t('viewCertificate', 'View certificate')}
+            </Button>
           )}
           {enrollment?.dateCompleted && !isLoadingFeedback && !feedback && (
             <Button
-              kind="secondary"
-              onClick={() => navigate({ to: `${window.spaBase}/training/courses/${courseUuid}/feedback` })}
+              kind="tertiary"
+              onClick={() => navigate({ to: `${window.spaBase}/training/courses/${courseUuid}/complete` })}
             >
               {t('giveFeedback', 'Give feedback')}
             </Button>
           )}
-          {canManageCourses && (
-            <Button
-              kind="ghost"
-              renderIcon={(props) => <PenIcon size={16} {...props} />}
-              onClick={() => navigate({ to: `${window.spaBase}/training/courses/${courseUuid}/edit` })}
-            >
-              {t('editCourse', 'Edit course')}
-            </Button>
-          )}
-          {canManageCourses && (
-            <Button
-              kind="ghost"
-              href={getCourseArchiveUrl(courseUuid)}
-              renderIcon={(props) => <DownloadIcon size={16} {...props} />}
-            >
-              {t('exportCourse', 'Export course')}
-            </Button>
-          )}
+          <CourseManageActions
+            className={styles.manageActions}
+            courseUuid={courseUuid}
+            course={courseStructure}
+            onChange={mutateCourse}
+          />
         </div>
       </header>
 
@@ -179,8 +213,11 @@ const CourseOverview: React.FC = () => {
                   )}
                 </span>
                 {module.lesson?.description && <p className={styles.moduleDescription}>{module.lesson.description}</p>}
-                {module.lesson?.estimatedMinutes > 0 && (
-                  <DurationDisplay minutes={module.lesson.estimatedMinutes} className={styles.moduleDuration} />
+                {(module.lesson ?? module.exercise)?.estimatedMinutes > 0 && (
+                  <DurationDisplay
+                    minutes={(module.lesson ?? module.exercise).estimatedMinutes}
+                    className={styles.moduleDuration}
+                  />
                 )}
                 <ModuleStatusIcon
                   isLocked={isLocked}

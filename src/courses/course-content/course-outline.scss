@@ -3,6 +3,16 @@
 @use '@openmrs/esm-styleguide/src/vars' as *;
 @use '../../mixins';
 
+.accordion {
+  background-color: $ui-02;
+  border: 1px solid $ui-03;
+
+  // The list lines up with the accordion's edges, as it does in the card.
+  :global(.cds--accordion__content) {
+    padding: 0;
+  }
+}
+
 .progress {
   padding: 0 layout.$spacing-05 layout.$spacing-04;
 }

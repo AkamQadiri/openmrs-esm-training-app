@@ -1,5 +1,6 @@
 @use '@carbon/layout';
 @use '@carbon/type';
+@use '../../../mixins';
 
 .lessonContainer {
   display: flex;
@@ -16,5 +17,22 @@
 
   h1 {
     @include type.type-style('heading-04');
+  }
+}
+
+.headerDetails {
+  display: flex;
+  align-items: center;
+  gap: layout.$spacing-05;
+}
+
+@include mixins.print-only(lessonContainer);
+
+// A printed lesson leaves out what paper cannot show.
+@media print {
+  .printButton,
+  .lessonContainer video,
+  .lessonContainer audio {
+    display: none;
   }
 }

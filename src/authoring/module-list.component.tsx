@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Checkbox, IconButton, Tag } from '@carbon/react';
 import {
@@ -7,11 +7,11 @@ import {
   ArrowUpIcon,
   navigate,
   PenIcon,
-  showModal,
   showSnackbar,
   TrashCanIcon,
 } from '@openmrs/esm-framework';
 import { ModuleTypeTag, SectionCard } from '../components';
+import { showConfirmModal } from '../utils/confirm';
 import { useExerciseTypeLabels } from '../utils/exercise-types';
 import { getErrorMessage } from '../utils/helpers';
 import { type EditableModule, removeModule, updateModule } from './authoring.resource';
@@ -29,7 +29,6 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
   const { t } = useTranslation();
   const exerciseTypeLabels = useExerciseTypeLabels();
   const [isBusy, setIsBusy] = useState(false);
-  const isConfirmingRemoval = useRef(false);
   const editorUrl = `${window.spaBase}/training/courses/${courseUuid}/edit`;
 
   const run = async (change: () => Promise<unknown>) => {
@@ -40,7 +39,7 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
       showSnackbar({
         kind: 'error',
         title: t('courseNotSaved', 'The course could not be saved'),
-        subtitle: getErrorMessage(error, t('unknownError', 'An unknown error occurred')),
+        subtitle: getErrorMessage(t, error),
       });
     }
     // The buttons stay disabled until the modules are loaded again, since a move computes from their sort weights.
@@ -65,18 +64,19 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
     );
   };
 
-  const confirmRemove = (module: EditableModule) => {
-    // A second click or Enter before the dialog takes the focus would stack another dialog and remove the module twice.
-    if (isConfirmingRemoval.current) {
-      return;
-    }
-    isConfirmingRemoval.current = true;
-    showModal(
-      'training-remove-module-modal',
-      { size: 'sm', moduleName: module.display, onRemove: () => run(() => removeModule(courseUuid, module.uuid)) },
-      () => (isConfirmingRemoval.current = false),
-    );
-  };
+  const confirmRemove = (module: EditableModule) =>
+    showConfirmModal({
+      title: t('removeFromCourse', 'Remove {{item}} from the course?', {
+        item: module.display,
+        interpolation: { escapeValue: false },
+      }),
+      explanation: t(
+        'removeFromCourseExplanation',
+        'Students no longer see it in this course. Other courses that use it keep it.',
+      ),
+      confirmLabel: t('remove', 'Remove'),
+      onConfirm: () => run(() => removeModule(courseUuid, module.uuid)),
+    });
 
   return (
     <SectionCard title={t('courseContent', 'Course content')}>

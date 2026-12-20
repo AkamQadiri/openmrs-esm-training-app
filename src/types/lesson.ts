@@ -41,6 +41,14 @@ export interface MediaProperties {
   url?: string;
   alt?: LocalizedText;
   caption?: LocalizedText;
+  /** WebVTT files that a video or audio player offers as captions, at most one per language. */
+  captionFiles?: CaptionFile[];
+}
+
+export interface CaptionFile {
+  /** A two-letter language, such as "fr". */
+  language: string;
+  uuid: string;
 }
 
 /** A file for students to open or download, such as a PDF, uploaded through the training media endpoint. */

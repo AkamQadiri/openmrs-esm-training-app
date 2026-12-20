@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ContentSwitcher, InlineLoading, Layer, Search, Switch } from '@carbon/react';
+import { Button, ContentSwitcher, Dropdown, InlineLoading, Layer, Search, Switch } from '@carbon/react';
 import {
   AddIcon,
   ErrorState,
@@ -11,9 +11,9 @@ import {
   useOnVisible,
 } from '@openmrs/esm-framework';
 import { CoursesPictogram } from '../../components';
-import { useCourses } from '../../resources/course.resource';
+import { type CourseSort, useCourses } from '../../resources/course.resource';
 import { useEnrollments } from '../../resources/enrollment.resource';
-import { type CourseEnrollment } from '../../types';
+import { type Course, type CourseEnrollment } from '../../types';
 import { useTrainingAccess } from '../../utils/training-access';
 import CourseCard from './course-card.component';
 import ImportCourseButton from './import-course-button.component';
@@ -22,9 +22,16 @@ import styles from './course-catalog.scss';
 const progressFilters = ['all', 'inProgress', 'completed', 'notStarted'] as const;
 type ProgressFilter = (typeof progressFilters)[number];
 
-/** Managers also see the unpublished courses, which students do not. */
-const statusFilters = ['all', 'published', 'unpublished'] as const;
+/** Managers also see the unpublished and retired courses, which students do not. "All" leaves out the retired ones. */
+const statusFilters = ['all', 'published', 'unpublished', 'retired'] as const;
 type StatusFilter = (typeof statusFilters)[number];
+
+function getStatus(course: Course): Exclude<StatusFilter, 'all'> {
+  if (course.retired) {
+    return 'retired';
+  }
+  return course.published ? 'published' : 'unpublished';
+}
 
 function getProgress(enrollment: CourseEnrollment | undefined): ProgressFilter {
   if (!enrollment) {
@@ -38,6 +45,7 @@ const CourseCatalog: React.FC = () => {
   const [courseFilter, setCourseFilter] = useState('');
   const [progressFilter, setProgressFilter] = useState<ProgressFilter>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [sort, setSort] = useState<CourseSort>('oldest');
   const { canManageCourses } = useTrainingAccess();
   const debouncedCourseFilter = useDebounce(courseFilter, 500);
   const {
@@ -47,7 +55,16 @@ const CourseCatalog: React.FC = () => {
     hasMore,
     loadMore,
     isValidating,
-  } = useCourses(debouncedCourseFilter, !canManageCourses);
+  } = useCourses(debouncedCourseFilter, {
+    publishedOnly: !canManageCourses,
+    includeRetired: statusFilter === 'retired',
+    sort,
+  });
+  const sortLabels: Record<CourseSort, string> = {
+    oldest: t('oldestFirst', 'Oldest first'),
+    newest: t('newestFirst', 'Newest first'),
+    name: t('byName', 'Name'),
+  };
   const { enrollments, isLoading: isLoadingEnrollments, error: enrollmentsError } = useEnrollments();
   const title = t('courses', 'Courses');
   const error = coursesError ?? enrollmentsError;
@@ -56,7 +73,7 @@ const CourseCatalog: React.FC = () => {
   const shownCourses = courses.filter(
     (course) =>
       (progressFilter === 'all' || getProgress(findEnrollment(course.uuid)) === progressFilter) &&
-      (statusFilter === 'all' || course.published === (statusFilter === 'published')),
+      (statusFilter === 'all' ? !course.retired : getStatus(course) === statusFilter),
   );
 
   // The observer reports a visible end again on every render, so a page already loading is not asked for again.
@@ -152,8 +169,21 @@ const CourseCatalog: React.FC = () => {
             <Switch name="all" text={t('all', 'All')} />
             <Switch name="published" text={t('published', 'Published')} />
             <Switch name="unpublished" text={t('unpublished', 'Unpublished')} />
+            <Switch name="retired" text={t('retired', 'Retired')} />
           </ContentSwitcher>
         )}
+        <Layer className={styles.sortOrder}>
+          <Dropdown<CourseSort>
+            id="course-sort"
+            type="inline"
+            titleText={t('sortBy', 'Sort by')}
+            label={sortLabels[sort]}
+            items={Object.keys(sortLabels) as Array<CourseSort>}
+            itemToString={(item) => (item ? sortLabels[item] : '')}
+            selectedItem={sort}
+            onChange={({ selectedItem }) => setSort(selectedItem)}
+          />
+        </Layer>
       </div>
 
       {/* Says how many courses a search or a filter left, for those who cannot see the cards change. */}

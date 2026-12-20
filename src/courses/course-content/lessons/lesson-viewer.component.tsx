@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { InlineNotification, SkeletonText } from '@carbon/react';
-import { ErrorState } from '@openmrs/esm-framework';
+import { Button, InlineNotification, SkeletonText } from '@carbon/react';
+import { ErrorState, PrinterIcon } from '@openmrs/esm-framework';
 import { DurationDisplay } from '../../../components';
 import { useLesson } from '../../../resources/lesson.resource';
 import { type Lesson } from '../../../types';
@@ -35,18 +35,37 @@ const LessonViewer: React.FC<LessonViewerProps> = ({ lessonUuid }) => {
     );
   }
 
-  return <LessonBody lesson={lesson} />;
+  return <LessonBody lesson={lesson} printable />;
 };
 
+interface LessonBodyProps {
+  lesson: Omit<Lesson, 'uuid'>;
+  /** Offers to print the lesson, or save it as a PDF, without the menus around it. */
+  printable?: boolean;
+}
+
 /** The lesson as students read it, which authors also see in its preview. */
-export const LessonBody: React.FC<{ lesson: Omit<Lesson, 'uuid'> }> = ({ lesson }) => {
+export const LessonBody: React.FC<LessonBodyProps> = ({ lesson, printable = false }) => {
   const { t } = useTranslation();
 
   return (
     <article className={styles.lessonContainer}>
       <header className={styles.lessonHeader}>
         <h1>{lesson.name}</h1>
-        {lesson.estimatedMinutes > 0 && <DurationDisplay minutes={lesson.estimatedMinutes} />}
+        <div className={styles.headerDetails}>
+          {lesson.estimatedMinutes > 0 && <DurationDisplay minutes={lesson.estimatedMinutes} />}
+          {printable && (
+            <Button
+              kind="ghost"
+              size="sm"
+              className={styles.printButton}
+              renderIcon={(props) => <PrinterIcon size={16} {...props} />}
+              onClick={() => window.print()}
+            >
+              {t('print', 'Print')}
+            </Button>
+          )}
+        </div>
       </header>
 
       {lesson.content?.length > 0 ? (

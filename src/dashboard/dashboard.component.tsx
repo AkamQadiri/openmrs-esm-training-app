@@ -4,18 +4,8 @@ import { DataTableSkeleton } from '@carbon/react';
 import { ErrorState, PageHeader, useSession } from '@openmrs/esm-framework';
 import { ProgressPictogram, UserProgress } from '../components';
 import { useUserAnalytics } from '../resources/analytics.resource';
-import { type CourseDetail } from '../types';
-import ContinueLearning from './continue-learning.component';
+import ContinueLearning, { getCoursesInProgress } from './continue-learning.component';
 import styles from './dashboard.scss';
-
-/** The courses in progress, the one the student opened last (or enrolled in last, if they opened none) first. */
-function getCoursesInProgress(courseDetails: Array<CourseDetail>) {
-  const lastActivity = (detail: CourseDetail) => detail.dateLastAccessed ?? detail.dateEnrolled;
-  return courseDetails
-    .filter((detail) => detail.dateCompleted == null)
-    .sort((a, b) => lastActivity(b) - lastActivity(a))
-    .map((detail) => detail.courseUuid);
-}
 
 const Dashboard: React.FC = () => {
   const { t } = useTranslation();
@@ -28,10 +18,9 @@ const Dashboard: React.FC = () => {
   } else if (error) {
     content = <ErrorState headerTitle={title} error={error} />;
   } else if (userAnalytics) {
-    const coursesInProgress = getCoursesInProgress(userAnalytics.courseDetails);
     content = (
       <>
-        {coursesInProgress.length > 0 && <ContinueLearning courseUuids={coursesInProgress} />}
+        <ContinueLearning courseUuids={getCoursesInProgress(userAnalytics.courseDetails)} />
         <UserProgress userAnalytics={userAnalytics} linkCourses />
       </>
     );

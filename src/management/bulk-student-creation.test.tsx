@@ -100,7 +100,9 @@ describe('BulkStudentCreation', () => {
 
     await user.click(screen.getByRole('button', { name: /Download passwords/ }));
 
-    expect(await (createObjectURL.mock.calls[0][0] as Blob).text()).toBe(`username,password\njdoe,${generated}\n`);
+    expect(await (createObjectURL.mock.calls[0][0] as Blob).text()).toBe(
+      `\ufeffusername,password\njdoe,${generated}\n`,
+    );
   });
 
   it('asks before the manager leaves the generated passwords without downloading them', async () => {

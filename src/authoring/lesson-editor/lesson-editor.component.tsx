@@ -1,9 +1,10 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { InlineLoading, MenuButton, MenuItem, NumberInput } from '@carbon/react';
+import { InlineLoading, InlineNotification, MenuButton, MenuItem, NumberInput } from '@carbon/react';
 import { ErrorState, navigate, showSnackbar } from '@openmrs/esm-framework';
 import { SectionCard } from '../../components';
+import { type ContentBlock } from '../../types';
 import { LessonBody } from '../../courses/course-content/lessons/lesson-viewer.component';
 import { getErrorMessage, getLocalizedText } from '../../utils/helpers';
 import { useUnsavedChangesPrompt } from '../../utils/unsaved-changes';
@@ -19,7 +20,13 @@ import {
 import EditorPage from '../editor-page.component';
 import ListEditor from '../list-editor.component';
 import LocalizedTextInput from '../localized-text-input.component';
-import BlockFields, { type BlockType, createBlock, useBlockTypeLabels } from './block-fields.component';
+import BlockFields, {
+  type BlockType,
+  createBlock,
+  hasEnglish,
+  isBlockComplete,
+  useBlockTypeLabels,
+} from './block-fields.component';
 import styles from './lesson-editor.scss';
 
 /** Creates a lesson at the end of a course, or edits one, which changes it in every course that uses it. */
@@ -69,8 +76,47 @@ const LessonForm: React.FC<LessonFormProps> = ({ courseUuid, modules, lesson, on
     setHasUnsavedChanges(true);
     setDraft((current) => ({ ...current, ...changes }));
   };
+  const insertBlock = (index: number, block: ContentBlock) => {
+    setHasUnsavedChanges(true);
+    setDraft((current) => ({
+      ...current,
+      content: [...current.content.slice(0, index), block, ...current.content.slice(index)],
+    }));
+  };
+
+  // An upload or a save finishing would write the blocks it started with, leaving out a block restored meanwhile.
+  const isBusy = useRef(false);
+  isBusy.current = isUploading || isSaving;
+  const offerUndo = (block: ContentBlock, index: number, title: string) =>
+    showSnackbar({
+      kind: 'info',
+      isLowContrast: true,
+      title,
+      actionButtonLabel: t('undo', 'Undo'),
+      onActionButtonClick: () =>
+        isBusy.current
+          ? offerUndo(block, index, t('undoWhenDone', 'Undo once the upload or save has finished'))
+          : insertBlock(index, block),
+    });
+
+  // The server would refuse an incomplete lesson with a message about its JSON, so the fields are checked here.
+  const isComplete = hasEnglish(draft.names) && draft.content.length > 0 && draft.content.every(isBlockComplete);
+  const [blockedSaves, setBlockedSaves] = useState(0);
+  const showErrors = blockedSaves > 0;
+  const fields = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (blockedSaves > 0) {
+      const firstProblem = fields.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-block-error]');
+      firstProblem?.scrollIntoView({ block: 'center' });
+      firstProblem?.focus();
+    }
+  }, [blockedSaves]);
 
   const handleSave = async () => {
+    if (!isComplete) {
+      setBlockedSaves((count) => count + 1);
+      return;
+    }
     setIsSaving(true);
     try {
       const { data } = await saveLesson(draft);
@@ -93,7 +139,7 @@ const LessonForm: React.FC<LessonFormProps> = ({ courseUuid, modules, lesson, on
       showSnackbar({
         kind: 'error',
         title: t('lessonNotSaved', 'The lesson could not be saved'),
-        subtitle: getErrorMessage(error, t('unknownError', 'An unknown error occurred')),
+        subtitle: getErrorMessage(t, error),
       });
       setIsSaving(false);
     }
@@ -105,7 +151,8 @@ const LessonForm: React.FC<LessonFormProps> = ({ courseUuid, modules, lesson, on
       backTo={`/courses/${courseUuid}/edit`}
       backLabel={t('backToCourseEditor', 'Back to the course editor')}
       isSaving={isSaving}
-      isLocked={isUploading}
+      draft={draft}
+      isLocked={isUploading || isSaving}
       onSave={handleSave}
       renderPreview={(language) => (
         <LessonBody
@@ -117,59 +164,102 @@ const LessonForm: React.FC<LessonFormProps> = ({ courseUuid, modules, lesson, on
         />
       )}
     >
-      <SectionCard title={t('details', 'Details')} padded>
-        <LocalizedTextInput
-          id="lesson-name"
-          labelText={t('name', 'Name')}
-          value={draft.names}
-          onChange={(names) => change({ names: names ?? {} })}
-        />
-        <LocalizedTextInput
-          id="lesson-description"
-          labelText={t('description', 'Description')}
-          value={draft.descriptions}
-          onChange={(descriptions) => change({ descriptions: descriptions ?? {} })}
-          multiline
-        />
-        <NumberInput
-          id="lesson-minutes"
-          label={t('estimatedMinutes', 'Estimated minutes')}
-          min={0}
-          allowEmpty
-          hideSteppers
-          value={draft.estimatedMinutes ?? ''}
-          onChange={(_, { value }) => change({ estimatedMinutes: value === '' ? null : Number(value) })}
-        />
-      </SectionCard>
-      <SectionCard title={t('content', 'Content')} padded>
-        <ListEditor
-          items={draft.content}
-          onChange={(content) => change({ content })}
-          itemLabel={(index) => t('blockNumber', 'Block {{number}}', { number: index + 1 })}
-        >
-          {(block, onBlockChange, index) => (
-            <>
-              <h3 className={styles.blockType}>{blockTypeLabels[block.type]}</h3>
-              <BlockFields
-                id={`block-${index}`}
-                block={block}
-                onChange={onBlockChange}
-                onUploadingChange={setIsUploading}
-              />
-            </>
+      <div ref={fields} className={styles.fields}>
+        <SectionCard title={t('details', 'Details')} padded>
+          <LocalizedTextInput
+            id="lesson-name"
+            labelText={t('name', 'Name')}
+            value={draft.names}
+            onChange={(names) => change({ names: names ?? {} })}
+            invalidText={
+              showErrors && !hasEnglish(draft.names) ? t('enterEnglishText', 'Enter the text in English') : undefined
+            }
+          />
+          <LocalizedTextInput
+            id="lesson-description"
+            labelText={t('description', 'Description')}
+            value={draft.descriptions}
+            onChange={(descriptions) => change({ descriptions: descriptions ?? {} })}
+            multiline
+          />
+          <NumberInput
+            id="lesson-minutes"
+            label={t('estimatedMinutes', 'Estimated minutes')}
+            min={0}
+            allowEmpty
+            hideSteppers
+            value={draft.estimatedMinutes ?? ''}
+            onChange={(_, { value }) => change({ estimatedMinutes: value === '' ? null : Number(value) })}
+          />
+        </SectionCard>
+        <SectionCard title={t('content', 'Content')} padded>
+          <ListEditor
+            items={draft.content}
+            onChange={(content) => change({ content })}
+            itemLabel={(index) => t('blockNumber', 'Block {{number}}', { number: index + 1 })}
+            onItemRemoved={(block, index) => offerUndo(block, index, t('blockRemoved', 'Block removed'))}
+          >
+            {(block, onBlockChange, index) => (
+              <>
+                <h3 className={styles.blockType}>{blockTypeLabels[block.type]}</h3>
+                <BlockFields
+                  id={`block-${index}`}
+                  block={block}
+                  onChange={onBlockChange}
+                  onUploadingChange={setIsUploading}
+                  showErrors={showErrors}
+                />
+                <AddBlockMenu
+                  label={t('addBlockBelow', 'Add block below')}
+                  kind="ghost"
+                  size="sm"
+                  onAdd={(type) => insertBlock(index + 1, createBlock(type))}
+                />
+              </>
+            )}
+          </ListEditor>
+          {showErrors && draft.content.length === 0 && (
+            <p className={styles.blockError} data-block-error>
+              {t('addBlockRequired', 'Add at least one block')}
+            </p>
           )}
-        </ListEditor>
-        <MenuButton kind="tertiary" size="md" label={t('addBlock', 'Add block')} className={styles.addBlock}>
-          {(Object.keys(blockTypeLabels) as BlockType[]).map((type) => (
-            <MenuItem
-              key={type}
-              label={blockTypeLabels[type]}
-              onClick={() => change({ content: [...draft.content, createBlock(type)] })}
-            />
-          ))}
-        </MenuButton>
-      </SectionCard>
+          <AddBlockMenu
+            label={t('addBlock', 'Add block')}
+            kind="tertiary"
+            size="md"
+            onAdd={(type) => insertBlock(draft.content.length, createBlock(type))}
+          />
+        </SectionCard>
+        {showErrors && !isComplete && (
+          <InlineNotification
+            kind="error"
+            role="alert"
+            lowContrast
+            hideCloseButton
+            title={t('lessonIncomplete', 'Some fields are incomplete')}
+            subtitle={t('lessonIncompleteDetail', 'Fix the marked fields, then save again.')}
+          />
+        )}
+      </div>
     </EditorPage>
+  );
+};
+
+interface AddBlockMenuProps {
+  label: string;
+  kind: 'ghost' | 'tertiary';
+  size: 'sm' | 'md';
+  onAdd: (type: BlockType) => void;
+}
+
+const AddBlockMenu: React.FC<AddBlockMenuProps> = ({ label, kind, size, onAdd }) => {
+  const blockTypeLabels = useBlockTypeLabels();
+  return (
+    <MenuButton kind={kind} size={size} label={label} className={styles.addBlock}>
+      {(Object.keys(blockTypeLabels) as BlockType[]).map((type) => (
+        <MenuItem key={type} label={blockTypeLabels[type]} onClick={() => onAdd(type)} />
+      ))}
+    </MenuButton>
   );
 };
 

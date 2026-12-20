@@ -7,10 +7,12 @@ import ExerciseEditor from './authoring/exercise-editor/exercise-editor.componen
 import LessonEditor from './authoring/lesson-editor/lesson-editor.component';
 import CourseCatalog from './courses/course-catalog/course-catalog.component';
 import CourseContent from './courses/course-content/course-content.component';
-import CourseFeedback from './courses/course-content/course-feedback.component';
+import CourseCertificate from './courses/course-content/course-certificate.component';
+import CourseCompletion from './courses/course-content/course-completion.component';
 import CourseOverview from './courses/course-overview/course-overview.component';
 import Dashboard from './dashboard/dashboard.component';
 import BulkStudentCreation from './management/bulk-student-creation.component';
+import StudentMetadataPage from './management/student-metadata.component';
 import { useTrainingAccess } from './utils/training-access';
 import styles from './root.scss';
 
@@ -39,11 +41,13 @@ const Root: React.FC = () => {
           <Route path="/courses" element={<CourseCatalog />} />
           <Route path="/courses/:courseUuid" element={<CourseOverview />} />
           <Route path="/courses/:courseUuid/:contentType/:contentUuid" element={<CourseContent />} />
-          <Route path="/courses/:courseUuid/feedback" element={<CourseFeedback />} />
+          <Route path="/courses/:courseUuid/complete" element={<CourseCompletion />} />
+          <Route path="/courses/:courseUuid/certificate" element={<CourseCertificate />} />
           {canViewAnalytics && <Route path="/analytics" element={<AnalyticsDashboard />} />}
           {canManageCourses && (
             <>
               <Route path="/bulk-create-students" element={<BulkStudentCreation />} />
+              <Route path="/student-metadata" element={<StudentMetadataPage />} />
               <Route path="/courses/new" element={<CourseEditor />} />
               <Route path="/courses/:courseUuid/edit" element={<CourseEditor />} />
               <Route path="/courses/:courseUuid/edit/lessons/:lessonUuid" element={<LessonEditor />} />

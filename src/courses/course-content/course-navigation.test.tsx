@@ -43,7 +43,9 @@ describe('CourseNavigation', () => {
   it('keeps the student on a required exercise they have not finished', () => {
     showNavigation(modules[2], ['m0']);
 
-    expect(screen.getByRole('button', { name: /next module/i })).toBeDisabled();
+    const next = screen.getByRole('button', { name: /next module/i });
+    expect(next).toBeDisabled();
+    expect(next).toHaveAccessibleDescription('Finish this exercise to go on.');
   });
 
   it('finishes the course when only optional modules are incomplete', async () => {
@@ -53,7 +55,7 @@ describe('CourseNavigation', () => {
     await user.click(screen.getByRole('button', { name: 'Complete course' }));
 
     expect(completeModule).toHaveBeenCalledWith('enrollment-uuid', 'm3');
-    expect(navigate).toHaveBeenCalledWith({ to: expect.stringContaining('/feedback') });
+    expect(navigate).toHaveBeenCalledWith({ to: expect.stringContaining('/complete') });
   });
 
   it('names the required modules left instead of finishing the course', async () => {

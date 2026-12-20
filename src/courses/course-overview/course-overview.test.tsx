@@ -1,17 +1,24 @@
 import React from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
+import { showModal, userHasAccess } from '@openmrs/esm-framework';
 import { useCourseFeedback, useCourseStructure } from '../../resources/course.resource';
-import { useEnrollment } from '../../resources/enrollment.resource';
+import { resetEnrollment, useEnrollment } from '../../resources/enrollment.resource';
 import { type CourseEnrollment, type CourseModule, type CourseStructure } from '../../types';
 import CourseOverview from './course-overview.component';
 
 vi.mock('../../resources/enrollment.resource', () => ({
   enrollInCourse: vi.fn(),
+  resetEnrollment: vi.fn(),
   useEnrollment: vi.fn(),
 }));
-vi.mock('../../resources/course.resource', () => ({ useCourseFeedback: vi.fn(), useCourseStructure: vi.fn() }));
+vi.mock('../../resources/course.resource', () => ({
+  getCourseArchiveUrl: vi.fn(),
+  useCourseFeedback: vi.fn(),
+  useCourseStructure: vi.fn(),
+}));
 
 const modules = [
   { uuid: 'm0', display: 'Basics', moduleType: 'LESSON', lesson: { uuid: 'l0' }, required: true },
@@ -33,9 +40,10 @@ function showCourseOverview(
   shownEnrollment = enrollment,
   startedModuleUuids = completedModuleUuids,
   feedback: object | null = null,
+  shownCourse = courseStructure,
 ) {
   vi.mocked(useCourseFeedback).mockReturnValue({ feedback, isLoading: false } as ReturnType<typeof useCourseFeedback>);
-  vi.mocked(useCourseStructure).mockReturnValue({ courseStructure, isLoading: false } as ReturnType<
+  vi.mocked(useCourseStructure).mockReturnValue({ courseStructure: shownCourse, isLoading: false } as ReturnType<
     typeof useCourseStructure
   >);
   vi.mocked(useEnrollment).mockReturnValue({
@@ -131,6 +139,31 @@ describe('CourseOverview', () => {
     expect(within(quiz).getByText('Multiple choice')).toBeInTheDocument();
     expect(screen.getAllByText('Up next')).toHaveLength(1);
     expect(screen.getAllByLabelText('In progress')).toHaveLength(2);
+  });
+
+  it('lets a manager try out an unpublished course', () => {
+    vi.mocked(userHasAccess).mockImplementation((privilege) => privilege === 'Manage Training Courses');
+    showCourseOverview([], null, [], null, { ...courseStructure, published: false });
+    expect(screen.getByRole('button', { name: 'Try out the course' })).toBeInTheDocument();
+  });
+
+  it('starts a test enrollment over', async () => {
+    const user = userEvent.setup();
+    vi.mocked(userHasAccess).mockImplementation((privilege) => privilege === 'Manage Training Courses');
+    vi.mocked(resetEnrollment).mockResolvedValue(undefined as never);
+    showCourseOverview([], { ...enrollment, test: true }, [], null, { ...courseStructure, published: false });
+
+    expect(screen.getByText('Test enrollment')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Start over' }));
+    expect(resetEnrollment).not.toHaveBeenCalled();
+    const { onConfirm } = vi.mocked(showModal).mock.calls.at(-1)[1] as { onConfirm: () => Promise<void> };
+    await act(() => onConfirm());
+    expect(resetEnrollment).toHaveBeenCalledWith('enrollment-uuid');
+  });
+
+  it('offers no certificate to a student below the pass mark', () => {
+    showCourseOverview(['m0', 'm2', 'm3'], { ...enrollment, dateCompleted: '2026-12-01', passed: false });
+    expect(screen.queryByRole('button', { name: 'View certificate' })).not.toBeInTheDocument();
   });
 
   it('tells a student that a course they cannot see is not found, as for an unpublished one', () => {

@@ -7,10 +7,12 @@ import { getErrorMessage } from '../../utils/helpers';
 
 interface EnrollButtonProps {
   courseUuid: string;
+  /** Enrolls a course manager in an unpublished course, as a test that analytics leave out. */
+  test?: boolean;
   onEnroll: () => void;
 }
 
-const EnrollButton: React.FC<EnrollButtonProps> = ({ courseUuid, onEnroll }) => {
+const EnrollButton: React.FC<EnrollButtonProps> = ({ courseUuid, test = false, onEnroll }) => {
   const { t } = useTranslation();
   const [enrolling, setEnrolling] = useState(false);
 
@@ -23,7 +25,7 @@ const EnrollButton: React.FC<EnrollButtonProps> = ({ courseUuid, onEnroll }) => 
     } catch (error) {
       showSnackbar({
         title: t('failedToEnroll', 'Failed to enroll in course'),
-        subtitle: getErrorMessage(error, ''),
+        subtitle: getErrorMessage(t, error),
         kind: 'error',
       });
     } finally {
@@ -36,8 +38,8 @@ const EnrollButton: React.FC<EnrollButtonProps> = ({ courseUuid, onEnroll }) => 
   }
 
   return (
-    <Button kind="primary" onClick={handleEnroll}>
-      {t('enrollInCourse', 'Enroll in course')}
+    <Button kind={test ? 'secondary' : 'primary'} onClick={handleEnroll}>
+      {test ? t('tryOutCourse', 'Try out the course') : t('enrollInCourse', 'Enroll in course')}
     </Button>
   );
 };

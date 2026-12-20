@@ -6,14 +6,16 @@ OpenMRS 3.x microfrontend for managing and delivering training courses.
 
 The Training App is a learning module for OpenMRS, featuring:
 
-* **Courses**: Lessons and exercises in order, some of them optional. A module opens once the required modules before it are completed. Students rate a course and leave a comment when they finish it
-* **Lessons**: Headings, paragraphs, lists, alerts, images, videos, audio, PDF files that students open or download, and tables
+* **Courses**: Lessons and exercises in order, some of them optional, with the time each takes. A module opens once the required modules before it are completed. Students rate a course and leave a comment when they finish it, and get a printable certificate. A course with a pass mark gives the certificate only to students whose score reaches it. The catalog sorts courses by name or date, and shows which languages a course is translated into
+* **Lessons**: Headings, paragraphs with bold, italic, code and links, lists, alerts, images, videos and audio with WebVTT captions in each language, PDF files that students open or download, and tables. Students can print a lesson
 * **Exercises**: Multiple choice, true/false, fill-in-blank, matching, ordering, concept creation, and form creation exercises. A wrong answer stays on screen with the feedback, a retry starts from it (except a concept or form creation retry, which finds the student's work by name again), and the correct answer is shown once no attempts are left. An exercise that allows one attempt says so before it starts. Check my work grades a concept or form creation exercise against the concept or form the student created with the required name, or the one whose UUID they enter
-* **Course Editor**: Create unpublished courses and publish them, and write their lessons and exercises in each two-letter language the server allows (a regional locale such as pt_BR uses its base language), with a preview of each as students see it. The editors ask before a page with unsaved changes is left, and the editor of a published course says that students see changes right away
+* **Course Editor**: Create unpublished courses and publish them, and write their lessons and exercises in each two-letter language the server allows (a regional locale such as pt_BR uses its base language), with a preview of each as students see it and the number of texts left to translate in each language. The editors ask before a page with unsaved changes is left, and the editor of a published course says that students see changes right away. Managers try out an unpublished course in a test enrollment that they can start over, and duplicate, retire, restore or permanently delete a course
+* **Assignments**: Assign a course to chosen students, or once to everyone who has a role, with an optional due date. Students see the course as assigned, due or overdue
 * **Course Import and Export**: Download a course as a ZIP archive and import it on another server
 * **Progress Tracking**: A dashboard where students continue the course they worked on last and see their progress
-* **Analytics Dashboard**: Enrollments, completion rates, statistics for each module, feedback and the students of each course, in pages that can be searched by name or username, and the progress of each student, found by name or username
-* **Bulk Student Creation**: Create students from a CSV file, after a review that shows which rows need fixes. A student whose row has no password gets a random one, which the results show once and offer as a CSV download; the page asks before it is left while they are not downloaded. Passwords given in the file must meet the default OpenMRS password policy. Gender is M, F, O or U
+* **Analytics Dashboard**: Enrollments, completion rates, scores and passes, assignments, statistics for each module, how students answered each multiple choice and true/false exercise on their first try, feedback and the students of each course, in pages that can be searched by name or username and exported as CSV. The progress of each student, found by name or username, with each module and attempt in a course, where a manager can reset a module or the course or take an assignment off
+* **Student Concepts and Forms**: A list of the concepts and forms that students created in exercises, where a manager retires the practice ones
+* **Bulk Student Creation**: Create students from a CSV file, after a review that shows which rows need fixes. A student whose row has no password gets a random one, which the results show once and offer as a CSV download; the page asks before it is left while they are not downloaded. Passwords given in the file must meet the default OpenMRS password policy. Each student is flagged to change the password at the first login, which O3 3.8 does not yet enforce. Gender is M, F, O or U
 
 ## Getting Started
 
@@ -91,7 +93,7 @@ The backend module's README lists its known limitations.
 
 ## Deployment
 
-See the [deployment guide](https://o3-docs.openmrs.org/) for information on deploying frontend modules.
+See the [deployment guide](https://o3-docs.openmrs.org/) for information on deploying frontend modules. Deploy the app to a training server of its own, not to the one that holds patient records: see the [backend module's README](https://github.com/AkamQadiri/openmrs-module-training#installation) for why.
 
 ## Resources
 

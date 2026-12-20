@@ -15,6 +15,8 @@ interface MediaFieldProps<P> {
   properties: P;
   onChange: (properties: P) => void;
   onUploadingChange: (isUploading: boolean) => void;
+  /** Says that the block needs a file. */
+  invalidText?: string;
 }
 
 const acceptedTypes: Record<MediaKind, string[]> = {
@@ -33,6 +35,7 @@ function MediaField<P extends { uuid?: string; url?: string }>({
   properties,
   onChange,
   onUploadingChange,
+  invalidText,
 }: MediaFieldProps<P>) {
   const { t } = useTranslation();
   const [isUploading, setIsUploading] = useState(false);
@@ -76,6 +79,11 @@ function MediaField<P extends { uuid?: string; url?: string }>({
             onChange={handleUpload}
           />
         )}
+        {kind === 'file' && invalidText && (
+          <p className={styles.blockError} data-block-error>
+            {invalidText}
+          </p>
+        )}
         {kind !== 'file' && (
           <TextInput
             id={`${id}-url`}
@@ -83,6 +91,8 @@ function MediaField<P extends { uuid?: string; url?: string }>({
             type="url"
             placeholder="https://"
             value={uuid ? '' : (url ?? '')}
+            invalid={Boolean(invalidText)}
+            invalidText={invalidText}
             onChange={(event) => onChange({ ...texts, ...(event.target.value && { url: event.target.value }) } as P)}
           />
         )}

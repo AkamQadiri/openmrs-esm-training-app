@@ -33,7 +33,8 @@ const Matching: React.FC<MatchingProps> = ({ content, onResponseChange, initialR
       ),
     ),
   );
-  const [rightItems] = useState(() => shuffle(content.rightItems));
+  // Seeded by the exercise, so the right items keep their places after a submission and on a retry.
+  const [rightItems] = useState(() => shuffle(content.rightItems, JSON.stringify(content)));
   const [selectedLeft, setSelectedLeft] = useState<string | null>(null);
   const [itemPositions, setItemPositions] = useState<Record<string, Position>>({});
 
@@ -111,80 +112,90 @@ const Matching: React.FC<MatchingProps> = ({ content, onResponseChange, initialR
   };
 
   return (
-    <div ref={containerRef} className={styles.matchingContainer}>
-      <ul className={styles.leftColumn}>
-        {content.leftItems.map((item) => {
-          const matchedRightId = matches[item.id];
-          const matchedRightItem = content.rightItems.find((rightItem) => rightItem.id === matchedRightId);
+    <>
+      {!readOnly && (
+        <p className={styles.howTo}>
+          {t(
+            'matchingHowTo',
+            'Select an item on the left, then its match on the right. Select a matched item on the left to undo the match.',
+          )}
+        </p>
+      )}
+      <div ref={containerRef} className={styles.matchingContainer}>
+        <ul className={styles.leftColumn}>
+          {content.leftItems.map((item) => {
+            const matchedRightId = matches[item.id];
+            const matchedRightItem = content.rightItems.find((rightItem) => rightItem.id === matchedRightId);
 
-          return (
-            <li key={item.id}>
-              <button
-                ref={(element) => (leftRefs.current[item.id] = element)}
-                onClick={() => handleLeftClick(item.id)}
-                type="button"
-                disabled={readOnly}
-                aria-pressed={selectedLeft === item.id}
-                className={classNames(styles.matchButton, {
-                  [styles.matched]: matchedRightId,
-                  [styles.selected]: selectedLeft === item.id,
-                })}
-              >
-                {getLocalizedText(language, item.text)}
-                {matchedRightId && (
-                  <span className="cds--visually-hidden">
-                    {t('matchedWith', 'Matched with {{item}}', {
-                      item: getLocalizedText(language, matchedRightItem?.text),
-                      interpolation: { escapeValue: false },
-                    })}
-                  </span>
-                )}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+            return (
+              <li key={item.id}>
+                <button
+                  ref={(element) => (leftRefs.current[item.id] = element)}
+                  onClick={() => handleLeftClick(item.id)}
+                  type="button"
+                  disabled={readOnly}
+                  aria-pressed={selectedLeft === item.id}
+                  className={classNames(styles.matchButton, {
+                    [styles.matched]: matchedRightId,
+                    [styles.selected]: selectedLeft === item.id,
+                  })}
+                >
+                  {getLocalizedText(language, item.text)}
+                  {matchedRightId && (
+                    <span className="cds--visually-hidden">
+                      {t('matchedWith', 'Matched with {{item}}', {
+                        item: getLocalizedText(language, matchedRightItem?.text),
+                        interpolation: { escapeValue: false },
+                      })}
+                    </span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
 
-      <svg className={styles.connectionsSvg} aria-hidden="true">
-        {Object.entries(matches).map(([leftId, rightId]) => {
-          const start = itemPositions[`left-${leftId}`];
-          const end = itemPositions[`right-${rightId}`];
+        <svg className={styles.connectionsSvg} aria-hidden="true">
+          {Object.entries(matches).map(([leftId, rightId]) => {
+            const start = itemPositions[`left-${leftId}`];
+            const end = itemPositions[`right-${rightId}`];
 
-          if (!start || !end) return null;
+            if (!start || !end) return null;
 
-          return (
-            <line
-              key={`${leftId}-${rightId}`}
-              x1={start.x}
-              y1={start.y}
-              x2={end.x}
-              y2={end.y}
-              className={styles.connectionLine}
-            />
-          );
-        })}
-      </svg>
+            return (
+              <line
+                key={`${leftId}-${rightId}`}
+                x1={start.x}
+                y1={start.y}
+                x2={end.x}
+                y2={end.y}
+                className={styles.connectionLine}
+              />
+            );
+          })}
+        </svg>
 
-      <ul className={styles.rightColumn}>
-        {rightItems.map((item) => {
-          const isMatched = Object.values(matches).includes(item.id);
+        <ul className={styles.rightColumn}>
+          {rightItems.map((item) => {
+            const isMatched = Object.values(matches).includes(item.id);
 
-          return (
-            <li key={item.id}>
-              <button
-                ref={(element) => (rightRefs.current[item.id] = element)}
-                onClick={() => handleRightClick(item.id)}
-                disabled={readOnly || !selectedLeft || isMatched}
-                type="button"
-                className={classNames(styles.matchButton, { [styles.matched]: isMatched })}
-              >
-                {getLocalizedText(language, item.text)}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+            return (
+              <li key={item.id}>
+                <button
+                  ref={(element) => (rightRefs.current[item.id] = element)}
+                  onClick={() => handleRightClick(item.id)}
+                  disabled={readOnly || !selectedLeft || isMatched}
+                  type="button"
+                  className={classNames(styles.matchButton, { [styles.matched]: isMatched })}
+                >
+                  {getLocalizedText(language, item.text)}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </>
   );
 };
 

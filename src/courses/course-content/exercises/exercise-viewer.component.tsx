@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, InlineNotification, SkeletonText } from '@carbon/react';
-import { ErrorState, showSnackbar } from '@openmrs/esm-framework';
+import { ConfigurableLink, ErrorState, showSnackbar } from '@openmrs/esm-framework';
 import { startExerciseAttempt, submitExerciseAttempt, useExerciseAttempts } from '../../../resources/attempt.resource';
 import { useExercise } from '../../../resources/exercise.resource';
 import {
@@ -32,9 +32,16 @@ interface ExerciseViewerProps {
   exerciseUuid: string;
   enrollment: CourseEnrollment;
   mutateEnrollment: () => void;
+  /** The lesson a student who answers wrong is offered to read again. */
+  reviewLesson?: { name: string; url: string };
 }
 
-const ExerciseViewer: React.FC<ExerciseViewerProps> = ({ exerciseUuid, enrollment, mutateEnrollment }) => {
+const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
+  exerciseUuid,
+  enrollment,
+  mutateEnrollment,
+  reviewLesson,
+}) => {
   const { t } = useTranslation();
   const language = useContentLanguage();
   // The student's answer, or null until it is complete enough to submit.
@@ -116,7 +123,7 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({ exerciseUuid, enrollmen
     } catch (error) {
       showSnackbar({
         title: t('failedToStartExercise', 'Failed to start exercise'),
-        subtitle: getErrorMessage(error, ''),
+        subtitle: getErrorMessage(t, error),
         kind: 'error',
       });
     } finally {
@@ -138,7 +145,7 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({ exerciseUuid, enrollmen
     } catch (error) {
       showSnackbar({
         title: t('failedToSubmitExercise', 'Failed to submit exercise'),
-        subtitle: getErrorMessage(error, ''),
+        subtitle: getErrorMessage(t, error),
         kind: 'error',
       });
     } finally {
@@ -156,7 +163,7 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({ exerciseUuid, enrollmen
         {exercise.name}
       </h1>
 
-      {shownAttemptUuid && instructions && (
+      {instructions && (
         <section className={styles.instructionsSection}>
           <p className={styles.instructions}>{instructions}</p>
         </section>
@@ -207,6 +214,16 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({ exerciseUuid, enrollmen
             lowContrast
             hideCloseButton
           />
+        )}
+
+        {/* Beside the notification, which takes no links. */}
+        {hasFailedAttempt && reviewLesson && (
+          <ConfigurableLink to={reviewLesson.url} className={styles.reviewLink}>
+            {t('reviewLesson', 'Read {{lesson}} again', {
+              lesson: reviewLesson.name,
+              interpolation: { escapeValue: false },
+            })}
+          </ConfigurableLink>
         )}
 
         {hasFailedAttempt && gradedAttempt.evaluationErrors?.length > 0 && (

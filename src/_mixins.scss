@@ -43,10 +43,42 @@
   }
 }
 
+// Text followed by tags, which wrap below it when there is no room beside it.
+@mixin text-with-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: layout.$spacing-02 layout.$spacing-03;
+}
+
 // Stands in for content of a type this version does not know.
 @mixin unknown-type-notice {
   padding: layout.$spacing-04;
   background-color: colors.$yellow-20;
   color: $ui-05;
   border-left: 4px solid colors.$yellow-50;
+}
+
+// Prints only the element with the class, instead of the page with the app shell's menus around it. The rule applies
+// only while the element is on the page, as the styles stay loaded after the user leaves it.
+@mixin print-only($class) {
+  @media print {
+    :global(body):has(.#{$class}) {
+      * {
+        visibility: hidden;
+      }
+
+      // As specific as the rule above, which it follows.
+      .#{$class},
+      .#{$class} * {
+        visibility: visible;
+      }
+
+      .#{$class} {
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline: 0;
+      }
+    }
+  }
 }

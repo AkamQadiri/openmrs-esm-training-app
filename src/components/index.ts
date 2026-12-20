@@ -1,8 +1,10 @@
+export { default as CourseLanguagesTag } from './course-languages-tag.component';
 export { default as CourseNotFound } from './course-not-found.component';
 export { default as CourseProgress } from './course-progress.component';
 export { default as CourseStatusTag } from './course-status-tag.component';
 export { default as DataTableWrapper } from './data-table-wrapper.component';
 export { default as DurationDisplay } from './duration-display.component';
+export { default as EnrollmentTags } from './enrollment-tags.component';
 export { AddStudentsPictogram, AnalyticsPictogram, CoursesPictogram, ProgressPictogram } from './pictograms.component';
 export { default as ModuleStatusIcon } from './module-status-icon.component';
 export { default as ModuleTypeTag } from './module-type-tag.component';

@@ -59,7 +59,7 @@ const CourseForm: React.FC<CourseFormProps> = ({ course, onSaved }) => {
       showSnackbar({
         kind: 'error',
         title: t('courseNotSaved', 'The course could not be saved'),
-        subtitle: getErrorMessage(error, t('unknownError', 'An unknown error occurred')),
+        subtitle: getErrorMessage(t, error),
       });
     } finally {
       setIsSaving(false);
@@ -72,6 +72,7 @@ const CourseForm: React.FC<CourseFormProps> = ({ course, onSaved }) => {
       backTo={course ? `/courses/${course.uuid}` : '/courses'}
       backLabel={course ? t('backToCourse', 'Back to course') : t('backToCourses', 'Back to courses')}
       isSaving={isSaving}
+      draft={draft}
       onSave={handleSave}
       after={course && <ModuleList courseUuid={course.uuid} modules={course.modules ?? []} onChange={onSaved} />}
     >
@@ -92,13 +93,19 @@ const CourseForm: React.FC<CourseFormProps> = ({ course, onSaved }) => {
         />
         <div className={styles.row}>
           <NumberInput
-            id="course-minutes"
-            label={t('estimatedMinutes', 'Estimated minutes')}
-            min={0}
+            id="course-pass-mark"
+            label={t('passMarkPercent', 'Pass mark (%)')}
+            helperText={t(
+              'passMarkHelp',
+              'The share of required exercises a student must answer correctly to pass and get a certificate. Leave it empty to give every student who completes the course a certificate.',
+            )}
+            invalidText={t('passMarkInvalid', 'Enter a percentage from 1 to 100')}
+            min={1}
+            max={100}
             allowEmpty
             hideSteppers
-            value={draft.estimatedMinutes ?? ''}
-            onChange={(_, { value }) => change({ estimatedMinutes: value === '' ? null : Number(value) })}
+            value={draft.passMark ?? ''}
+            onChange={(_, { value }) => change({ passMark: value === '' ? null : Number(value) })}
           />
           {/* The server publishes only a course that has modules, which a new course gets after it is saved. A
               course that is or is about to be published keeps the toggle, so that it can be switched off. */}

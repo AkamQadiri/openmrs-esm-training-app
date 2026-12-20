@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DataTableSkeleton, Layer, Select, SelectItem, SelectItemGroup, SelectSkeleton, Tag } from '@carbon/react';
+import { ComboBox, DataTableSkeleton, Layer, SelectSkeleton, Tag } from '@carbon/react';
 import { EmptyCard, ErrorState } from '@openmrs/esm-framework';
 import { DataTableWrapper, SectionCard, StatisticTile } from '../components';
 import { useCourseAnalytics } from '../resources/analytics.resource';
 import { useAllCourses } from '../resources/course.resource';
-import { type CourseAnalytics, type User } from '../types';
+import { type Course, type CourseAnalytics, type ModuleStatistics, type User } from '../types';
 import { useExerciseTypeLabels } from '../utils/exercise-types';
-import { formatMinutes } from '../utils/helpers';
+import { formatMinutes, formatPercentage } from '../utils/helpers';
 import CourseStudents from './course-students.component';
 import panelStyles from './analytics-panel.scss';
 import styles from './course-analytics-panel.scss';
@@ -21,12 +21,13 @@ const CourseAnalyticsPanel: React.FC<CourseAnalyticsPanelProps> = ({ onSelectStu
   const { t } = useTranslation();
   const [selectedCourseUuid, setSelectedCourseUuid] = useState('');
   const { courses, isLoading: isLoadingCourses, error: coursesError } = useAllCourses();
-  // Published courses come first, and two courses with the same name differ by the group they are in.
-  const courseGroups = [
-    { label: t('published', 'Published'), courses: courses.filter((course) => course.published) },
-    { label: t('unpublished', 'Unpublished'), courses: courses.filter((course) => !course.published) },
-  ].filter((group) => group.courses.length > 0);
-  const courseUuid = selectedCourseUuid || courseGroups[0]?.courses[0].uuid;
+  // Published courses come first, and two courses with the same name differ by the status shown with them.
+  const sortedCourses = [
+    ...courses.filter((course) => course.published),
+    ...courses.filter((course) => !course.published),
+  ];
+  const selectedCourse = sortedCourses.find((course) => course.uuid === selectedCourseUuid) ?? sortedCourses[0];
+  const courseUuid = selectedCourse?.uuid;
   const { courseAnalytics, isLoading, error } = useCourseAnalytics(courseUuid);
   const title = t('courseAnalytics', 'Course analytics');
 
@@ -55,31 +56,35 @@ const CourseAnalyticsPanel: React.FC<CourseAnalyticsPanelProps> = ({ onSelectStu
     <section className={panelStyles.panel}>
       {/* The layer gives the field the white background it needs on the gray page. */}
       <Layer>
-        <Select
+        <ComboBox<Course>
           id="course-select"
           className={panelStyles.filter}
-          labelText={t('selectCourse', 'Select course')}
-          value={courseUuid}
-          onChange={(event) => setSelectedCourseUuid(event.target.value)}
-        >
-          {courseGroups.map((group) => (
-            <SelectItemGroup key={group.label} label={group.label}>
-              {group.courses.map((course) => (
-                <SelectItem key={course.uuid} value={course.uuid} text={course.name} />
-              ))}
-            </SelectItemGroup>
-          ))}
-        </Select>
+          titleText={t('selectCourse', 'Select course')}
+          items={sortedCourses}
+          selectedItem={selectedCourse}
+          itemToString={(course) => course?.name ?? ''}
+          itemToElement={(course) => (
+            <span className={styles.courseOption}>
+              {course.name}
+              <span className={styles.courseStatus}>
+                {course.published ? t('published', 'Published') : t('unpublished', 'Unpublished')}
+              </span>
+            </span>
+          )}
+          // The field holds the chosen course's name until the user types, and then every course is offered.
+          shouldFilterItem={({ item, inputValue }) =>
+            inputValue === selectedCourse.name ||
+            item.name.toLowerCase().includes((inputValue ?? '').trim().toLowerCase())
+          }
+          // Clearing the field keeps the course shown until another is chosen.
+          onChange={({ selectedItem }) => selectedItem && setSelectedCourseUuid(selectedItem.uuid)}
+        />
       </Layer>
       {content}
-      <CourseStudents courseUuid={courseUuid} onSelectStudent={onSelectStudent} />
+      <CourseStudents courseUuid={courseUuid} courseName={selectedCourse.name} onSelectStudent={onSelectStudent} />
     </section>
   );
 };
-
-function formatPercentage(value: number) {
-  return `${Math.round(value * 10) / 10}%`;
-}
 
 /** Ratings are given from 1 to 5. */
 function formatRating(value: number) {
@@ -108,7 +113,7 @@ const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ cour
   const moduleStatisticsRows = moduleStatistics.map((stat) => ({
     id: stat.moduleUuid,
     name: (
-      <span className={styles.moduleName}>
+      <span className={styles.textWithTags}>
         {stat.name}
         {!stat.required && (
           <Tag type="gray" size="sm">
@@ -139,6 +144,26 @@ const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ cour
           label={t('completionRate', 'Completion rate')}
           value={formatPercentage(courseAnalytics.completionRate)}
         />
+        {courseAnalytics.averageScore != null && (
+          <StatisticTile
+            label={t('averageScore', 'Average score')}
+            value={formatPercentage(courseAnalytics.averageScore)}
+          />
+        )}
+        {courseAnalytics.passedEnrollments != null && (
+          <StatisticTile
+            label={t('passedWithPassMark', 'Passed (pass mark {{passMark}}%)', {
+              passMark: courseAnalytics.passMark,
+            })}
+            value={courseAnalytics.passedEnrollments}
+          />
+        )}
+        {courseAnalytics.assignedEnrollments > 0 && (
+          <>
+            <StatisticTile label={t('assigned', 'Assigned')} value={courseAnalytics.assignedEnrollments} />
+            <StatisticTile label={t('overdue', 'Overdue')} value={courseAnalytics.overdueEnrollments} />
+          </>
+        )}
       </dl>
 
       {moduleStatisticsRows.length > 0 ? (
@@ -152,6 +177,8 @@ const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ cour
       ) : (
         <EmptyCard headerTitle={moduleStatisticsTitle} displayText={t('modulesLowercase', 'modules')} />
       )}
+
+      <AnswerDistributions moduleStatistics={moduleStatistics} />
 
       {feedbackSummary.totalResponses > 0 ? (
         <SectionCard title={feedbackSummaryTitle} padded>
@@ -191,6 +218,52 @@ const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ cour
         <EmptyCard headerTitle={feedbackSummaryTitle} displayText={t('feedbackResponses', 'feedback responses')} />
       )}
     </>
+  );
+};
+
+/** The answers students gave on their first try at each multiple choice and true or false exercise. */
+const AnswerDistributions: React.FC<{ moduleStatistics: Array<ModuleStatistics> }> = ({ moduleStatistics }) => {
+  const { t } = useTranslation();
+  const exercises = moduleStatistics.filter((stat) => stat.answerDistribution?.length > 0);
+  const title = t('firstTryAnswers', 'Answers on the first try');
+
+  if (exercises.length === 0) {
+    return null;
+  }
+
+  const headers = [
+    { key: 'answer', header: t('answerHeader', 'Answer') },
+    { key: 'students', header: t('students', 'Students') },
+    { key: 'share', header: t('share', 'Share') },
+  ];
+
+  return (
+    <SectionCard title={title} padded>
+      {exercises.map((stat) => {
+        const total = stat.answerDistribution.reduce((sum, answer) => sum + answer.count, 0);
+        const rows = stat.answerDistribution.map((answer) => ({
+          id: answer.answer,
+          answer: (
+            <span className={styles.textWithTags}>
+              {answer.label ?? (answer.answer === 'true' ? t('true', 'True') : t('false', 'False'))}
+              {answer.correct && (
+                <Tag type="green" size="sm">
+                  {t('correctAnswerTag', 'Correct answer')}
+                </Tag>
+              )}
+            </span>
+          ),
+          students: answer.count,
+          share: total > 0 ? formatPercentage((answer.count * 100) / total) : '-',
+        }));
+        return (
+          <section key={stat.moduleUuid} className={styles.answerDistribution}>
+            <h5>{stat.name}</h5>
+            <DataTableWrapper ariaLabel={stat.name} rows={rows} headers={headers} />
+          </section>
+        );
+      })}
+    </SectionCard>
   );
 };
 

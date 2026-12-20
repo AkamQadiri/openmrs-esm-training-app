@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Checkbox, InlineLoading, InlineNotification, Select, SelectItem } from '@carbon/react';
+import { Checkbox, InlineLoading, InlineNotification, NumberInput, Select, SelectItem } from '@carbon/react';
 import { ErrorState, navigate, showSnackbar } from '@openmrs/esm-framework';
 import { SectionCard } from '../../components';
 import { ExercisePreview } from '../../courses/course-content/exercises/exercise-viewer.component';
@@ -28,6 +28,7 @@ import MatchingForm from './matching-form.component';
 import MultipleChoiceForm from './multiple-choice-form.component';
 import OrderingForm, { withItemsInAnswerOrder } from './ordering-form.component';
 import TrueFalseForm from './true-false-form.component';
+import styles from '../editor-page.scss';
 
 /** Creates an exercise at the end of a course, or edits one, which changes it in every course that uses it. */
 const ExerciseEditor: React.FC = () => {
@@ -146,7 +147,7 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
       showSnackbar({
         kind: 'error',
         title: t('exerciseNotSaved', 'The exercise could not be saved'),
-        subtitle: getErrorMessage(error, t('unknownError', 'An unknown error occurred')),
+        subtitle: getErrorMessage(t, error),
       });
       setIsSaving(false);
     }
@@ -174,6 +175,7 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
       backTo={`/courses/${courseUuid}/edit`}
       backLabel={t('backToCourseEditor', 'Back to the course editor')}
       isSaving={isSaving}
+      draft={draft}
       onSave={handleSave}
       renderPreview={(language) => (
         <ExercisePreview
@@ -195,21 +197,32 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
           value={draft.names}
           onChange={(names) => change({ names: names ?? {} })}
         />
-        <Select
-          id="exercise-type"
-          labelText={t('exerciseType', 'Exercise type')}
-          helperText={exercise && t('exerciseTypeFixed', 'The type of a saved exercise cannot change.')}
-          value={draft.exerciseType}
-          disabled={Boolean(exercise)}
-          onChange={(event) => {
-            setBlockedSaves(0);
-            change(createExerciseContent(event.target.value as ExerciseType));
-          }}
-        >
-          {(Object.keys(exerciseTypeLabels) as ExerciseType[]).map((type) => (
-            <SelectItem key={type} value={type} text={exerciseTypeLabels[type]} />
-          ))}
-        </Select>
+        <div className={styles.row}>
+          <Select
+            id="exercise-type"
+            labelText={t('exerciseType', 'Exercise type')}
+            helperText={exercise && t('exerciseTypeFixed', 'The type of a saved exercise cannot change.')}
+            value={draft.exerciseType}
+            disabled={Boolean(exercise)}
+            onChange={(event) => {
+              setBlockedSaves(0);
+              change(createExerciseContent(event.target.value as ExerciseType));
+            }}
+          >
+            {(Object.keys(exerciseTypeLabels) as ExerciseType[]).map((type) => (
+              <SelectItem key={type} value={type} text={exerciseTypeLabels[type]} />
+            ))}
+          </Select>
+          <NumberInput
+            id="exercise-minutes"
+            label={t('estimatedMinutes', 'Estimated minutes')}
+            min={0}
+            allowEmpty
+            hideSteppers
+            value={draft.estimatedMinutes ?? ''}
+            onChange={(_, { value }) => change({ estimatedMinutes: value === '' ? null : Number(value) })}
+          />
+        </div>
       </SectionCard>
       <SectionCard title={t('questionAndAnswer', 'Question and answer')} padded>
         {unpassableReason && (

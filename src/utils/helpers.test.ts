@@ -62,6 +62,8 @@ describe('isValidUUID', () => {
   });
 });
 
+const t = ((_key: string, defaultValue: string) => defaultValue) as unknown as TFunction;
+
 describe('getErrorMessage', () => {
   it('gives the reasons of a validation error instead of its summary', () => {
     const error = {
@@ -74,23 +76,21 @@ describe('getErrorMessage', () => {
       },
     };
 
-    expect(getErrorMessage(error, 'Failed')).toBe('Username is in use. Password is too short.');
+    expect(getErrorMessage(t, error)).toBe('Username is in use. Password is too short.');
   });
 
   it('drops the brackets the server puts around some messages', () => {
     const error = { responseBody: { error: { message: '[Username admin or system id 10-9 is already in use.]' } } };
 
-    expect(getErrorMessage(error, 'Failed')).toBe('Username admin or system id 10-9 is already in use.');
+    expect(getErrorMessage(t, error)).toBe('Username admin or system id 10-9 is already in use.');
   });
 
-  it('falls back when the error is not a REST error', () => {
-    expect(getErrorMessage(new Error('network'), 'Failed')).toBe('Failed');
+  it('says the error is unknown when it is not a REST error', () => {
+    expect(getErrorMessage(t, new Error('network'))).toBe('An unknown error occurred');
   });
 });
 
 describe('getUploadErrorMessage', () => {
-  const t = ((key: string, defaultValue: string) => defaultValue) as unknown as TFunction;
-
   it('says the file is too large when a proxy refuses it', () => {
     const error = { response: { status: 413 }, responseBody: '<html>413 Request Entity Too Large</html>' };
 
@@ -115,6 +115,14 @@ describe('shuffle', () => {
       expect(shuffled).not.toEqual(items);
       expect([...shuffled].sort()).toEqual(items);
     }
+  });
+
+  it('gives the same order every time for the same seed', () => {
+    const items = ['a', 'b', 'c', 'd', 'e'];
+    const seeded = shuffle(items, 'matching exercise');
+
+    expect(seeded).not.toEqual(items);
+    expect(shuffle(items, 'matching exercise')).toEqual(seeded);
   });
 
   it('keeps two items apart from their given order', () => {

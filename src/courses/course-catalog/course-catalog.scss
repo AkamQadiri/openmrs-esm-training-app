@@ -19,12 +19,13 @@
   max-width: 37.5rem;
 }
 
-.progressFilter {
+.progressFilter,
+.statusFilter {
   flex: 0 1 32rem;
 }
 
-.statusFilter {
-  flex: 0 1 24rem;
+.sortOrder {
+  flex: 0 0 auto;
 }
 
 // On a phone the buttons go below the title, and below each other when they don't fit side by side, so the
@@ -51,7 +52,8 @@
 
 // On a phone the four labels don't fit side by side, so they sit two by two instead of being cut off.
 :global(.omrs-breakpoint-lt-tablet) {
-  .progressFilter {
+  .progressFilter,
+  .statusFilter {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     block-size: auto;

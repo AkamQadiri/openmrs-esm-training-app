@@ -6,7 +6,7 @@ import { ConfigurableLink, ErrorState } from '@openmrs/esm-framework';
 import { CourseNotFound, ModuleTypeTag } from '../../components';
 import { useCourseStructure } from '../../resources/course.resource';
 import { startModule, useEnrollment } from '../../resources/enrollment.resource';
-import { getErrorMessage, isNotFoundError } from '../../utils/helpers';
+import { getErrorMessage, getModuleUrl, isNotFoundError } from '../../utils/helpers';
 import CourseNavigation from './course-navigation.component';
 import CourseOutline from './course-outline.component';
 import ExerciseViewer from './exercises/exercise-viewer.component';
@@ -38,6 +38,13 @@ const CourseContent: React.FC = () => {
   const currentModule = courseStructure?.modules.find((module) =>
     isLesson ? module.lesson?.uuid === contentUuid : module.exercise?.uuid === contentUuid,
   );
+  // An exercise asks about the lesson before it, which a student who answers wrong is offered to read again.
+  const reviewModule =
+    currentModule &&
+    courseStructure.modules
+      .slice(0, courseStructure.modules.indexOf(currentModule))
+      .reverse()
+      .find((module) => module.moduleType === 'LESSON');
 
   useEffect(() => {
     if (!enrollment?.uuid || !currentModule?.uuid) {
@@ -56,7 +63,7 @@ const CourseContent: React.FC = () => {
       },
       (error) => {
         if (isCurrent) {
-          setRefusal({ moduleUuid, message: getErrorMessage(error, '') });
+          setRefusal({ moduleUuid, message: getErrorMessage(t, error) });
         }
       },
     );
@@ -82,6 +89,15 @@ const CourseContent: React.FC = () => {
   if (!enrollment) {
     return <Navigate to={`/courses/${courseUuid}`} replace />;
   }
+
+  const outlineProps = {
+    courseUuid,
+    modules: courseStructure.modules,
+    currentModuleUuid: currentModule?.uuid,
+    enrollment,
+    completedModuleUuids,
+    startedModuleUuids,
+  };
 
   return (
     <div className={styles.coursePageContainer}>
@@ -117,6 +133,9 @@ const CourseContent: React.FC = () => {
                 exerciseUuid={contentUuid}
                 enrollment={enrollment}
                 mutateEnrollment={mutateEnrollment}
+                reviewLesson={
+                  reviewModule && { name: reviewModule.display, url: getModuleUrl(courseUuid, reviewModule) }
+                }
               />
             )}
           </section>
@@ -129,17 +148,11 @@ const CourseContent: React.FC = () => {
             completedModuleUuids={completedModuleUuids}
             mutateEnrollment={mutateEnrollment}
           />
+
+          <CourseOutline className={styles.collapsibleOutline} collapsible {...outlineProps} />
         </article>
 
-        <CourseOutline
-          className={styles.outline}
-          courseUuid={courseUuid}
-          modules={courseStructure.modules}
-          currentModuleUuid={currentModule?.uuid}
-          enrollment={enrollment}
-          completedModuleUuids={completedModuleUuids}
-          startedModuleUuids={startedModuleUuids}
-        />
+        <CourseOutline className={styles.outline} {...outlineProps} />
       </div>
     </div>
   );

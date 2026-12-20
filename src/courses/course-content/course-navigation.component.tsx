@@ -59,11 +59,11 @@ const CourseNavigation: React.FC<CourseNavigationProps> = ({
     try {
       await completeModule(enrollment.uuid, currentModule.uuid);
       await mutateEnrollment();
-      navigate({ to: `${window.spaBase}/training/courses/${courseUuid}/feedback` });
+      navigate({ to: `${window.spaBase}/training/courses/${courseUuid}/complete` });
     } catch (error) {
       showSnackbar({
         title: t('failedToCompleteCourse', 'Failed to complete the course'),
-        subtitle: getErrorMessage(error, ''),
+        subtitle: getErrorMessage(t, error),
         kind: 'error',
       });
     } finally {
@@ -99,6 +99,7 @@ const CourseNavigation: React.FC<CourseNavigationProps> = ({
           className={styles.next}
           onClick={handleCompleteCourse}
           disabled={mustCompleteFirst || isCompleting}
+          aria-describedby={mustCompleteFirst ? 'next-module-reason' : undefined}
         >
           {t('completeCourse', 'Complete course')}
         </Button>
@@ -110,9 +111,16 @@ const CourseNavigation: React.FC<CourseNavigationProps> = ({
           renderIcon={(props) => <ArrowRightIcon size={16} {...props} />}
           onClick={() => navigate({ to: getModuleUrl(courseUuid, nextModule) })}
           disabled={!nextModule || mustCompleteFirst}
+          aria-describedby={mustCompleteFirst ? 'next-module-reason' : undefined}
         >
           {t('nextModule', 'Next module')}
         </Button>
+      )}
+
+      {mustCompleteFirst && (
+        <p id="next-module-reason" className={styles.reason}>
+          {t('finishExerciseToContinue', 'Finish this exercise to go on.')}
+        </p>
       )}
     </nav>
   );

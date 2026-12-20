@@ -12,7 +12,7 @@ interface TableEditorProps {
   onChange: (table: TableProperties) => void;
 }
 
-/** Edits the cells of a table block, with a button to remove each column and each row. */
+/** Edits the cells of a table block, which can be empty, with a button to remove each column and each row. */
 const TableEditor: React.FC<TableEditorProps> = ({ id, table, onChange }) => {
   const { t } = useTranslation();
   const { headers } = table;
@@ -35,7 +35,7 @@ const TableEditor: React.FC<TableEditorProps> = ({ id, table, onChange }) => {
                       id={`${id}-header-${column}`}
                       labelText={t('columnHeader', 'Column {{number}} header', { number: column + 1 })}
                       value={header}
-                      onChange={(text) => onChange({ ...table, headers: replaced(headers, column, text) })}
+                      onChange={(text) => onChange({ ...table, headers: replaced(headers, column, text ?? {}) })}
                     />
                     <IconButton
                       kind="ghost"
@@ -71,7 +71,7 @@ const TableEditor: React.FC<TableEditorProps> = ({ id, table, onChange }) => {
                       })}
                       value={row[column]}
                       onChange={(text) =>
-                        onChange({ ...table, rows: replaced(rows, rowIndex, replaced(row, column, text)) })
+                        onChange({ ...table, rows: replaced(rows, rowIndex, replaced(row, column, text ?? {})) })
                       }
                     />
                   </td>

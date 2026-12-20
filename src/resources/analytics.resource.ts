@@ -1,4 +1,6 @@
-import { restBaseUrl, useOpenmrsPagination, useOpenmrsSWR } from '@openmrs/esm-framework';
+import { useCallback } from 'react';
+import { useSWRConfig } from 'swr';
+import { openmrsFetch, restBaseUrl, useOpenmrsPagination, useOpenmrsSWR } from '@openmrs/esm-framework';
 import { type CourseAnalytics, type CourseStudent, type UserAnalytics } from '../types';
 
 export function useCourseAnalytics(courseUuid: string) {
@@ -10,7 +12,26 @@ export function useCourseAnalytics(courseUuid: string) {
 }
 
 const courseStudentRepresentation =
-  'custom:(uuid,user:(uuid,display,person:(display)),progressPercentage,dateEnrolled,dateLastAccessed,dateCompleted)';
+  'custom:(uuid,user:(uuid,display,person:(display)),progressPercentage,dateEnrolled,dateLastAccessed,dateCompleted,' +
+  'assigned,dateDue,score)';
+
+/**
+ * Returns a function that reloads a course's analytics and students, which other tabs of the analytics page may be
+ * showing. It goes through the framework's SWR cache rather than SWR's default one, and the students' paged keys are full URLs.
+ */
+export function useRevalidateCourseAnalytics() {
+  const { mutate } = useSWRConfig();
+  return useCallback(
+    (courseUuid: string) =>
+      mutate(
+        (key) =>
+          typeof key === 'string' &&
+          (key.endsWith(`${restBaseUrl}/training/analytics/course/${courseUuid}`) ||
+            (key.includes(`${restBaseUrl}/training/enrollment?`) && key.includes(`course=${courseUuid}`))),
+      ),
+    [mutate],
+  );
+}
 
 /**
  * Fetches a page of the enrollments in the course, with the student's name. The query keeps the students who have each
@@ -28,6 +49,29 @@ export function useCourseStudents(courseUuid: string, query: string, pageSize: n
   });
 
   return { students: data ?? [], ...rest };
+}
+
+/**
+ * Fetches every enrollment in the course, page by page, for an export. It goes on while the server links a next page,
+ * which it does whatever page size it allows.
+ */
+export async function fetchAllCourseStudents(courseUuid: string): Promise<Array<CourseStudent>> {
+  const students: Array<CourseStudent> = [];
+  let hasNext = true;
+  while (hasNext) {
+    const params = new URLSearchParams({
+      course: courseUuid,
+      v: courseStudentRepresentation,
+      limit: '100',
+      startIndex: String(students.length),
+    });
+    const { data } = await openmrsFetch<{ results: Array<CourseStudent>; links?: Array<{ rel: string }> }>(
+      `${restBaseUrl}/training/enrollment?${params}`,
+    );
+    students.push(...data.results);
+    hasNext = data.results.length > 0 && Boolean(data.links?.some((link) => link.rel === 'next'));
+  }
+  return students;
 }
 
 /**

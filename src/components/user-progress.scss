@@ -7,3 +7,7 @@
 .courseLink {
   @include mixins.course-link;
 }
+
+.course {
+  @include mixins.text-with-tags;
+}

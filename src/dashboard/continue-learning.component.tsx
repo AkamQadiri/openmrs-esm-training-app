@@ -5,8 +5,18 @@ import { ArrowRightIcon, ErrorState, navigate } from '@openmrs/esm-framework';
 import { CourseProgress, SectionCard } from '../components';
 import { useCourseStructure } from '../resources/course.resource';
 import { useEnrollment } from '../resources/enrollment.resource';
+import { type CourseDetail } from '../types';
 import { getModuleUrl, getResumeModule } from '../utils/helpers';
 import styles from './continue-learning.scss';
+
+/** The courses in progress, the one the student opened last (or enrolled in last, if they opened none) first. */
+export function getCoursesInProgress(courseDetails: Array<CourseDetail>) {
+  const lastActivity = (detail: CourseDetail) => detail.dateLastAccessed ?? detail.dateEnrolled;
+  return courseDetails
+    .filter((detail) => detail.dateCompleted == null)
+    .sort((a, b) => lastActivity(b) - lastActivity(a))
+    .map((detail) => detail.courseUuid);
+}
 
 interface ContinueLearningProps {
   /** The courses in progress, the one to continue first. */
@@ -15,7 +25,7 @@ interface ContinueLearningProps {
 
 /**
  * The course the student worked on last, with a button back to where they left it. A course with nothing to continue
- * gives way to the next one.
+ * gives way to the next one, and without any course in progress it shows nothing.
  */
 const ContinueLearning: React.FC<ContinueLearningProps> = ({ courseUuids }) => {
   const { t } = useTranslation();
@@ -29,6 +39,10 @@ const ContinueLearning: React.FC<ContinueLearningProps> = ({ courseUuids }) => {
     error: enrollmentError,
   } = useEnrollment(courseUuid);
   const title = t('continueLearning', 'Continue learning');
+
+  if (!courseUuid) {
+    return null;
+  }
 
   if (isLoadingCourse || isLoadingEnrollment) {
     return (
@@ -45,7 +59,7 @@ const ContinueLearning: React.FC<ContinueLearningProps> = ({ courseUuids }) => {
   const modules = courseStructure?.modules ?? [];
   // The analytics may still list a course the student has just completed.
   if (!enrollment || enrollment.dateCompleted != null || modules.length === 0) {
-    return otherCourseUuids.length > 0 ? <ContinueLearning courseUuids={otherCourseUuids} /> : null;
+    return <ContinueLearning courseUuids={otherCourseUuids} />;
   }
 
   const resumeModule = getResumeModule(modules, enrollment, completedModuleUuids, startedModuleUuids);

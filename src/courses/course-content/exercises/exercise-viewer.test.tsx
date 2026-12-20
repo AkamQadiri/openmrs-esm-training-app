@@ -58,8 +58,15 @@ function focusedText() {
   return document.activeElement.textContent;
 }
 
-function showExerciseViewer(mutateEnrollment = vi.fn()) {
-  render(<ExerciseViewer exerciseUuid={exercise.uuid} enrollment={enrollment} mutateEnrollment={mutateEnrollment} />);
+function showExerciseViewer(mutateEnrollment = vi.fn(), reviewLesson?: { name: string; url: string }) {
+  render(
+    <ExerciseViewer
+      exerciseUuid={exercise.uuid}
+      enrollment={enrollment}
+      mutateEnrollment={mutateEnrollment}
+      reviewLesson={reviewLesson}
+    />,
+  );
   return mutateEnrollment;
 }
 
@@ -78,6 +85,17 @@ describe('ExerciseViewer', () => {
       savedAttempts = [attempt({}), ...savedAttempts];
       return { data: savedAttempts[0] } as Awaited<ReturnType<typeof startExerciseAttempt>>;
     });
+  });
+
+  it('shows the instructions before the student starts an attempt', () => {
+    mockUseExercise.mockReturnValue({
+      exercise: { ...exercise, content: { ...exercise.content, instructions: { en: 'Decide whether it is true.' } } },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useExercise>);
+    showExerciseViewer();
+
+    expect(screen.getByText('Decide whether it is true.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start exercise' })).toBeInTheDocument();
   });
 
   it('starts an attempt, submits the answer and refreshes the enrollment when it is correct', async () => {
@@ -149,6 +167,21 @@ describe('ExerciseViewer', () => {
     expect(screen.getByText('Check the license.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retry exercise' })).toBeInTheDocument();
     expect(screen.queryByText('No attempts left')).not.toBeInTheDocument();
+  });
+
+  it('offers to read the lesson before the exercise again after a wrong answer', async () => {
+    const user = userEvent.setup();
+    gradeNextSubmission({ correct: false, canRetry: true });
+    showExerciseViewer(vi.fn(), { name: 'Licenses', url: '/openmrs/spa/training/courses/c/lesson/l' });
+
+    await user.click(screen.getByRole('button', { name: 'Start exercise' }));
+    await user.click(screen.getByRole('radio', { name: 'False' }));
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+
+    expect(screen.getByRole('link', { name: 'Read {{lesson}} again' })).toHaveAttribute(
+      'href',
+      '/openmrs/spa/training/courses/c/lesson/l',
+    );
   });
 
   it('says that the answer is wrong when the exercise has no feedback for it', async () => {

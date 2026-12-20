@@ -2,32 +2,56 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Select, SelectItem } from '@carbon/react';
 import { useSession } from '@openmrs/esm-framework';
+import { useLanguageName } from '../utils/content-language';
 
 /**
  * The two-letter languages the server allows, without regions, English first. Course texts are keyed by language, and exercise
  * content must have an English text, which is the one blanks are graded against.
  */
-function useEditingLanguages() {
+export function useEditingLanguages() {
   const allowedLocales = useSession()?.allowedLocales ?? [];
   const languages = allowedLocales.map((locale) => locale.split(/[-_]/)[0].toLowerCase());
   // The lesson and exercise schemas take two-letter languages only.
   return [...new Set(['en', ...languages.filter((language) => /^[a-z]{2}$/.test(language))])];
 }
 
+const languageKey = /^[a-z]{2}$/;
+
+/**
+ * Counts the texts in the draft that have English but not the language. A text is an object keyed by language only,
+ * as course, lesson and exercise texts are.
+ */
+export function countUntranslated(draft: unknown, language: string): number {
+  if (!draft || typeof draft !== 'object') {
+    return 0;
+  }
+  const entries = Object.entries(draft);
+  const isText =
+    !Array.isArray(draft) &&
+    entries.length > 0 &&
+    entries.every(([key, value]) => languageKey.test(key) && typeof value === 'string');
+  if (isText) {
+    return draft['en']?.trim() && !draft[language]?.trim() ? 1 : 0;
+  }
+  return entries.reduce((count, [, value]) => count + countUntranslated(value, language), 0);
+}
+
 interface LanguageSwitcherProps {
   language: string;
   onChange: (language: string) => void;
+  /** The texts being edited, so that each language says how many of them it lacks. */
+  draft: unknown;
 }
 
 /** Picks the language to edit the texts in, when the server allows more than one. */
-export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({ language, onChange }) => {
-  const { t, i18n } = useTranslation();
+export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({ language, onChange, draft }) => {
+  const { t } = useTranslation();
   const languages = useEditingLanguages();
+  const languageName = useLanguageName();
   if (languages.length < 2) {
     return null;
   }
 
-  const languageNames = new Intl.DisplayNames([i18n.language], { type: 'language' });
   return (
     <Select
       id="editing-language"
@@ -36,9 +60,25 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({ language, on
       value={language}
       onChange={(event) => onChange(event.target.value)}
     >
-      {languages.map((code) => (
-        <SelectItem key={code} value={code} text={languageNames.of(code) ?? code} />
-      ))}
+      {languages.map((code) => {
+        const name = languageName(code);
+        const untranslated = countUntranslated(draft, code);
+        return (
+          <SelectItem
+            key={code}
+            value={code}
+            text={
+              untranslated > 0
+                ? t('languageUntranslated', '{{language}} ({{count}} untranslated)', {
+                    language: name,
+                    count: untranslated,
+                    interpolation: { escapeValue: false },
+                  })
+                : name
+            }
+          />
+        );
+      })}
     </Select>
   );
 };

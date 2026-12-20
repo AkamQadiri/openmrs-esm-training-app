@@ -21,7 +21,19 @@ export const root = getAsyncLifecycle(() => import('./root.component'), options)
 
 export const trainingLink = getSyncLifecycle(TrainingLink, options);
 
-export const removeModuleModal = getAsyncLifecycle(() => import('./authoring/remove-module.modal'), options);
+export const continueLearningWidget = getAsyncLifecycle(
+  () => import('./dashboard/continue-learning-widget.component'),
+  options,
+);
+
+export const confirmModal = getAsyncLifecycle(() => import('./components/confirm.modal'), options);
+
+export const assignCourseModal = getAsyncLifecycle(
+  () => import('./courses/course-overview/assign-course.modal'),
+  options,
+);
+
+export const studentCourseModal = getAsyncLifecycle(() => import('./analytics/student-course.modal'), options);
 
 export const unsavedChangesModal = getAsyncLifecycle(() => import('./components/unsaved-changes.modal'), options);
 
@@ -44,5 +56,14 @@ export const analyticsLeftPanelLink = getSyncLifecycle(
 // t('bulkCreateStudents', 'Bulk create students')
 export const bulkCreateStudentsLeftPanelLink = getSyncLifecycle(
   createLeftPanelLink({ name: 'bulkCreateStudents', title: 'Bulk create students', path: 'bulk-create-students' }),
+  options,
+);
+// t('studentConceptsAndForms', 'Student concepts and forms')
+export const studentMetadataLeftPanelLink = getSyncLifecycle(
+  createLeftPanelLink({
+    name: 'studentConceptsAndForms',
+    title: 'Student concepts and forms',
+    path: 'student-metadata',
+  }),
   options,
 );

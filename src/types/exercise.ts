@@ -5,6 +5,7 @@ interface ExerciseBase {
   name: string;
   /** Whether a student can try again after a wrong answer. */
   allowRetry?: boolean;
+  estimatedMinutes?: number;
 }
 
 /** An exercise in the full representation, whose content has the shape its type gives. */

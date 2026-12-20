@@ -7,6 +7,13 @@ export interface CourseAnalytics {
   inProgressEnrollments: number;
   completedEnrollments: number;
   completionRate: number;
+  assignedEnrollments: number;
+  overdueEnrollments: number;
+  /** The average score in percent of the completed enrollments, if any is completed and the course needs exercises. */
+  averageScore?: number;
+  passMark?: number;
+  /** The completed enrollments that reach the pass mark, if the course has one. */
+  passedEnrollments?: number;
   moduleStatistics: ModuleStatistics[];
   feedbackSummary: FeedbackSummary;
 }
@@ -34,6 +41,17 @@ export interface ModuleStatistics {
   firstTryPassRate?: number;
   averageAttempts?: number;
   medianTimeSpentMinutes?: number;
+  /** How many students gave each answer on their first try, for a multiple choice or true or false exercise. */
+  answerDistribution?: AnswerCount[];
+}
+
+export interface AnswerCount {
+  /** The option id, or "true" or "false". */
+  answer: string;
+  /** The option's text, for a multiple choice exercise. */
+  label?: string;
+  correct: boolean;
+  count: number;
 }
 
 /** A student's enrollment in a course, as the course analytics list it. Dates are ISO 8601. */
@@ -44,6 +62,9 @@ export interface CourseStudent {
   dateEnrolled: string;
   dateLastAccessed?: string;
   dateCompleted?: string;
+  assigned?: boolean;
+  dateDue?: string;
+  score?: number | null;
 }
 
 export interface FeedbackSummary {
@@ -57,10 +78,15 @@ export interface FeedbackSummary {
 
 /** A user's progress in one course. Dates are epoch milliseconds. */
 export interface CourseDetail {
+  enrollmentUuid: string;
   courseUuid: string;
   courseName: string;
   dateEnrolled: number;
   dateCompleted?: number;
   dateLastAccessed?: number;
   progressPercentage: number;
+  assigned: boolean;
+  dateDue?: number;
+  test: boolean;
+  score?: number | null;
 }

@@ -7,11 +7,20 @@
   @include mixins.statistics-grid;
 }
 
-.moduleName {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: layout.$spacing-03;
+.courseOption {
+  display: flex;
+  justify-content: space-between;
+  gap: layout.$spacing-05;
+  width: 100%;
+}
+
+.courseStatus {
+  color: $text-02;
+}
+
+// A module name or an answer, with its tags.
+.textWithTags {
+  @include mixins.text-with-tags;
 }
 
 .comments {
@@ -25,5 +34,16 @@
     @include type.type-style('body-01');
     padding: layout.$spacing-04 0;
     border-top: 1px solid $ui-03;
+  }
+}
+
+.answerDistribution {
+  & + & {
+    margin-block-start: layout.$spacing-06;
+  }
+
+  h5 {
+    @include type.type-style('heading-compact-01');
+    padding-block-end: layout.$spacing-03;
   }
 }

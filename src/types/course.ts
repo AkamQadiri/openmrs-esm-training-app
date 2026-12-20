@@ -9,10 +9,18 @@ export interface Course {
   description?: string;
   estimatedMinutes?: number;
   published?: boolean;
+  /** A retired course is out of the catalog and cannot be enrolled in, but keeps its enrollments. */
+  retired?: boolean;
+  /** The languages every text of the course is in, English first. */
+  languages?: Array<string>;
+  /** The score in percent a student needs to pass, if the course has one. */
+  passMark?: number;
+  modules?: Array<Pick<CourseModule, 'uuid'>>;
 }
 
 /** A course with its modules in order, holding only the fields the course structure request asks for. */
-export interface CourseStructure extends Pick<Course, 'name' | 'description' | 'estimatedMinutes' | 'published'> {
+export interface CourseStructure
+  extends Pick<Course, 'name' | 'description' | 'estimatedMinutes' | 'published' | 'retired' | 'passMark'> {
   modules: CourseModule[];
 }
 
@@ -22,7 +30,7 @@ export interface CourseModule {
   moduleType: ModuleType;
   required: boolean;
   lesson?: Pick<Lesson, 'uuid' | 'description' | 'estimatedMinutes'>;
-  exercise?: Pick<Exercise, 'uuid' | 'exerciseType'>;
+  exercise?: Pick<Exercise, 'uuid' | 'exerciseType' | 'estimatedMinutes'>;
 }
 
 export interface CourseFeedback {

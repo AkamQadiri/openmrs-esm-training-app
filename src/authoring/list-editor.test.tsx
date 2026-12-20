@@ -57,4 +57,33 @@ describe('ListEditor', () => {
 
     expect(screen.getAllByLabelText('Note').map((input) => (input as HTMLInputElement).value)).toEqual(['kept', '']);
   });
+
+  it('keeps the items it has when one is inserted or removed in the middle outside it', async () => {
+    const user = userEvent.setup();
+    const first = { name: 'first' };
+    const last = { name: 'last' };
+    function OutsideChanges() {
+      const [items, setItems] = useState([first, last]);
+      return (
+        <>
+          <ListEditor items={items} onChange={setItems} itemLabel={(index) => `Item ${index + 1}`}>
+            {(item) => <input aria-label={`Note on ${item.name}`} />}
+          </ListEditor>
+          <button onClick={() => setItems([first, { name: 'middle' }, last])}>Insert outside</button>
+          <button onClick={() => setItems([last])}>Remove outside</button>
+        </>
+      );
+    }
+    render(<OutsideChanges />);
+    await user.type(screen.getByLabelText('Note on first'), 'one');
+    await user.type(screen.getByLabelText('Note on last'), 'two');
+
+    await user.click(screen.getByRole('button', { name: 'Insert outside' }));
+    expect(screen.getByLabelText('Note on first')).toHaveValue('one');
+    expect(screen.getByLabelText('Note on middle')).toHaveValue('');
+    expect(screen.getByLabelText('Note on last')).toHaveValue('two');
+
+    await user.click(screen.getByRole('button', { name: 'Remove outside' }));
+    expect(screen.getByLabelText('Note on last')).toHaveValue('two');
+  });
 });

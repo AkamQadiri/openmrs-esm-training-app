@@ -2,10 +2,12 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { InlineNotification, UnorderedList, OrderedList, ListItem } from '@carbon/react';
 import { DataTableWrapper } from '../../../components';
-import { type ContentBlock, type LocalizedText } from '../../../types';
-import { useContentLanguage } from '../../../utils/content-language';
-import { getLocalizedText, getMediaUrl } from '../../../utils/helpers';
+import { type CaptionFile, type ContentBlock, type LocalizedText } from '../../../types';
+import { useContentLanguage, useLanguageName } from '../../../utils/content-language';
+import { useMediaFile } from '../../../resources/media.resource';
+import { formatFileSize, getLocalizedText, getMediaUrl } from '../../../utils/helpers';
 import FileBlock from './file-block.component';
+import FormattedText from './formatted-text.component';
 import styles from './lesson-content-block.scss';
 
 interface LessonContentBlockProps {
@@ -28,52 +30,79 @@ const LessonContentBlock: React.FC<LessonContentBlockProps> = ({ block }) => {
     }
 
     case 'paragraph':
-      return <p className={styles.contentParagraph}>{localize(block.content)}</p>;
+      return (
+        <p className={styles.contentParagraph}>
+          <FormattedText text={localize(block.content)} />
+        </p>
+      );
 
     case 'list': {
       const List = block.properties?.ordered ? OrderedList : UnorderedList;
       return (
         <List className={styles.contentList}>
-          {block.items?.map((item, index) => <ListItem key={index}>{localize(item)}</ListItem>)}
+          {block.items?.map((item, index) => (
+            <ListItem key={index}>
+              <FormattedText text={localize(item)} />
+            </ListItem>
+          ))}
         </List>
       );
     }
 
     case 'alert':
       return (
+        // The text goes in as children, since the subtitle takes only plain text.
         <InlineNotification
           kind={block.properties?.variant ?? 'info'}
           title={localize(block.properties?.title)}
-          subtitle={localize(block.content)}
           lowContrast
           hideCloseButton
-        />
+        >
+          <p className={styles.alertText}>
+            <FormattedText text={localize(block.content)} />
+          </p>
+        </InlineNotification>
       );
 
     case 'image':
     case 'video':
     case 'audio': {
-      const { alt, caption } = block.properties ?? {};
+      const { alt, caption, uuid, captionFiles = [] } = block.properties ?? {};
       const src = getMediaUrl(block.properties ?? {});
       if (!src) {
         return null;
       }
       const label = localize(caption);
+      const isVideo = blockType === 'video';
+      const hasCaptions = captionFiles.length > 0;
+      // An audio player shows no captions, so audio with captions plays in a video player, which does.
+      const Player = isVideo || hasCaptions ? 'video' : 'audio';
+      const playerClass = isVideo
+        ? styles.contentVideo
+        : hasCaptions
+          ? styles.contentAudioWithCaptions
+          : styles.contentAudio;
       return (
         <figure className={styles.contentFigure}>
-          {blockType === 'image' && <img src={src} alt={localize(alt)} className={styles.contentImage} />}
-          {blockType === 'video' && (
-            <video controls className={styles.contentVideo} aria-label={label || t('video', 'Video')}>
-              <source src={src} />
-              {t('videoNotSupported', 'Your browser does not support the video tag')}
-            </video>
-          )}
-          {blockType === 'audio' && (
-            <audio controls src={src} className={styles.contentAudio} aria-label={label || t('audio', 'Audio')}>
-              {t('audioNotSupported', 'Your browser does not support the audio tag')}
-            </audio>
+          {blockType === 'image' ? (
+            <img src={src} alt={localize(alt)} loading="lazy" decoding="async" className={styles.contentImage} />
+          ) : (
+            // Players load only the length and first frame until played, which matters on slow connections.
+            <Player
+              controls
+              preload="metadata"
+              src={src}
+              className={playerClass}
+              aria-label={label || (isVideo ? t('video', 'Video') : t('audio', 'Audio'))}
+            >
+              <CaptionTracks captionFiles={captionFiles} />
+              {isVideo
+                ? t('videoNotSupported', 'Your browser does not support the video tag')
+                : t('audioNotSupported', 'Your browser does not support the audio tag')}
+            </Player>
           )}
           {caption && <figcaption className={styles.contentCaption}>{label}</figcaption>}
+          {blockType !== 'image' && uuid && <MediaSize uuid={uuid} />}
         </figure>
       );
     }
@@ -113,6 +142,30 @@ const LessonContentBlock: React.FC<LessonContentBlockProps> = ({ block }) => {
         </p>
       );
   }
+};
+
+/** The caption files of a video or audio block, which the player offers to turn on. */
+const CaptionTracks: React.FC<{ captionFiles: Array<CaptionFile> }> = ({ captionFiles }) => {
+  const languageName = useLanguageName();
+  return (
+    <>
+      {captionFiles.map((file) => (
+        <track
+          key={file.language}
+          kind="captions"
+          src={getMediaUrl({ uuid: file.uuid })}
+          srcLang={file.language}
+          label={languageName(file.language)}
+        />
+      ))}
+    </>
+  );
+};
+
+/** The size of an uploaded video or audio file, so that students on a slow connection know what playing it costs. */
+const MediaSize: React.FC<{ uuid: string }> = ({ uuid }) => {
+  const { size } = useMediaFile(uuid);
+  return size != null ? <p className={styles.mediaSize}>{formatFileSize(size)}</p> : null;
 };
 
 export default LessonContentBlock;

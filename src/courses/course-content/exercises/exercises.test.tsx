@@ -2,16 +2,21 @@ import React from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { useSession } from '@openmrs/esm-framework';
 import {
+  type ConceptCreationContent,
   type Exercise,
   type FillInBlankContent,
+  type FormCreationContent,
   type MatchingContent,
   type MultipleChoiceContent,
   type OrderingContent,
   type TrueFalseContent,
 } from '../../../types';
+import ConceptCreation from './concept-creation.component';
 import CorrectAnswer from './correct-answer.component';
 import FillInBlank from './fill-in-blank.component';
+import FormCreation from './form-creation.component';
 import Matching from './matching.component';
 import MultipleChoice from './multiple-choice.component';
 import Ordering from './ordering.component';
@@ -361,5 +366,34 @@ describe('FillInBlank', () => {
 
     expect(onResponseChange).not.toHaveBeenCalledWith(expect.objectContaining({ 2: 'Python' }));
     expect((screen.getAllByRole('combobox')[1] as HTMLSelectElement).selectedOptions[0]).toHaveTextContent('Java');
+  });
+});
+
+describe('the concept and form exercises', () => {
+  const conceptContent = { requirements: { class: 'Test' } } as ConceptCreationContent;
+  const formContent = {
+    requirements: {
+      name: { en: 'Intake' },
+      description: { en: 'Intake form' },
+      version: '1',
+      encounterType: 'Visit',
+      pages: [],
+    },
+  } as FormCreationContent;
+
+  it('open the page to work in in a new tab, until the answer is submitted', () => {
+    vi.mocked(useSession).mockReturnValue({ user: { username: 'nadia' } } as ReturnType<typeof useSession>);
+    const { rerender } = render(<ConceptCreation content={conceptContent} onResponseChange={vi.fn()} />);
+    expect(screen.getByRole('link', { name: 'Add the concept in a new tab' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/dictionary\/concept\.form$/),
+    );
+    rerender(<ConceptCreation content={conceptContent} onResponseChange={vi.fn()} readOnly />);
+    expect(screen.queryByRole('link', { name: 'Add the concept in a new tab' })).not.toBeInTheDocument();
+
+    render(<FormCreation content={formContent} onResponseChange={vi.fn()} />);
+    const formBuilder = screen.getByRole('link', { name: 'Build the form in a new tab' });
+    expect(formBuilder).toHaveAttribute('href', expect.stringMatching(/\/form-builder\/new$/));
+    expect(formBuilder).toHaveAttribute('target', '_blank');
   });
 });

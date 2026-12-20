@@ -13,9 +13,9 @@ export interface EditableCourse {
   uuid?: string;
   names: LocalizedText;
   descriptions?: LocalizedText;
-  /** Null clears it, since the server keeps a field that an update leaves out. */
-  estimatedMinutes?: number | null;
   published?: boolean;
+  /** Null clears it, since the server keeps a field that an update leaves out. */
+  passMark?: number | null;
   modules?: EditableModule[];
 }
 
@@ -47,10 +47,12 @@ export interface EditableExercise {
   validation?: object;
   feedback?: ExerciseFeedback;
   allowRetry?: boolean;
+  /** Null clears it, since the server keeps a field that an update leaves out. */
+  estimatedMinutes?: number | null;
 }
 
 const courseRepresentation =
-  'custom:(uuid,names,descriptions,estimatedMinutes,published,' +
+  'custom:(uuid,names,descriptions,published,passMark,' +
   'modules:(uuid,display,moduleType,sortWeight,required,lesson:(uuid),exercise:(uuid,exerciseType)))';
 
 export function useEditableCourse(courseUuid: string | undefined) {
@@ -69,7 +71,7 @@ export function useEditableLesson(lessonUuid: string | undefined) {
 
 export function useEditableExercise(exerciseUuid: string | undefined) {
   const url = exerciseUuid
-    ? `${restBaseUrl}/training/exercise/${exerciseUuid}?v=custom:(uuid,names,exerciseType,content,validation,feedback,allowRetry)`
+    ? `${restBaseUrl}/training/exercise/${exerciseUuid}?v=custom:(uuid,names,exerciseType,content,validation,feedback,allowRetry,estimatedMinutes)`
     : null;
   const { data, ...rest } = useOpenmrsSWR<EditableExercise>(url);
   return { exercise: data?.data, ...rest };

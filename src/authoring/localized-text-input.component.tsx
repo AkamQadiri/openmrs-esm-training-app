@@ -11,6 +11,8 @@ interface LocalizedTextInputProps {
   onChange: (value: LocalizedText | undefined) => void;
   multiline?: boolean;
   helperText?: string;
+  /** Marks the field as invalid, with this message. */
+  invalidText?: string;
 }
 
 /**
@@ -24,12 +26,15 @@ const LocalizedTextInput: React.FC<LocalizedTextInputProps> = ({
   onChange,
   multiline,
   helperText,
+  invalidText,
 }) => {
   const language = useContentLanguage();
   const props = {
     id: `${id}-${language}`,
     labelText,
     helperText,
+    invalid: Boolean(invalidText),
+    invalidText,
     value: value?.[language] ?? '',
     placeholder: language === 'en' ? undefined : value?.en,
     onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {

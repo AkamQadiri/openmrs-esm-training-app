@@ -1,6 +1,7 @@
 import React from 'react';
 import classNames from 'classnames';
 import { useTranslation } from 'react-i18next';
+import { Accordion, AccordionItem } from '@carbon/react';
 import { ConfigurableLink } from '@openmrs/esm-framework';
 import { CourseProgress, ModuleStatusIcon, SectionCard } from '../../components';
 import { type CourseEnrollment, type CourseModule } from '../../types';
@@ -15,6 +16,8 @@ interface CourseOutlineProps {
   enrollment: CourseEnrollment;
   completedModuleUuids: Set<string>;
   startedModuleUuids: Set<string>;
+  /** Folds the outline away until the student opens it, for a page too narrow to show it beside the module. */
+  collapsible?: boolean;
   className?: string;
 }
 
@@ -26,50 +29,62 @@ const CourseOutline: React.FC<CourseOutlineProps> = ({
   enrollment,
   completedModuleUuids,
   startedModuleUuids,
+  collapsible = false,
   className,
 }) => {
   const { t } = useTranslation();
+  const title = t('courseContent', 'Course content');
+
+  const outline = (
+    <>
+      <CourseProgress enrollment={enrollment} className={styles.progress} />
+      <ol>
+        {modules.map((module, index) => {
+          const isCurrent = module.uuid === currentModuleUuid;
+          const isLocked = !canOpenModule(modules, index, completedModuleUuids, startedModuleUuids);
+
+          return (
+            <li
+              key={module.uuid}
+              className={classNames(styles.module, { [styles.current]: isCurrent, [styles.locked]: isLocked })}
+            >
+              <span className={styles.moduleNumber}>{index + 1}</span>
+              {isLocked ? (
+                // A locked module is the current one when the student opened it directly and the server refused it.
+                <span className={styles.moduleName} aria-current={isCurrent ? 'page' : undefined}>
+                  {module.display}
+                </span>
+              ) : (
+                <ConfigurableLink
+                  to={getModuleUrl(courseUuid, module)}
+                  className={styles.moduleLink}
+                  aria-current={isCurrent ? 'page' : undefined}
+                >
+                  {module.display}
+                </ConfigurableLink>
+              )}
+              <ModuleStatusIcon
+                isLocked={isLocked}
+                isCompleted={completedModuleUuids.has(module.uuid)}
+                isStarted={startedModuleUuids.has(module.uuid)}
+                size={16}
+              />
+            </li>
+          );
+        })}
+      </ol>
+    </>
+  );
 
   return (
     <aside className={className}>
-      <SectionCard title={t('courseContent', 'Course content')}>
-        <CourseProgress enrollment={enrollment} className={styles.progress} />
-        <ol>
-          {modules.map((module, index) => {
-            const isCurrent = module.uuid === currentModuleUuid;
-            const isLocked = !canOpenModule(modules, index, completedModuleUuids, startedModuleUuids);
-
-            return (
-              <li
-                key={module.uuid}
-                className={classNames(styles.module, { [styles.current]: isCurrent, [styles.locked]: isLocked })}
-              >
-                <span className={styles.moduleNumber}>{index + 1}</span>
-                {isLocked ? (
-                  // A locked module is the current one when the student opened it directly and the server refused it.
-                  <span className={styles.moduleName} aria-current={isCurrent ? 'page' : undefined}>
-                    {module.display}
-                  </span>
-                ) : (
-                  <ConfigurableLink
-                    to={getModuleUrl(courseUuid, module)}
-                    className={styles.moduleLink}
-                    aria-current={isCurrent ? 'page' : undefined}
-                  >
-                    {module.display}
-                  </ConfigurableLink>
-                )}
-                <ModuleStatusIcon
-                  isLocked={isLocked}
-                  isCompleted={completedModuleUuids.has(module.uuid)}
-                  isStarted={startedModuleUuids.has(module.uuid)}
-                  size={16}
-                />
-              </li>
-            );
-          })}
-        </ol>
-      </SectionCard>
+      {collapsible ? (
+        <Accordion className={styles.accordion}>
+          <AccordionItem title={title}>{outline}</AccordionItem>
+        </Accordion>
+      ) : (
+        <SectionCard title={title}>{outline}</SectionCard>
+      )}
     </aside>
   );
 };

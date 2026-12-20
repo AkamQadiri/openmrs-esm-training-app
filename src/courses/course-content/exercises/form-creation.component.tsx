@@ -1,6 +1,6 @@
 import React from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { Accordion, AccordionItem, Link } from '@carbon/react';
+import { Accordion, AccordionItem, Button, Link } from '@carbon/react';
 import { useSession } from '@openmrs/esm-framework';
 import { type FormCreationContent, type FormCreationResponse, type LocalizedText } from '../../../types';
 import { useContentLanguage } from '../../../utils/content-language';
@@ -153,6 +153,19 @@ const FormCreation: React.FC<FormCreationProps> = ({
             </li>
           ))}
         </ol>
+      )}
+
+      {!readOnly && (
+        <Button
+          kind="tertiary"
+          size="md"
+          href={`${window.spaBase}/form-builder/new`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={requirementStyles.toolLink}
+        >
+          {t('openFormBuilder', 'Build the form in a new tab')}
+        </Button>
       )}
 
       <Accordion className={requirementStyles.helpSection}>

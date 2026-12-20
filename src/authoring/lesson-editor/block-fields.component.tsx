@@ -4,8 +4,10 @@ import { Checkbox, Select, SelectItem } from '@carbon/react';
 import { type AlertKind, type ContentBlock, type HeadingProperties, type LocalizedText } from '../../types';
 import ListEditor from '../list-editor.component';
 import LocalizedTextInput from '../localized-text-input.component';
+import CaptionFilesField from './caption-files-field.component';
 import MediaField from './media-field.component';
 import TableEditor from './table-editor.component';
+import styles from './lesson-editor.scss';
 
 export type BlockType = ContentBlock['type'];
 
@@ -30,6 +32,58 @@ export function createBlock(type: BlockType): ContentBlock {
   }
 }
 
+/** Whether a text has an English version, which the lesson content schema requires and other languages fall back to. */
+export function hasEnglish(text: LocalizedText | undefined): boolean {
+  return Boolean(text?.en?.trim());
+}
+
+/** Whether an optional text is left out or has an English version. */
+function isOptionalTextComplete(text: LocalizedText | undefined): boolean {
+  return !text || Object.keys(text).length === 0 || hasEnglish(text);
+}
+
+function isUrl(value: string | undefined): boolean {
+  if (!value) {
+    return false;
+  }
+  try {
+    new URL(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function hasMedia(properties: { uuid?: string; url?: string }): boolean {
+  return Boolean(properties.uuid) || isUrl(properties.url);
+}
+
+/** Whether the block has what the server requires of it, so that saving its lesson does not fail on it. */
+export function isBlockComplete(block: ContentBlock): boolean {
+  switch (block.type) {
+    case 'heading':
+    case 'paragraph':
+      return hasEnglish(block.content);
+    case 'alert':
+      return hasEnglish(block.content) && isOptionalTextComplete(block.properties?.title);
+    case 'list':
+      return (block.items ?? []).length > 0 && block.items.every(hasEnglish);
+    case 'image':
+      return (
+        hasMedia(block.properties ?? {}) &&
+        isOptionalTextComplete(block.properties?.alt) &&
+        isOptionalTextComplete(block.properties?.caption)
+      );
+    case 'video':
+    case 'audio':
+      return hasMedia(block.properties ?? {}) && isOptionalTextComplete(block.properties?.caption);
+    case 'file':
+      return Boolean(block.properties?.uuid) && isOptionalTextComplete(block.properties?.title);
+    case 'table':
+      return isOptionalTextComplete(block.properties?.caption);
+  }
+}
+
 export function useBlockTypeLabels(): Record<BlockType, string> {
   const { t } = useTranslation();
   return {
@@ -50,12 +104,26 @@ interface BlockFieldsProps {
   block: ContentBlock;
   onChange: (block: ContentBlock) => void;
   onUploadingChange: (isUploading: boolean) => void;
+  /** Marks the fields that keep the block from being saved. */
+  showErrors?: boolean;
 }
 
 /** The fields of one lesson block, which depend on its type. */
-const BlockFields: React.FC<BlockFieldsProps> = ({ id, block, onChange, onUploadingChange }) => {
+const BlockFields: React.FC<BlockFieldsProps> = ({ id, block, onChange, onUploadingChange, showErrors = false }) => {
   const { t } = useTranslation();
   const textLabel = t('text', 'Text');
+  const formattingHint = t(
+    'formattingHint',
+    'Format with **bold**, *italic*, `code` and [link text](https://example.org).',
+  );
+  const requiredTextError = (text: LocalizedText | undefined) =>
+    showErrors && !hasEnglish(text) ? t('enterEnglishText', 'Enter the text in English') : undefined;
+  const optionalTextError = (text: LocalizedText | undefined) =>
+    showErrors && !isOptionalTextComplete(text)
+      ? t('addEnglishText', 'Add the English text too, which students see when there is no translation')
+      : undefined;
+  const mediaError = (properties: { uuid?: string; url?: string }) =>
+    showErrors && !hasMedia(properties) ? t('chooseMedia', 'Upload a file or link to one') : undefined;
 
   switch (block.type) {
     case 'heading':
@@ -81,6 +149,7 @@ const BlockFields: React.FC<BlockFieldsProps> = ({ id, block, onChange, onUpload
             labelText={textLabel}
             value={block.content}
             onChange={(content) => onChange({ ...block, content })}
+            invalidText={requiredTextError(block.content)}
           />
         </>
       );
@@ -89,8 +158,10 @@ const BlockFields: React.FC<BlockFieldsProps> = ({ id, block, onChange, onUpload
         <LocalizedTextInput
           id={`${id}-text`}
           labelText={textLabel}
+          helperText={formattingHint}
           value={block.content}
           onChange={(content) => onChange({ ...block, content })}
+          invalidText={requiredTextError(block.content)}
           multiline
         />
       );
@@ -116,9 +187,15 @@ const BlockFields: React.FC<BlockFieldsProps> = ({ id, block, onChange, onUpload
                 labelText={t('itemNumber', 'Item {{number}}', { number: index + 1 })}
                 value={item}
                 onChange={onItemChange}
+                invalidText={requiredTextError(item)}
               />
             )}
           </ListEditor>
+          {showErrors && (block.items ?? []).length === 0 && (
+            <p className={styles.blockError} data-block-error>
+              {t('addListItemRequired', 'Add at least one item')}
+            </p>
+          )}
         </>
       );
     case 'alert':
@@ -142,12 +219,15 @@ const BlockFields: React.FC<BlockFieldsProps> = ({ id, block, onChange, onUpload
             labelText={t('titleOptional', 'Title (optional)')}
             value={block.properties?.title}
             onChange={(title) => onChange({ ...block, properties: { variant: 'info', ...block.properties, title } })}
+            invalidText={optionalTextError(block.properties?.title)}
           />
           <LocalizedTextInput
             id={`${id}-text`}
             labelText={textLabel}
+            helperText={formattingHint}
             value={block.content}
             onChange={(content) => onChange({ ...block, content })}
+            invalidText={requiredTextError(block.content)}
             multiline
           />
         </>
@@ -164,6 +244,7 @@ const BlockFields: React.FC<BlockFieldsProps> = ({ id, block, onChange, onUpload
             properties={properties}
             onChange={(changed) => onChange({ ...block, properties: changed })}
             onUploadingChange={onUploadingChange}
+            invalidText={mediaError(properties)}
           />
           {block.type === 'image' && (
             <LocalizedTextInput
@@ -172,6 +253,7 @@ const BlockFields: React.FC<BlockFieldsProps> = ({ id, block, onChange, onUpload
               helperText={t('altTextHelper', 'Describes the image for those who cannot see it.')}
               value={properties.alt}
               onChange={(alt) => onChange({ ...block, properties: { ...properties, alt } })}
+              invalidText={optionalTextError(properties.alt)}
             />
           )}
           <LocalizedTextInput
@@ -179,7 +261,16 @@ const BlockFields: React.FC<BlockFieldsProps> = ({ id, block, onChange, onUpload
             labelText={t('captionOptional', 'Caption (optional)')}
             value={properties.caption}
             onChange={(caption) => onChange({ ...block, properties: { ...properties, caption } })}
+            invalidText={optionalTextError(properties.caption)}
           />
+          {block.type !== 'image' && (
+            <CaptionFilesField
+              id={id}
+              captionFiles={properties.captionFiles}
+              onChange={(captionFiles) => onChange({ ...block, properties: { ...properties, captionFiles } })}
+              onUploadingChange={onUploadingChange}
+            />
+          )}
         </>
       );
     }
@@ -193,6 +284,7 @@ const BlockFields: React.FC<BlockFieldsProps> = ({ id, block, onChange, onUpload
             properties={properties}
             onChange={(changed) => onChange({ ...block, properties: changed })}
             onUploadingChange={onUploadingChange}
+            invalidText={showErrors && !properties.uuid ? t('uploadFileRequired', 'Upload a file') : undefined}
           />
           <LocalizedTextInput
             id={`${id}-title`}
@@ -200,6 +292,7 @@ const BlockFields: React.FC<BlockFieldsProps> = ({ id, block, onChange, onUpload
             helperText={t('fileTitleHelper', 'Without a title, students see the file name.')}
             value={properties.title}
             onChange={(title) => onChange({ ...block, properties: { ...properties, title } })}
+            invalidText={optionalTextError(properties.title)}
           />
         </>
       );
@@ -214,6 +307,7 @@ const BlockFields: React.FC<BlockFieldsProps> = ({ id, block, onChange, onUpload
             labelText={t('captionOptional', 'Caption (optional)')}
             value={properties.caption}
             onChange={(caption) => onChange({ ...block, properties: { ...properties, caption } })}
+            invalidText={optionalTextError(properties.caption)}
           />
         </>
       );

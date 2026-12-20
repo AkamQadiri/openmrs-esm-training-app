@@ -1,3 +1,5 @@
+import { toDate } from './helpers';
+
 export interface CSVRow {
   /** The row's number in the spreadsheet, counting empty rows too. */
   number: number;
@@ -76,14 +78,46 @@ export function parseCSV(text: string): CSVParseResult {
   return { headers: (header?.values ?? []).map((name) => name.toLowerCase()), rows };
 }
 
-/** Saves rows as a CSV file to the user's downloads, quoting the values that need it. */
-export function downloadCSV(fileName: string, rows: string[][]) {
-  const quote = (value: string) => (/[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
-  const text = rows.map((row) => row.map(quote).join(',')).join('\n') + '\n';
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
+/**
+ * Writes rows as CSV, quoting the values that need it. Text that a spreadsheet would run as a formula, which starts with
+ * =, +, -, @, a tab or a carriage return, gets a leading apostrophe, since names and course titles come from users.
+ */
+export function toCSV(rows: Array<Array<string | number>>): string {
+  const format = (value: string | number) => {
+    const text = typeof value === 'string' && /^[=+\-@\t\r]/.test(value) ? `'${value}` : String(value);
+    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  };
+  return rows.map((row) => row.map(format).join(',')).join('\n') + '\n';
+}
+
+/**
+ * Saves rows as a CSV file to the user's downloads, with a byte order mark so that spreadsheets read names outside ASCII
+ * right.
+ */
+export function downloadCSV(fileName: string, rows: Array<Array<string | number>>) {
+  const url = URL.createObjectURL(new Blob(['\ufeff', toCSV(rows)], { type: 'text/csv;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;
   link.download = fileName;
   link.click();
   URL.revokeObjectURL(url);
+}
+
+/** A date as YYYY-MM-DD in the user's time zone, which spreadsheets read in any language, or empty without one. */
+export function toCSVDate(date: string | number | undefined): string {
+  if (!date) {
+    return '';
+  }
+  const value = toDate(date);
+  const pad = (number: number) => String(number).padStart(2, '0');
+  return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
+}
+
+/** A file name from a course or user name, in lowercase words joined by hyphens. */
+export function toCSVFileName(name: string, suffix: string) {
+  const words = name
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-|-$/g, '');
+  return `${words || 'export'}-${suffix}.csv`;
 }

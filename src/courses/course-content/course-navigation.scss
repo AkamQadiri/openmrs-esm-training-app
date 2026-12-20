@@ -6,7 +6,9 @@
 .navigationContainer {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
-  grid-template-areas: 'previous position next';
+  grid-template-areas:
+    'previous position next'
+    'reason reason reason';
   align-items: center;
   gap: layout.$spacing-05;
 }
@@ -27,17 +29,26 @@
   justify-self: end;
 }
 
+.reason {
+  @include type.type-style('helper-text-01');
+  grid-area: reason;
+  justify-self: end;
+  color: $text-02;
+}
+
 :global(.omrs-breakpoint-lt-tablet) {
   .navigationContainer {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       'position'
       'previous'
-      'next';
+      'next'
+      'reason';
     gap: layout.$spacing-03;
   }
 
-  .position {
+  .position,
+  .reason {
     justify-self: center;
   }
 

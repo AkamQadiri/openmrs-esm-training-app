@@ -17,7 +17,7 @@ interface UserAnalyticsPanelProps {
 /** The progress in every course of a student, found here or chosen in the students of a course. */
 const UserAnalyticsPanel: React.FC<UserAnalyticsPanelProps> = ({ user, onSelectStudent }) => {
   const { t } = useTranslation();
-  const { userAnalytics, isLoading, error } = useUserAnalytics(user?.uuid);
+  const { userAnalytics, isLoading, error, mutate } = useUserAnalytics(user?.uuid);
   // The student may be chosen on the other tab, which is hidden then, so the focus comes here.
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -32,7 +32,7 @@ const UserAnalyticsPanel: React.FC<UserAnalyticsPanelProps> = ({ user, onSelectS
   } else if (error) {
     content = <ErrorState headerTitle={t('userAnalytics', 'User analytics')} error={error} />;
   } else if (userAnalytics) {
-    content = <UserProgress userAnalytics={userAnalytics} />;
+    content = <UserProgress userAnalytics={userAnalytics} student={{ name: user.display, onChange: () => mutate() }} />;
   }
 
   return (

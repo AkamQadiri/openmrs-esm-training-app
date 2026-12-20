@@ -21,6 +21,8 @@ interface EditorPageProps {
   after?: React.ReactNode;
   /** Shows the unsaved draft as students would see it, in the language being edited. */
   renderPreview?: (language: string) => React.ReactNode;
+  /** The texts being edited, so that the language switcher says how many each language lacks. */
+  draft: unknown;
 }
 
 /** The frame of an authoring page: a way back, the language to edit in, the form and its save button. */
@@ -34,6 +36,7 @@ const EditorPage: React.FC<EditorPageProps> = ({
   children,
   after,
   renderPreview,
+  draft,
 }) => {
   const { t } = useTranslation();
   const [language, setLanguage] = useState('en');
@@ -55,7 +58,7 @@ const EditorPage: React.FC<EditorPageProps> = ({
           </Button>
           <h1 className={styles.title}>{title}</h1>
           <div className={styles.headerActions}>
-            <LanguageSwitcher language={language} onChange={setLanguage} />
+            <LanguageSwitcher language={language} onChange={setLanguage} draft={draft} />
             {renderPreview && (
               <Button kind="tertiary" size="md" renderIcon={ViewIcon} onClick={() => setIsPreviewOpen(true)}>
                 {t('preview', 'Preview')}

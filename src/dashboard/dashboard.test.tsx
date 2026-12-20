@@ -44,7 +44,7 @@ const courseDetails = [
   },
 ];
 
-function showDashboard(emptyCourseUuids: Array<string> = []) {
+function mockCourses(emptyCourseUuids: Array<string>) {
   vi.mocked(useUserAnalytics).mockReturnValue({
     userAnalytics: { totalCoursesEnrolled: 3, coursesCompleted: 1, coursesInProgress: 2, courseDetails },
     isLoading: false,
@@ -65,6 +65,10 @@ function showDashboard(emptyCourseUuids: Array<string> = []) {
     startedModuleUuids: new Set(['m0', 'm1']),
     isLoading: false,
   } as ReturnType<typeof useEnrollment>);
+}
+
+function showDashboard(emptyCourseUuids: Array<string> = []) {
+  mockCourses(emptyCourseUuids);
   render(<Dashboard />);
 }
 

@@ -1,0 +1,6 @@
+@use '../mixins';
+
+.module,
+.attempts {
+  @include mixins.text-with-tags;
+}

@@ -1,5 +1,6 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { type CourseEnrollment, type CourseModule } from '../../types';
 import CourseOutline from './course-outline.component';
@@ -30,5 +31,27 @@ describe('CourseOutline', () => {
     expect(screen.queryByRole('link', { name: 'Wrap-up' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Completed')).toBeInTheDocument();
     expect(screen.getByLabelText('Locked')).toBeInTheDocument();
+  });
+
+  it('folds the outline away until the student opens it when it is collapsible', async () => {
+    const user = userEvent.setup();
+    render(
+      <CourseOutline
+        collapsible
+        courseUuid="course-uuid"
+        modules={modules}
+        currentModuleUuid="m1"
+        enrollment={enrollment}
+        completedModuleUuids={new Set(['m0'])}
+        startedModuleUuids={new Set(['m0', 'm1'])}
+      />,
+    );
+    const toggle = screen.getByRole('button', { name: 'Course content' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(toggle);
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('link', { name: 'Quiz' })).toBeVisible();
   });
 });

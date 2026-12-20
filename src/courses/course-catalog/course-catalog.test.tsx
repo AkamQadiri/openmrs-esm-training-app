@@ -85,4 +85,24 @@ describe('CourseCatalog', () => {
     await user.click(within(statusFilter).getByRole('tab', { name: 'Published' }));
     expect(shownCourseNames()).toEqual(['Finished course', 'Started course']);
   });
+
+  it('asks for the retired courses only when the manager shows them, apart from the others', async () => {
+    const user = userEvent.setup();
+    vi.mocked(userHasAccess).mockReturnValue(true);
+    showCatalog();
+    expect(useCourses).toHaveBeenLastCalledWith('', { publishedOnly: false, includeRetired: false, sort: 'oldest' });
+
+    await user.click(screen.getByRole('tab', { name: 'Retired' }));
+    expect(useCourses).toHaveBeenLastCalledWith('', { publishedOnly: false, includeRetired: true, sort: 'oldest' });
+  });
+
+  it('sorts the courses on the server in the order the student picks', async () => {
+    const user = userEvent.setup();
+    showCatalog();
+
+    await user.click(screen.getByRole('combobox', { name: /Sort by/ }));
+    await user.click(screen.getByRole('option', { name: 'Name' }));
+
+    expect(useCourses).toHaveBeenLastCalledWith('', { publishedOnly: true, includeRetired: false, sort: 'name' });
+  });
 });

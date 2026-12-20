@@ -60,6 +60,12 @@
   }
 }
 
+// The buttons that manage the course sit together as a list, apart from what a student does next.
+.manageActions {
+  display: flex;
+  flex-direction: column;
+}
+
 // The course on the left; progress and what to do next on the right, as wide as the outline beside a module.
 // The text keeps its lines together at the bottom, as the first row takes the height the action column adds.
 @container (min-width: 40rem) {

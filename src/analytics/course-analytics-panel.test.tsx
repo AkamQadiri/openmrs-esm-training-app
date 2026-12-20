@@ -18,6 +18,8 @@ const courseAnalytics: CourseAnalytics = {
   inProgressEnrollments: 5,
   completedEnrollments: 0,
   completionRate: 45.24,
+  assignedEnrollments: 0,
+  overdueEnrollments: 0,
   moduleStatistics: [
     {
       moduleUuid: 'lesson-module',
@@ -39,6 +41,10 @@ const courseAnalytics: CourseAnalytics = {
       firstTryPassRate: 83.333,
       averageAttempts: 1.5,
       medianTimeSpentMinutes: 0.1,
+      answerDistribution: [
+        { answer: 'a', label: 'Search for the patient', correct: true, count: 3 },
+        { answer: 'b', label: 'Register at once', correct: false, count: 1 },
+      ],
     },
     {
       moduleUuid: 'unanswered-module',
@@ -102,6 +108,16 @@ describe('CourseAnalyticsPanel', () => {
     expect(within(screen.getByRole('row', { name: /Before registering/ })).getByText('83.3%')).toBeInTheDocument();
   });
 
+  it('shows how many students gave each answer on their first try, and which answer is correct', () => {
+    showPanel();
+
+    const answers = screen.getByRole('table', { name: 'Before registering' });
+    expect(
+      within(answers).getByRole('row', { name: /Search for the patient Correct answer 3 75%/ }),
+    ).toBeInTheDocument();
+    expect(within(answers).getByRole('row', { name: /Register at once 1 25%/ })).toBeInTheDocument();
+  });
+
   it('lists the students with their progress', () => {
     showPanel();
 
@@ -125,18 +141,29 @@ describe('CourseAnalyticsPanel', () => {
     expect(useCourseStudents).toHaveBeenLastCalledWith('course-uuid', 'nadia r', 10);
   });
 
-  it('lists the published courses first, apart from the unpublished ones', () => {
+  it('offers the published courses first, each with its status, and finds a course by its name', async () => {
+    const user = userEvent.setup();
     mockAnalytics([
       { uuid: 'draft', name: 'Registering patients', published: false },
       { uuid: 'live', name: 'Registering patients', published: true },
+      { uuid: 'forms', name: 'Designing forms', published: true },
     ]);
     render(<CourseAnalyticsPanel onSelectStudent={vi.fn()} />);
-
-    const select = screen.getByRole('combobox', { name: 'Select course' }) as HTMLSelectElement;
-    expect(select.value).toBe('live');
-    const [published, unpublished] = within(select).getAllByRole('group');
-    expect(published).toHaveAttribute('label', 'Published');
-    expect(unpublished).toHaveAttribute('label', 'Unpublished');
     expect(useCourseAnalytics).toHaveBeenLastCalledWith('live');
+
+    const field = screen.getByRole('combobox', { name: 'Select course' });
+    await user.click(field);
+    const courseOptions = () => within(screen.getByRole('listbox', { name: 'Select course' })).getAllByRole('option');
+    expect(courseOptions().map((option) => option.textContent)).toEqual([
+      'Registering patientsPublished',
+      'Designing formsPublished',
+      'Registering patientsUnpublished',
+    ]);
+
+    await user.clear(field);
+    await user.type(field, 'design');
+    expect(courseOptions()).toHaveLength(1);
+    await user.click(screen.getByRole('option', { name: /Designing forms/ }));
+    expect(useCourseAnalytics).toHaveBeenLastCalledWith('forms');
   });
 });

@@ -1,0 +1,66 @@
+import React from 'react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { useSession } from '@openmrs/esm-framework';
+import { useCourseStructure } from '../../resources/course.resource';
+import { useEnrollment } from '../../resources/enrollment.resource';
+import { type CourseEnrollment, type CourseStructure } from '../../types';
+import CourseCertificate from './course-certificate.component';
+
+vi.mock('react-router-dom', () => ({ useParams: () => ({ courseUuid: 'course-uuid' }) }));
+vi.mock('../../resources/course.resource', () => ({ useCourseStructure: vi.fn() }));
+vi.mock('../../resources/enrollment.resource', () => ({ useEnrollment: vi.fn() }));
+
+function mockCourse(dateCompleted?: string, result: Pick<CourseEnrollment, 'score' | 'passed'> = {}) {
+  vi.mocked(useSession).mockReturnValue({ user: { person: { display: 'Nadia Rahman' } } } as ReturnType<
+    typeof useSession
+  >);
+  vi.mocked(useCourseStructure).mockReturnValue({
+    courseStructure: { name: 'Registering patients', modules: [], passMark: 80 } as CourseStructure,
+    isLoading: false,
+  } as ReturnType<typeof useCourseStructure>);
+  vi.mocked(useEnrollment).mockReturnValue({
+    enrollment: { uuid: 'enrollment-uuid', dateCompleted, ...result } as CourseEnrollment,
+    isLoading: false,
+  } as ReturnType<typeof useEnrollment>);
+}
+
+describe('CourseCertificate', () => {
+  it('certifies that the student completed the course, and prints it', async () => {
+    const user = userEvent.setup();
+    const print = vi.fn();
+    window.print = print;
+    mockCourse('2026-12-01T10:00:00.000+0000');
+    render(<CourseCertificate />);
+
+    const certificate = screen.getByRole('region', { name: 'Certificate of completion' });
+    expect(certificate).toHaveTextContent('Nadia Rahman');
+    expect(certificate).toHaveTextContent('Registering patients');
+    await user.click(screen.getByRole('button', { name: /Print/ }));
+    expect(print).toHaveBeenCalled();
+  });
+
+  it('gives the score of a student who passed in the same sentence as the date', () => {
+    mockCourse('2026-12-01T10:00:00.000+0000', { score: 90, passed: true });
+    render(<CourseCertificate />);
+
+    expect(screen.getByText('on {{date}} with a score of {{score}}%')).toBeInTheDocument();
+  });
+
+  it('gives no certificate to a student whose score is below the pass mark', () => {
+    mockCourse('2026-12-01T10:00:00.000+0000', { score: 50, passed: false });
+    render(<CourseCertificate />);
+
+    expect(screen.queryByRole('region', { name: 'Certificate of completion' })).not.toBeInTheDocument();
+    expect(screen.getByText('Pass the course to get its certificate')).toBeInTheDocument();
+  });
+
+  it('gives no certificate for a course the student has not completed', () => {
+    mockCourse();
+    render(<CourseCertificate />);
+
+    expect(screen.queryByRole('region', { name: 'Certificate of completion' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Print/ })).not.toBeInTheDocument();
+  });
+});

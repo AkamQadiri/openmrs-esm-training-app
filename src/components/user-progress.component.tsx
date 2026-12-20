@@ -1,10 +1,13 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ConfigurableLink, EmptyCard } from '@openmrs/esm-framework';
+import { Button } from '@carbon/react';
+import { ConfigurableLink, DownloadIcon, EmptyCard, showModal } from '@openmrs/esm-framework';
 import { type UserAnalytics } from '../types';
-import { formatOptionalDate } from '../utils/helpers';
+import { downloadCSV, toCSVDate, toCSVFileName } from '../utils/csv';
+import { formatOptionalDate, formatPercentage } from '../utils/helpers';
 import CourseProgress from './course-progress.component';
 import DataTableWrapper from './data-table-wrapper.component';
+import EnrollmentTags from './enrollment-tags.component';
 import SectionCard from './section-card.component';
 import StatisticTile from './statistic-tile.component';
 import styles from './user-progress.scss';
@@ -16,34 +19,88 @@ interface UserProgressProps {
    * their own view of the course.
    */
   linkCourses?: boolean;
+  /**
+   * Offers the student's modules and attempts in each course, and the courses as a CSV file, for those looking at
+   * another user.
+   */
+  student?: { name: string; onChange: () => void };
 }
 
 /** Shows a user's course totals and the progress in each course they are enrolled in. */
-const UserProgress: React.FC<UserProgressProps> = ({ userAnalytics, linkCourses = false }) => {
+const UserProgress: React.FC<UserProgressProps> = ({ userAnalytics, linkCourses = false, student }) => {
   const { t } = useTranslation();
   const title = t('courseDetails', 'Course details');
+
+  const exportCourses = () =>
+    downloadCSV(toCSVFileName(student.name, 'courses'), [
+      [
+        t('courseName', 'Course name'),
+        t('progressPercent', 'Progress (%)'),
+        t('scorePercent', 'Score (%)'),
+        t('enrolledDate', 'Enrolled date'),
+        t('lastAccessed', 'Last accessed'),
+        t('completedDate', 'Completed date'),
+        t('dueDate', 'Due date'),
+      ],
+      ...userAnalytics.courseDetails.map((detail) => [
+        detail.courseName,
+        Math.round(detail.progressPercentage),
+        detail.score ?? '',
+        toCSVDate(detail.dateEnrolled),
+        toCSVDate(detail.dateLastAccessed),
+        toCSVDate(detail.dateCompleted),
+        toCSVDate(detail.dateDue),
+      ]),
+    ]);
 
   const headers = [
     { key: 'courseName', header: t('courseName', 'Course name') },
     { key: 'progress', header: t('progress', 'Progress') },
+    { key: 'score', header: t('score', 'Score') },
     { key: 'dateEnrolled', header: t('enrolledDate', 'Enrolled date') },
     { key: 'dateLastAccessed', header: t('lastAccessed', 'Last accessed') },
     { key: 'dateCompleted', header: t('completedDate', 'Completed date') },
+    ...(student ? [{ key: 'details', header: '' }] : []),
   ];
 
   const rows = userAnalytics.courseDetails.map((detail) => ({
     id: detail.courseUuid,
-    courseName: linkCourses ? (
-      <ConfigurableLink to={`${window.spaBase}/training/courses/${detail.courseUuid}`} className={styles.courseLink}>
-        {detail.courseName}
-      </ConfigurableLink>
-    ) : (
-      detail.courseName
+    courseName: (
+      <span className={styles.course}>
+        {linkCourses ? (
+          <ConfigurableLink
+            to={`${window.spaBase}/training/courses/${detail.courseUuid}`}
+            className={styles.courseLink}
+          >
+            {detail.courseName}
+          </ConfigurableLink>
+        ) : (
+          detail.courseName
+        )}
+        <EnrollmentTags enrollment={detail} />
+      </span>
     ),
     progress: <CourseProgress enrollment={detail} />,
+    score: detail.score != null ? formatPercentage(detail.score) : '-',
     dateEnrolled: formatOptionalDate(detail.dateEnrolled),
     dateLastAccessed: formatOptionalDate(detail.dateLastAccessed),
     dateCompleted: formatOptionalDate(detail.dateCompleted),
+    details: student && (
+      <Button
+        kind="ghost"
+        size="sm"
+        onClick={() =>
+          showModal('training-student-course-modal', {
+            size: 'lg',
+            detail,
+            studentName: student.name,
+            onChange: student.onChange,
+          })
+        }
+      >
+        {t('details', 'Details')}
+      </Button>
+    ),
   }));
 
   return (
@@ -58,7 +115,21 @@ const UserProgress: React.FC<UserProgressProps> = ({ userAnalytics, linkCourses 
       </dl>
 
       {rows.length > 0 ? (
-        <SectionCard title={title}>
+        <SectionCard
+          title={title}
+          headerAction={
+            student && (
+              <Button
+                kind="ghost"
+                size="sm"
+                renderIcon={(props) => <DownloadIcon size={16} {...props} />}
+                onClick={exportCourses}
+              >
+                {t('exportCsv', 'Export CSV')}
+              </Button>
+            )
+          }
+        >
           <DataTableWrapper ariaLabel={title} rows={rows} headers={headers} />
         </SectionCard>
       ) : (

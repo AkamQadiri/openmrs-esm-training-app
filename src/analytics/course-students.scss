@@ -1,9 +1,14 @@
 @use '@carbon/layout';
 @use '@carbon/type';
 @use '@openmrs/esm-styleguide/src/vars' as *;
+@use '../mixins';
 
 .empty {
   @include type.type-style('body-01');
   padding: layout.$spacing-05;
   color: $text-02;
+}
+
+.student {
+  @include mixins.text-with-tags;
 }

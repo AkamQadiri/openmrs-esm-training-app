@@ -1,0 +1,239 @@
+import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  Button,
+  DismissibleTag,
+  InlineLoading,
+  InlineNotification,
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
+  RadioButton,
+  RadioButtonGroup,
+  Search,
+  Select,
+  SelectItem,
+  Stack,
+} from '@carbon/react';
+import { OpenmrsDatePicker, showSnackbar, useDebounce } from '@openmrs/esm-framework';
+import { STUDENT_ROLE_UUID } from '../../constants/roles';
+import { assignCourse } from '../../resources/enrollment.resource';
+import { useRoles, useUserSearch } from '../../resources/user.resource';
+import { type UserWithPerson } from '../../types';
+import { getErrorMessage, toDueDate } from '../../utils/helpers';
+import styles from './assign-course.scss';
+
+/** Names a user with the username too, as students can share a name. */
+function userLabel(user: UserWithPerson) {
+  return user.person ? `${user.person.display} (${user.display})` : user.display;
+}
+
+interface AssignCourseModalProps {
+  courseUuid: string;
+  courseName: string;
+  /** Given by the framework's showModal. */
+  close: () => void;
+}
+
+/**
+ * Assigns a course to chosen users, or once to everyone who has a role now, with an optional due date. Users who get
+ * the role later are not assigned. The server refuses users who may not take courses.
+ */
+const AssignCourseModal: React.FC<AssignCourseModalProps> = ({ courseUuid, courseName, close }) => {
+  const { t } = useTranslation();
+  const [target, setTarget] = useState<'users' | 'role'>('users');
+  const [users, setUsers] = useState<Array<UserWithPerson>>([]);
+  const [roleUuid, setRoleUuid] = useState(STUDENT_ROLE_UUID);
+  const [dateDue, setDateDue] = useState<Date | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const rolesResult = useRoles();
+  // Only a role the list shows, not the default when the list could not be loaded.
+  const canAssign = target === 'role' ? rolesResult.roles.some((role) => role.uuid === roleUuid) : users.length > 0;
+
+  const handleAssign = async () => {
+    setIsSaving(true);
+    setError(null);
+    try {
+      const { data } = await assignCourse(
+        courseUuid,
+        target === 'role' ? { role: roleUuid } : { users: users.map((user) => user.uuid) },
+        dateDue && toDueDate(dateDue),
+      );
+      showSnackbar({
+        kind: 'success',
+        isLowContrast: true,
+        title: t('courseAssigned', 'Course assigned to {{count}} students', {
+          count: data.assigned,
+          defaultValue_one: 'Course assigned to {{count}} student',
+        }),
+      });
+      close();
+    } catch (assignError) {
+      setError(getErrorMessage(t, assignError));
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <>
+      <ModalHeader
+        closeModal={close}
+        title={t('assignCourseTitle', 'Assign {{course}}', {
+          course: courseName,
+          interpolation: { escapeValue: false },
+        })}
+      />
+      <ModalBody hasForm>
+        <Stack gap={6}>
+          {error && (
+            <InlineNotification
+              kind="error"
+              lowContrast
+              hideCloseButton
+              title={t('courseNotAssigned', 'The course could not be assigned')}
+              subtitle={error}
+            />
+          )}
+          <RadioButtonGroup
+            legendText={t('assignTo', 'Assign to')}
+            name="assign-target"
+            valueSelected={target}
+            onChange={(value: 'users' | 'role') => setTarget(value)}
+          >
+            <RadioButton id="assign-users" labelText={t('chosenUsers', 'Chosen users')} value="users" />
+            <RadioButton id="assign-role" labelText={t('everyoneWithRole', 'Everyone with a role')} value="role" />
+          </RadioButtonGroup>
+          {target === 'users' ? (
+            <UserPicker users={users} onChange={setUsers} />
+          ) : (
+            <RolePicker rolesResult={rolesResult} roleUuid={roleUuid} onChange={setRoleUuid} />
+          )}
+          <OpenmrsDatePicker
+            id="assign-date-due"
+            labelText={t('dueDateOptional', 'Due date (optional)')}
+            minDate={new Date()}
+            value={dateDue}
+            onChange={(date) => setDateDue(date ?? null)}
+          />
+        </Stack>
+      </ModalBody>
+      <ModalFooter>
+        <Button kind="secondary" onClick={close}>
+          {t('cancel', 'Cancel')}
+        </Button>
+        <Button kind="primary" onClick={handleAssign} disabled={!canAssign || isSaving}>
+          {isSaving ? <InlineLoading description={t('assigning', 'Assigning...')} /> : t('assign', 'Assign')}
+        </Button>
+      </ModalFooter>
+    </>
+  );
+};
+
+const UserPicker: React.FC<{ users: Array<UserWithPerson>; onChange: (users: Array<UserWithPerson>) => void }> = ({
+  users,
+  onChange,
+}) => {
+  const { t } = useTranslation();
+  const [query, setQuery] = useState('');
+  const debouncedQuery = useDebounce(query);
+  const { users: found, isLoading, error: searchError } = useUserSearch(debouncedQuery);
+  const choices = found.filter((user) => !users.some((chosen) => chosen.uuid === user.uuid));
+
+  return (
+    <div>
+      <Search
+        size="md"
+        labelText={t('findUser', 'Find a user')}
+        placeholder={t('findUserByNameOrUsername', 'Find a user by name or username')}
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+      />
+      {isLoading && <InlineLoading description={t('searching', 'Searching...')} />}
+      {searchError && (
+        <InlineNotification
+          kind="error"
+          lowContrast
+          hideCloseButton
+          title={t('userSearchFailed', 'The users could not be searched')}
+          subtitle={getErrorMessage(t, searchError)}
+        />
+      )}
+      {debouncedQuery && !isLoading && !searchError && found.length === 0 && (
+        <p className={styles.noMatches}>{t('noUsersMatch', 'No users match the search')}</p>
+      )}
+      {choices.length > 0 && (
+        <ul className={styles.choices} aria-label={t('matchingUsers', 'Matching users')}>
+          {choices.map((user) => (
+            <li key={user.uuid}>
+              <Button
+                kind="ghost"
+                size="sm"
+                onClick={() => {
+                  onChange([...users, user]);
+                  setQuery('');
+                }}
+              >
+                {userLabel(user)}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {users.length > 0 && (
+        <div className={styles.chosen} aria-label={t('chosenUsers', 'Chosen users')} role="group">
+          {users.map((user) => (
+            <DismissibleTag
+              key={user.uuid}
+              type="blue"
+              text={userLabel(user)}
+              dismissTooltipLabel={t('remove', 'Remove')}
+              onClose={() => onChange(users.filter((chosen) => chosen.uuid !== user.uuid))}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+interface RolePickerProps {
+  rolesResult: ReturnType<typeof useRoles>;
+  roleUuid: string;
+  onChange: (roleUuid: string) => void;
+}
+
+const RolePicker: React.FC<RolePickerProps> = ({ rolesResult: { roles, isLoading, error }, roleUuid, onChange }) => {
+  const { t } = useTranslation();
+
+  if (isLoading) {
+    return <InlineLoading description={t('loading', 'Loading...')} />;
+  }
+  if (error) {
+    return (
+      <InlineNotification
+        kind="error"
+        lowContrast
+        hideCloseButton
+        title={t('rolesNotLoaded', 'The roles could not be loaded')}
+        subtitle={getErrorMessage(t, error)}
+      />
+    );
+  }
+  return (
+    <Select
+      id="assign-role-select"
+      labelText={t('role', 'Role')}
+      helperText={t('roleAssignmentHelp', 'Users who get the role later are not assigned.')}
+      value={roleUuid}
+      onChange={(event) => onChange(event.target.value)}
+    >
+      {roles.map((role) => (
+        <SelectItem key={role.uuid} value={role.uuid} text={role.display} />
+      ))}
+    </Select>
+  );
+};
+
+export default AssignCourseModal;

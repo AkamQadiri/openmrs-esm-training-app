@@ -1,10 +1,10 @@
 import { openmrsFetch, restBaseUrl, useOpenmrsFetchAll, useSession } from '@openmrs/esm-framework';
-import { type CourseEnrollment, type ModuleProgress } from '../types';
+import { type CourseEnrollment, type ExerciseAttempt, type ModuleProgress } from '../types';
 
 const enrollmentUrl = `${restBaseUrl}/training/enrollment`;
 /** The fields of an enrollment the app reads; searches would otherwise return only uuid and display. */
 const enrollmentRepresentation =
-  'custom:(uuid,course:(uuid),dateCompleted,progressPercentage,lastAccessedModule:(uuid))';
+  'custom:(uuid,course:(uuid),dateCompleted,progressPercentage,lastAccessedModule:(uuid),assigned,dateDue,test,score,passed)';
 
 /** Fetches every enrollment of the signed-in user. */
 export function useEnrollments() {
@@ -67,6 +67,69 @@ export function startModule(enrollmentUuid: string, courseModuleUuid: string) {
 
 export function completeModule(enrollmentUuid: string, courseModuleUuid: string) {
   return postProgress(enrollmentUuid, { courseModule: courseModuleUuid, completed: true });
+}
+
+/** Takes the assignment and its due date off the enrollment. */
+export function unassignCourse(enrollmentUuid: string) {
+  return openmrsFetch<CourseEnrollment>(`${enrollmentUrl}/${enrollmentUuid}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: { assigned: false },
+  });
+}
+
+/** Lets the student start the course over. The enrollment and its feedback stay. */
+export function resetEnrollment(enrollmentUuid: string) {
+  return openmrsFetch(`${enrollmentUrl}/${enrollmentUuid}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: { reset: true },
+  });
+}
+
+/** Lets the student do the module again. */
+export function resetModule(enrollmentUuid: string, progressUuid: string) {
+  return openmrsFetch(`${enrollmentUrl}/${enrollmentUuid}/progress/${progressUuid}`, { method: 'DELETE' });
+}
+
+/**
+ * Fetches another user's progress in each module of a course, by course module uuid, and their graded attempts at each
+ * exercise, oldest first. Needs the analytics privilege.
+ */
+export function useStudentModuleRecords(enrollmentUuid: string) {
+  const progressUrl = `${enrollmentUrl}/${enrollmentUuid}/progress?v=custom:(uuid,courseModule:(uuid),completed)`;
+  const attemptUrl = `${enrollmentUrl}/${enrollmentUuid}/attempt?v=custom:(uuid,exercise:(uuid),attemptNumber,correct)`;
+  const progress = useOpenmrsFetchAll<ModuleProgress>(progressUrl);
+  const attempts = useOpenmrsFetchAll<
+    Pick<ExerciseAttempt, 'uuid' | 'exercise' | 'correct'> & { attemptNumber: number }
+  >(attemptUrl);
+
+  const graded = (attempts.data ?? [])
+    .filter((attempt) => attempt.correct != null)
+    .sort((a, b) => a.attemptNumber - b.attemptNumber);
+  return {
+    progressByModule: new Map((progress.data ?? []).map((entry) => [entry.courseModule.uuid, entry])),
+    attemptsByExercise: (exerciseUuid: string) =>
+      graded
+        .filter((attempt) => attempt.exercise.uuid === exerciseUuid)
+        .map(({ uuid, correct }) => ({ uuid, correct })),
+    isLoading: progress.isLoading || attempts.isLoading,
+    error: progress.error ?? attempts.error,
+    mutate: () => Promise.all([progress.mutate(), attempts.mutate()]),
+  };
+}
+
+/** Assigns the course to the users, or to everyone who has the role now, due by the date if one is given. */
+export function assignCourse(
+  courseUuid: string,
+  to: { users: Array<string> } | { role: string },
+  dateDue: string | null,
+) {
+  return openmrsFetch<{ assigned: number }>(`${restBaseUrl}/training/assignment`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: { course: courseUuid, ...to, ...(dateDue && { dateDue }) },
+  });
 }
 
 function postProgress(enrollmentUuid: string, body: { courseModule: string; completed?: boolean }) {

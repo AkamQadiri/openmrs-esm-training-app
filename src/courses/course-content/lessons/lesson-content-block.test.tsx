@@ -51,15 +51,36 @@ describe('LessonContentBlock', () => {
     expect(within(table).getAllByRole('row')[2]).toHaveTextContent('PhoneNoOptional for children');
   });
 
-  it('plays audio in the lesson, with its caption', () => {
+  it('plays audio in the lesson, with its caption and size, loading only its length until played', () => {
+    vi.mocked(useMediaFile).mockReturnValue({ size: 3100000 } as ReturnType<typeof useMediaFile>);
     const block = { type: 'audio', properties: { uuid: 'audio-uuid', caption: { en: 'Interview' } } } as ContentBlock;
     render(<LessonContentBlock block={block} />);
 
     // The text shows only in browsers without audio, inside the player.
     const audio = screen.getByText('Your browser does not support the audio tag');
     expect(audio).toHaveAttribute('controls');
+    expect(audio).toHaveAttribute('preload', 'metadata');
     expect(audio).toHaveAttribute('src', expect.stringMatching(/\/training\/media\/audio-uuid$/));
     expect(screen.getByText('Interview')).toBeInTheDocument();
+    expect(screen.getByText('3.1 MB')).toBeInTheDocument();
+  });
+
+  it('offers the caption files of a video, and plays audio with captions in a player that shows them', () => {
+    vi.mocked(useMediaFile).mockReturnValue({} as ReturnType<typeof useMediaFile>);
+    const captionFiles = [{ language: 'fr', uuid: 'vtt-uuid' }];
+    const { container, rerender } = render(
+      <LessonContentBlock block={{ type: 'video', properties: { uuid: 'video-uuid', captionFiles } }} />,
+    );
+    // Tracks have no role or text to find them by.
+    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
+    const track = container.querySelector('track');
+    expect(track).toHaveAttribute('kind', 'captions');
+    expect(track).toHaveAttribute('srclang', 'fr');
+    expect(track).toHaveAttribute('label', 'French');
+    expect(track).toHaveAttribute('src', expect.stringMatching(/\/training\/media\/vtt-uuid$/));
+
+    rerender(<LessonContentBlock block={{ type: 'audio', properties: { uuid: 'audio-uuid', captionFiles } }} />);
+    expect(screen.getByText('Your browser does not support the audio tag').tagName).toBe('VIDEO');
   });
 
   it('offers to open a file in a new tab or download it, under its title', () => {

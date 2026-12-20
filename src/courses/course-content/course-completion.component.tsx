@@ -5,8 +5,8 @@ import { Button, Form, TextArea, InlineNotification, RadioButtonGroup, RadioButt
 import { ConfigurableLink, ErrorState, navigate, showSnackbar } from '@openmrs/esm-framework';
 import { submitCourseFeedback, useCourseFeedback, useCourseStructure } from '../../resources/course.resource';
 import { useEnrollment } from '../../resources/enrollment.resource';
-import { getErrorMessage } from '../../utils/helpers';
-import styles from './course-feedback.scss';
+import { formatLongDate, getErrorMessage } from '../../utils/helpers';
+import styles from './course-completion.scss';
 
 type RatingName = 'clarityRating' | 'difficultyRating' | 'usefulnessRating' | 'overallRating';
 
@@ -38,7 +38,8 @@ const RatingInput: React.FC<RatingInputProps> = ({ label, name, value, onChange,
   </RadioButtonGroup>
 );
 
-const CourseFeedback: React.FC = () => {
+/** Where a student lands after finishing a course: the date they finished it, their certificate and the feedback form. */
+const CourseCompletion: React.FC = () => {
   const { t } = useTranslation();
   const { courseUuid } = useParams<{ courseUuid: string }>();
   const { courseStructure: course, isLoading: isLoadingCourse, error: courseError } = useCourseStructure(courseUuid);
@@ -104,18 +105,18 @@ const CourseFeedback: React.FC = () => {
 
       navigate({ to: `${window.spaBase}/training/courses` });
     } catch (err) {
-      setSubmitError(getErrorMessage(err, t('failedToSubmitFeedback', 'Failed to submit feedback')));
+      setSubmitError(getErrorMessage(t, err));
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const title = t('courseFeedback', 'Course feedback');
+  const title = t('courseCompleted', 'Course completed');
 
   if (isLoadingCourse || isLoadingEnrollment || isLoadingFeedback) {
     return (
-      <article className={styles.feedbackContainer} aria-busy="true">
-        <section className={styles.feedbackCard}>
+      <article className={styles.completionContainer} aria-busy="true">
+        <section className={styles.completionCard}>
           <SkeletonText heading />
         </section>
       </article>
@@ -128,60 +129,105 @@ const CourseFeedback: React.FC = () => {
 
   return (
     // Laid out like a lesson or an exercise: the course name above the title, on a card.
-    <article className={styles.feedbackContainer}>
-      <section className={styles.feedbackCard}>
-        <header className={styles.feedbackHeader}>
+    <article className={styles.completionContainer}>
+      <section className={styles.completionCard}>
+        <header className={styles.completionHeader}>
           <ConfigurableLink to={`${window.spaBase}/training/courses/${courseUuid}`} className={styles.courseLink}>
             {course?.name}
           </ConfigurableLink>
           <h1>{title}</h1>
         </header>
 
-        {!enrollment?.dateCompleted || existingFeedback ? (
+        {!enrollment?.dateCompleted ? (
           <InlineNotification
             kind="info"
-            title={
-              existingFeedback
-                ? t('feedbackAlreadyGiven', 'You have already given feedback on this course')
-                : t('completeCourseForFeedback', 'Complete the course to give feedback on it')
-            }
+            title={t('completeCourseFirst', 'Complete the course to see your certificate and give feedback')}
             lowContrast
             hideCloseButton
           />
         ) : (
-          <Form onSubmit={handleSubmit} className={styles.feedbackForm}>
-            {submitError && (
-              <InlineNotification kind="error" title={t('error', 'Error')} subtitle={submitError} lowContrast />
+          <>
+            <div className={styles.completed}>
+              <p>
+                {t('completedOn', 'You completed this course on {{date}}.', {
+                  date: formatLongDate(enrollment.dateCompleted),
+                  interpolation: { escapeValue: false },
+                })}{' '}
+                {enrollment.score != null && t('yourScore', 'Your score is {{score}}%.', { score: enrollment.score })}
+              </p>
+              {enrollment.passed !== false && (
+                <Button
+                  kind="tertiary"
+                  onClick={() => navigate({ to: `${window.spaBase}/training/courses/${courseUuid}/certificate` })}
+                >
+                  {t('viewCertificate', 'View certificate')}
+                </Button>
+              )}
+            </div>
+            {enrollment.passed === false && (
+              <InlineNotification
+                kind="warning"
+                lowContrast
+                hideCloseButton
+                title={t('belowPassMark', 'Your score is below the pass mark of {{passMark}}%', {
+                  passMark: course?.passMark,
+                })}
+                subtitle={t(
+                  'belowPassMarkHelp',
+                  'You get a certificate once you pass. Ask a course manager to reset the course so that you can take it again.',
+                )}
+              />
             )}
 
-            {ratingInputs.map((input) => (
-              <RatingInput
-                key={input.name}
-                {...input}
-                value={ratingValues[input.name]}
-                onChange={(value) => setRatingValues((current) => ({ ...current, [input.name]: value }))}
+            <h2 className={styles.feedbackTitle}>{t('courseFeedback', 'Course feedback')}</h2>
+            {existingFeedback ? (
+              <InlineNotification
+                kind="info"
+                title={t('feedbackAlreadyGiven', 'You have already given feedback on this course')}
+                lowContrast
+                hideCloseButton
               />
-            ))}
+            ) : (
+              <Form onSubmit={handleSubmit} className={styles.feedbackForm}>
+                {submitError && (
+                  <InlineNotification
+                    kind="error"
+                    title={t('failedToSubmitFeedback', 'Failed to submit feedback')}
+                    subtitle={submitError}
+                    lowContrast
+                  />
+                )}
 
-            <TextArea
-              id="comment"
-              labelText={t('comments', 'Comments')}
-              placeholder={t('optionalComments', 'Optional comments')}
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              rows={4}
-              maxCount={maxCommentLength}
-              enableCounter
-            />
+                {ratingInputs.map((input) => (
+                  <RatingInput
+                    key={input.name}
+                    {...input}
+                    value={ratingValues[input.name]}
+                    onChange={(value) => setRatingValues((current) => ({ ...current, [input.name]: value }))}
+                  />
+                ))}
 
-            <Button type="submit" kind="primary" disabled={!isFormValid || isSubmitting}>
-              {isSubmitting ? t('submitting', 'Submitting...') : t('submitFeedback', 'Submit feedback')}
-            </Button>
-          </Form>
+                <TextArea
+                  id="comment"
+                  labelText={t('comments', 'Comments')}
+                  placeholder={t('optionalComments', 'Optional comments')}
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                  rows={4}
+                  maxCount={maxCommentLength}
+                  enableCounter
+                />
+
+                <Button type="submit" kind="primary" disabled={!isFormValid || isSubmitting}>
+                  {isSubmitting ? t('submitting', 'Submitting...') : t('submitFeedback', 'Submit feedback')}
+                </Button>
+              </Form>
+            )}
+          </>
         )}
       </section>
     </article>
   );
 };
 
-export default CourseFeedback;
+export default CourseCompletion;

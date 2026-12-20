@@ -1,6 +1,6 @@
 import React from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { Accordion, AccordionItem, Link } from '@carbon/react';
+import { Accordion, AccordionItem, Button, Link } from '@carbon/react';
 import { useSession } from '@openmrs/esm-framework';
 import { type ConceptCreationContent, type ConceptCreationResponse, type LocalizedText } from '../../../types';
 import { useContentLanguage } from '../../../utils/content-language';
@@ -137,6 +137,19 @@ const ConceptCreation: React.FC<ConceptCreationProps> = ({
 
         {requirements.version && <RequirementField label={t('version', 'Version')} value={requirements.version} />}
       </dl>
+
+      {!readOnly && (
+        <Button
+          kind="tertiary"
+          size="md"
+          href={`${window.openmrsBase}/dictionary/concept.form`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={styles.toolLink}
+        >
+          {t('openConceptDictionary', 'Add the concept in a new tab')}
+        </Button>
+      )}
 
       <Accordion className={styles.helpSection}>
         <AccordionItem title={t('help', 'Help')}>

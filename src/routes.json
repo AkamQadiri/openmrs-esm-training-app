@@ -17,6 +17,12 @@
       "slot": "app-menu-slot"
     },
     {
+      "name": "training-continue-learning-widget",
+      "component": "continueLearningWidget",
+      "slot": "homepage-widgets-slot",
+      "privileges": "Take Training Courses"
+    },
+    {
       "name": "training-dashboard-left-panel-link",
       "component": "dashboardLeftPanelLink",
       "slot": "training-left-panel-slot",
@@ -43,16 +49,31 @@
       "slot": "training-left-panel-slot",
       "order": 3,
       "privileges": "Manage Training Courses"
+    },
+    {
+      "name": "training-student-metadata-left-panel-link",
+      "component": "studentMetadataLeftPanelLink",
+      "slot": "training-left-panel-slot",
+      "order": 4,
+      "privileges": "Manage Training Courses"
     }
   ],
   "modals": [
     {
-      "name": "training-remove-module-modal",
-      "component": "removeModuleModal"
+      "name": "training-confirm-modal",
+      "component": "confirmModal"
     },
     {
       "name": "training-unsaved-changes-modal",
       "component": "unsavedChangesModal"
+    },
+    {
+      "name": "training-assign-course-modal",
+      "component": "assignCourseModal"
+    },
+    {
+      "name": "training-student-course-modal",
+      "component": "studentCourseModal"
     }
   ]
 }

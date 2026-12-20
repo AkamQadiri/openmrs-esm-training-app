@@ -45,14 +45,19 @@ describe('ModuleList', () => {
     await user.click(screen.getAllByRole('button', { name: 'Remove {{item}}' })[1]);
 
     expect(showModal).toHaveBeenCalledWith(
-      'training-remove-module-modal',
-      expect.objectContaining({ moduleName: 'Lesson b' }),
+      'training-confirm-modal',
+      expect.objectContaining({ title: 'Remove {{item}} from the course?' }),
       expect.any(Function),
     );
     expect(removeModule).not.toHaveBeenCalled();
 
-    const { onRemove } = vi.mocked(showModal).mock.calls[0][1] as { onRemove: () => void };
-    onRemove();
+    const [, { onConfirm }, onClose] = vi.mocked(showModal).mock.lastCall as [
+      string,
+      { onConfirm: () => void },
+      () => void,
+    ];
+    onClose();
+    onConfirm();
 
     await waitFor(() => expect(onChange).toHaveBeenCalled());
     expect(removeModule).toHaveBeenCalledWith('c1', 'b');
@@ -71,5 +76,6 @@ describe('ModuleList', () => {
     onClose();
     await user.click(removeButton);
     expect(showModal).toHaveBeenCalledTimes(2);
+    vi.mocked(showModal).mock.lastCall[2]();
   });
 });

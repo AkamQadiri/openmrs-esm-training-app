@@ -4,7 +4,7 @@
 @use '../../mixins';
 
 // As wide as a lesson or an exercise without the course outline, on the same card.
-.feedbackContainer {
+.completionContainer {
   display: flex;
   flex-direction: column;
   gap: layout.$spacing-05;
@@ -13,7 +13,7 @@
   width: 100%;
 }
 
-.feedbackCard {
+.completionCard {
   display: flex;
   flex-direction: column;
   gap: layout.$spacing-06;
@@ -22,7 +22,7 @@
   border: 1px solid $ui-03;
 }
 
-.feedbackHeader {
+.completionHeader {
   display: flex;
   flex-direction: column;
   gap: layout.$spacing-03;
@@ -32,6 +32,22 @@
   }
 }
 
+.completed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: layout.$spacing-05;
+
+  p {
+    @include type.type-style('body-01');
+  }
+}
+
+.feedbackTitle {
+  @include type.type-style('heading-03');
+}
+
 .feedbackForm {
   display: flex;
   flex-direction: column;
@@ -39,7 +55,7 @@
 }
 
 :global(.omrs-breakpoint-lt-tablet) {
-  .feedbackCard {
+  .completionCard {
     padding: layout.$spacing-05;
   }
 
@@ -56,7 +72,7 @@
 }
 
 // Carbon gives a notification a minimum and a maximum width; on the card it lines up with the content around it.
-.feedbackCard :global(.cds--inline-notification) {
+.completionCard :global(.cds--inline-notification) {
   min-inline-size: 0;
   max-inline-size: none;
 }

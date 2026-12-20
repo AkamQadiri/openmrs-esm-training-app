@@ -4,7 +4,7 @@ import { FileUploaderButton } from '@carbon/react';
 import { navigate, showSnackbar } from '@openmrs/esm-framework';
 import { importCourse } from '../../resources/course.resource';
 import { showConfirmModal } from '../../utils/confirm';
-import { getUploadErrorMessage } from '../../utils/helpers';
+import { getResponseStatus, getUploadErrorMessage } from '../../utils/helpers';
 
 /**
  * Imports a course archive and opens the course it creates, so that the manager can review it before publishing. A
@@ -35,7 +35,7 @@ const ImportCourseButton: React.FC = () => {
       });
       navigate({ to: `${window.spaBase}/training/courses/${data.uuid}` });
     } catch (error) {
-      if (!asCopy && (error as { response?: { status?: number } })?.response?.status === 409) {
+      if (!asCopy && getResponseStatus(error) === 409) {
         showConfirmModal({
           title: t('importAsCopyQuestion', 'Import {{file}} as a copy?', {
             file: file.name,

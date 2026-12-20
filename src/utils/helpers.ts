@@ -133,9 +133,14 @@ export function getErrorMessage(t: TFunction, error: unknown): string {
   return reasons.length > 0 ? reasons.join(' ') : restError.message.replace(/^\[(.*)\]$/s, '$1');
 }
 
+/** The HTTP status of a failed request, if the server answered. */
+export function getResponseStatus(error: unknown): number | undefined {
+  return (error as { response?: { status?: number } })?.response?.status;
+}
+
 /** Whether a request failed because the server has no such item, or does not show it to the user. */
 export function isNotFoundError(error: unknown): boolean {
-  return (error as { response?: { status?: number } })?.response?.status === 404;
+  return getResponseStatus(error) === 404;
 }
 
 /**
@@ -143,7 +148,7 @@ export function isNotFoundError(error: unknown): boolean {
  * larger than its own limit before OpenMRS sees it, and its reply carries no message.
  */
 export function getUploadErrorMessage(t: TFunction, error: unknown): string {
-  if ((error as { response?: { status?: number } })?.response?.status === 413) {
+  if (getResponseStatus(error) === 413) {
     return t(
       'fileTooLargeForServer',
       'The file is larger than the server accepts. An administrator can raise the upload limit.',

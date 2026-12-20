@@ -108,8 +108,7 @@ describe('CourseManageActions', () => {
     );
 
     await chooseMoreAction(user, 'Duplicate course');
-    await user.click(screen.getByRole('button', { name: 'More actions' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Duplicate course' }));
+    await chooseMoreAction(user, 'Duplicate course');
 
     expect(duplicateCourse).toHaveBeenCalledTimes(1);
   });

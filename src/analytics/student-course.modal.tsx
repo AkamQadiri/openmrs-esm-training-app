@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, DataTableSkeleton, ModalBody, ModalFooter, ModalHeader, Tag } from '@carbon/react';
 import { ErrorState, showSnackbar } from '@openmrs/esm-framework';
@@ -60,6 +60,24 @@ const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, student
   };
 
   const [pendingReset, setPendingReset] = useState<PendingReset>(null);
+  // The Reset button that a cancelled confirmation goes back to: 'course' or a module uuid. The buttons are not shown
+  // while the confirmation is, so each one takes the focus when it shows again. A button that does not show right away,
+  // such as while the records load, does not take it later: refs are set before effects run.
+  const cancelledReset = useRef<string>(null);
+  useEffect(() => {
+    cancelledReset.current = null;
+  }, [pendingReset]);
+  const focusIfCancelled = (key: string) => (button: HTMLButtonElement | null) => {
+    if (button && cancelledReset.current === key) {
+      cancelledReset.current = null;
+      button.focus();
+    }
+  };
+
+  const cancelReset = () => {
+    cancelledReset.current = pendingReset === 'course' ? 'course' : pendingReset.module.uuid;
+    setPendingReset(null);
+  };
 
   const confirmReset = () => {
     setPendingReset(null);
@@ -153,6 +171,7 @@ const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, student
         ),
         action: progress && (
           <Button
+            ref={focusIfCancelled(module.uuid)}
             kind="ghost"
             size="sm"
             disabled={isWorking}
@@ -173,7 +192,7 @@ const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, student
       {pendingReset ? (
         <ModalFooter>
           {/* Cancel takes the focus, as it is the safer choice. */}
-          <Button kind="secondary" onClick={() => setPendingReset(null)} autoFocus>
+          <Button kind="secondary" onClick={cancelReset} autoFocus>
             {t('cancel', 'Cancel')}
           </Button>
           <Button kind="danger" onClick={confirmReset}>
@@ -201,7 +220,12 @@ const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, student
             </Button>
           )}
           {canManageCourses && (
-            <Button kind="danger--ghost" disabled={isWorking} onClick={() => setPendingReset('course')}>
+            <Button
+              ref={focusIfCancelled('course')}
+              kind="danger--ghost"
+              disabled={isWorking}
+              onClick={() => setPendingReset('course')}
+            >
               {t('resetCourse', 'Reset course')}
             </Button>
           )}

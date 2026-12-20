@@ -98,6 +98,19 @@ describe('StudentCourseModal', () => {
 
     expect(resetEnrollment).not.toHaveBeenCalled();
     expect(screen.getByText('Completed')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reset course' })).toHaveFocus();
+  });
+
+  it('gives the focus back to the Reset button of the module whose reset the manager cancels', async () => {
+    const user = userEvent.setup();
+    showStudentCourse(['View Training Analytics', 'Manage Training Courses']);
+
+    const resetButtons = screen.getAllByRole('button', { name: 'Reset' });
+    await user.click(resetButtons[resetButtons.length - 1]);
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    const resetButtonsAgain = screen.getAllByRole('button', { name: 'Reset' });
+    expect(resetButtonsAgain[resetButtonsAgain.length - 1]).toHaveFocus();
   });
 
   it('hides the button to remove the assignment once it is removed', async () => {

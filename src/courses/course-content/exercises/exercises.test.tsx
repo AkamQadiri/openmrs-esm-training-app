@@ -396,4 +396,19 @@ describe('the concept and form exercises', () => {
     expect(formBuilder).toHaveAttribute('href', expect.stringMatching(/\/form-builder\/new$/));
     expect(formBuilder).toHaveAttribute('target', '_blank');
   });
+  it('ask a user without a username, such as the admin account, to add their system ID to the names', () => {
+    vi.mocked(useSession).mockReturnValue({ user: { username: '', systemId: 'admin' } } as ReturnType<
+      typeof useSession
+    >);
+    render(
+      <ConceptCreation
+        content={{ requirements: { name: { primary: { en: 'Weight' } } } } as ConceptCreationContent}
+        onResponseChange={vi.fn()}
+      />,
+    );
+    render(<FormCreation content={formContent} onResponseChange={vi.fn()} />);
+
+    expect(screen.getByText('Weight - admin')).toBeInTheDocument();
+    expect(screen.getByText('Intake - admin')).toBeInTheDocument();
+  });
 });

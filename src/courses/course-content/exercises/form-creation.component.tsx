@@ -4,7 +4,7 @@ import { Accordion, AccordionItem, Button, Link } from '@carbon/react';
 import { useSession } from '@openmrs/esm-framework';
 import { type FormCreationContent, type FormCreationResponse, type LocalizedText } from '../../../types';
 import { useContentLanguage } from '../../../utils/content-language';
-import { getLocalizedText } from '../../../utils/helpers';
+import { getLocalizedText, withUsername } from '../../../utils/helpers';
 import RequirementField from './requirement-field.component';
 import UuidInput from './uuid-input.component';
 import requirementStyles from './requirements.scss';
@@ -37,11 +37,7 @@ const FormCreation: React.FC<FormCreationProps> = ({
       <h2>{t('requirements', 'Requirements')}</h2>
 
       <dl className={requirementStyles.requirementsList}>
-        {/* The username keeps each student's form name unique. */}
-        <RequirementField
-          label={t('name', 'Name')}
-          value={`${localize(requirements.name)} - ${session?.user.username}`}
-        />
+        <RequirementField label={t('name', 'Name')} value={withUsername(localize(requirements.name), session?.user)} />
         <RequirementField label={t('description', 'Description')} value={localize(requirements.description)} />
         <RequirementField label={t('version', 'Version')} value={requirements.version} />
         <RequirementField

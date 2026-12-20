@@ -91,6 +91,15 @@ export function formatFileSize(bytes: number): string {
   }).format(bytes / 1000 ** index);
 }
 
+/**
+ * Adds the student's username to the name of something they create, as the server expects, so that several students
+ * can do the same task on one server. A user without a username, such as the admin account, signs in with the system
+ * ID, so that one stands in.
+ */
+export function withUsername(name: string, user: { username: string; systemId: string } | undefined): string {
+  return `${name} - ${user?.username?.trim() ? user.username : user?.systemId}`;
+}
+
 /** The address of a lesson's media file: an uploaded file by its uuid, or else an external URL. */
 export function getMediaUrl({ uuid, url }: { uuid?: string; url?: string }) {
   return uuid ? `${window.openmrsBase}${restBaseUrl}/training/media/${uuid}` : url;

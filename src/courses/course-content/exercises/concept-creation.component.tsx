@@ -5,7 +5,7 @@ import { useSession } from '@openmrs/esm-framework';
 import { type ConceptCreationContent, type ConceptCreationResponse, type LocalizedText } from '../../../types';
 import { useContentLanguage } from '../../../utils/content-language';
 import { useNumericLimits } from '../../../utils/exercise-types';
-import { getLocalizedText } from '../../../utils/helpers';
+import { getLocalizedText, withUsername } from '../../../utils/helpers';
 import RequirementField from './requirement-field.component';
 import UuidInput from './uuid-input.component';
 import styles from './requirements.scss';
@@ -40,10 +40,9 @@ const ConceptCreation: React.FC<ConceptCreationProps> = ({
 
       <dl className={styles.requirementsList}>
         {requirements.name?.primary && (
-          // The username keeps each student's concept name unique.
           <RequirementField
             label={t('fullySpecifiedName', 'Fully specified name')}
-            value={`${localize(requirements.name.primary)} - ${session?.user.username}`}
+            value={withUsername(localize(requirements.name.primary), session?.user)}
           />
         )}
 

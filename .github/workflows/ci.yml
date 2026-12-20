@@ -29,7 +29,7 @@ jobs:
   build:
     uses: openmrs/openmrs-contrib-gha-workflows/.github/workflows/build-frontend-module.yml@main
     with:
-      node_version: '26'
+      pre_verify_command: yarn check-translations
 
   release:
     needs: build
@@ -39,7 +39,6 @@ jobs:
       id-token: write
     uses: openmrs/openmrs-contrib-gha-workflows/.github/workflows/release-frontend-module.yml@main
     with:
-      node_version: '26'
       release_type: ${{ inputs.release_type }}
       release_version: ${{ inputs.custom_version }}
       publish_only: ${{ inputs.publish_only || false }}

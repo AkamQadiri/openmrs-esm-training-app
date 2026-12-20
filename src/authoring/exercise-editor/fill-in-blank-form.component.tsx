@@ -10,9 +10,20 @@ import { type ExerciseTypeFormProps } from './exercise-content';
 type Answers = { correctAnswers: Record<string, string> };
 type FillInBlankFormProps = ExerciseTypeFormProps<FillInBlankContent, Answers>;
 
-/** The blank ids in the English text, which marks each blank as {1}, {2} and so on. */
-function getBlankIds(content: FillInBlankContent) {
-  return [...new Set([...(content.text?.en ?? '').matchAll(blankPattern)].map((match) => match[1]))];
+/** The blank ids in a text, which marks each blank as {1}, {2} and so on; the English text by default. */
+function getBlankIds(content: FillInBlankContent, language = 'en') {
+  return [...new Set([...(content.text?.[language] ?? '').matchAll(blankPattern)].map((match) => match[1]))];
+}
+
+/**
+ * The languages whose text has other blanks than the English text, where students could not fill them in as the
+ * answer expects.
+ */
+export function getTranslationsWithOtherBlanks(content: FillInBlankContent) {
+  const blanks = getBlankIds(content).sort().join();
+  return Object.keys(content.text ?? {}).filter(
+    (language) => language !== 'en' && getBlankIds(content, language).sort().join() !== blanks,
+  );
 }
 
 /** Whether every blank in the text has an answer. A blank without one is not graded, so any answer would pass. */
@@ -103,14 +114,18 @@ const FillInBlankForm: React.FC<FillInBlankFormProps> = ({ id, content, validati
           onChange={(event) => update(content, { ...validation.correctAnswers, [blank]: event.target.value })}
         >
           <SelectItem value="" text={t('chooseOption', 'Choose an option')} disabled />
-          {/* Students can put an option in one blank only, so an option another blank has is not offered. */}
+          {/* Students can put an option in one blank only, so an option another blank has is not offered. Answers are
+              compared without case and surrounding spaces, as the server does. */}
           {optionTexts.map((text) => (
             <SelectItem
               key={text}
               value={text}
               text={text}
               disabled={Object.entries(validation.correctAnswers).some(
-                ([otherBlank, answer]) => otherBlank !== blank && blankIds.includes(otherBlank) && answer === text,
+                ([otherBlank, answer]) =>
+                  otherBlank !== blank &&
+                  blankIds.includes(otherBlank) &&
+                  answer.trim().toLowerCase() === text.trim().toLowerCase(),
               )}
             />
           ))}

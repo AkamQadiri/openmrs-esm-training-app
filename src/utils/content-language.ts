@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { getLocale } from '@openmrs/esm-framework';
 
 const ContentLanguageContext = createContext<string | undefined>(undefined);
 
@@ -17,9 +18,9 @@ export function useContentLanguage() {
 
 /** Names languages in the user's language, such as "French" for "fr", or gives the code of one without a name. */
 export function useLanguageName(): (code: string) => string {
-  const { i18n } = useTranslation();
+  const locale = getLocale();
   return useMemo(() => {
-    const names = new Intl.DisplayNames([i18n.language], { type: 'language' });
+    const names = new Intl.DisplayNames(locale, { type: 'language' });
     return (code: string) => names.of(code) ?? code;
-  }, [i18n.language]);
+  }, [locale]);
 }

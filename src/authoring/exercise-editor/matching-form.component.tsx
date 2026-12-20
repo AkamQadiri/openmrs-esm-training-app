@@ -14,6 +14,14 @@ type MatchingFormProps = ExerciseTypeFormProps<MatchingContent, Matches>;
 /** Right items have letter ids, so there can be 26 of them at most. */
 const MAX_RIGHT_ITEMS = 26;
 
+/** Whether every item on the left has a match, which the student must give. */
+export function hasMatchForEveryLeftItem(
+  content: MatchingContent,
+  { correctMatches }: { correctMatches: Record<string, string> },
+) {
+  return content.leftItems.every((item) => correctMatches[item.id]);
+}
+
 /** Each item on the left is matched to an item on the right; a right item can match several or none. */
 const MatchingForm: React.FC<MatchingFormProps> = ({ id, content, validation, onChange }) => {
   const { t } = useTranslation();

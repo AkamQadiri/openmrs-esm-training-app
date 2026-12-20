@@ -101,7 +101,7 @@ const CourseCatalog: React.FC = () => {
   const [courseFilter, setCourseFilter] = useState('');
   const [progressFilter, setProgressFilter] = useState<ProgressFilter>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
-  const [sort, setSort] = useState<CourseSort>('oldest');
+  const [sort, setSort] = useState<CourseSort>('name');
   const { canManageCourses } = useTrainingAccess();
   const isPhone = useLayoutType() === 'phone';
   const debouncedCourseFilter = useDebounce(courseFilter, 500);
@@ -118,9 +118,9 @@ const CourseCatalog: React.FC = () => {
     sort,
   });
   const sortLabels: Record<CourseSort, string> = {
-    oldest: t('oldestFirst', 'Oldest first'),
-    newest: t('newestFirst', 'Newest first'),
     name: t('byName', 'Name'),
+    newest: t('newestFirst', 'Newest first'),
+    oldest: t('oldestFirst', 'Oldest first'),
   };
   const progressLabels: Record<ProgressFilter, string> = {
     all: t('all', 'All'),

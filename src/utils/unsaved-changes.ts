@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { showModal } from '@openmrs/esm-framework';
+import { openModal } from './modal';
 
 type BeforeRoutingEvent = CustomEvent<{
   oldUrl: string;
@@ -19,7 +19,7 @@ export interface LeavePrompt {
 /** Asks the user whether to discard their changes, and gives true if they choose to. */
 export function confirmDiscard(prompt: LeavePrompt) {
   return new Promise<boolean>((resolve) => {
-    showModal('training-unsaved-changes-modal', { size: 'sm', ...prompt, onDiscard: () => resolve(true) }, () =>
+    openModal('training-unsaved-changes-modal', { size: 'sm', ...prompt, onDiscard: () => resolve(true) }, () =>
       resolve(false),
     );
   });

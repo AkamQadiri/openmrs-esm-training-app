@@ -34,6 +34,12 @@
   color: $text-02;
 }
 
+.scoringNote {
+  @include type.type-style('body-compact-01');
+  margin-top: layout.$spacing-03;
+  color: $text-02;
+}
+
 .details {
   display: flex;
   flex-wrap: wrap;

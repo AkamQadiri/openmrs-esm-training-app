@@ -5,15 +5,28 @@ import { ArrowRightIcon, navigate } from '@openmrs/esm-framework';
 import { SectionCard } from '../components';
 import styles from './continue-learning.scss';
 
-/** Points a student who is enrolled in no course to the catalog, in the place of the course to continue. */
-const StartLearning: React.FC = () => {
+interface StartLearningProps {
+  /** Whether the student completed every course they are enrolled in, rather than being enrolled in none. */
+  allCompleted?: boolean;
+}
+
+/** Points a student who has no course in progress to the catalog, in the place of the course to continue. */
+const StartLearning: React.FC<StartLearningProps> = ({ allCompleted = false }) => {
   const { t } = useTranslation();
 
   return (
     <SectionCard title={t('startLearning', 'Start learning')} padded>
       <div className={styles.course}>
-        <h5>{t('noCoursesYet', 'You are not enrolled in a course yet')}</h5>
-        <p>{t('browseCoursesExplanation', 'Find a course in the catalog and enroll in it.')}</p>
+        <h5>
+          {allCompleted
+            ? t('allCoursesCompleted', 'You have completed all your courses')
+            : t('noCoursesYet', 'You are not enrolled in a course yet')}
+        </h5>
+        <p>
+          {allCompleted
+            ? t('findAnotherCourse', 'Find another course in the catalog.')
+            : t('browseCoursesExplanation', 'Find a course in the catalog and enroll in it.')}
+        </p>
         <Button
           className={styles.continueButton}
           kind="primary"

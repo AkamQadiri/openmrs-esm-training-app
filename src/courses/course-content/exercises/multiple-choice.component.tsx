@@ -42,27 +42,24 @@ const MultipleChoice: React.FC<MultipleChoiceProps> = ({
   };
 
   return (
-    <>
-      <h2>{getLocalizedText(language, content.question)}</h2>
-
-      <RadioButtonGroup
-        legendText={t('selectAnAnswer', 'Select an answer')}
-        name="multiple-choice-options"
-        valueSelected={selectedOption}
-        onChange={handleChange}
-        orientation="vertical"
-        readOnly={readOnly}
-      >
-        {content.options.map((option) => (
-          <RadioButton
-            key={option.id}
-            id={`option-${option.id}`}
-            labelText={getLocalizedText(language, option.text)}
-            value={option.id}
-          />
-        ))}
-      </RadioButtonGroup>
-    </>
+    <RadioButtonGroup
+      // The question names the group, so a screen reader reads it with each option.
+      legendText={<h2>{getLocalizedText(language, content.question)}</h2>}
+      name="multiple-choice-options"
+      valueSelected={selectedOption}
+      onChange={handleChange}
+      orientation="vertical"
+      readOnly={readOnly}
+    >
+      {content.options.map((option) => (
+        <RadioButton
+          key={option.id}
+          id={`option-${option.id}`}
+          labelText={getLocalizedText(language, option.text)}
+          value={option.id}
+        />
+      ))}
+    </RadioButtonGroup>
   );
 };
 

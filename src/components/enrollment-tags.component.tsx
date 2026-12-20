@@ -11,13 +11,17 @@ interface EnrollmentTagsProps {
     dateDue?: string | number;
     dateCompleted?: string | number;
     test?: boolean;
+    passed?: boolean | null;
   };
 }
 
-/** Whether a course was assigned to the student and when it is due, and whether the enrollment is a test. */
+/**
+ * Whether a course was assigned to the student and when it is due, whether the enrollment is a test, and whether the
+ * student completed the course below its pass mark.
+ */
 const EnrollmentTags: React.FC<EnrollmentTagsProps> = ({ enrollment }) => {
   const { t } = useTranslation();
-  const { assigned, dateDue, dateCompleted, test } = enrollment;
+  const { assigned, dateDue, dateCompleted, test, passed } = enrollment;
 
   return (
     <>
@@ -27,6 +31,11 @@ const EnrollmentTags: React.FC<EnrollmentTagsProps> = ({ enrollment }) => {
         </Tag>
       )}
       {assigned && dateCompleted == null && <AssignmentTag dateDue={dateDue} />}
+      {passed === false && (
+        <Tag type="red" size="sm">
+          {t('notPassed', 'Not passed')}
+        </Tag>
+      )}
     </>
   );
 };

@@ -13,7 +13,7 @@ import {
 import { fetchAllCourseStudents, useCourseStudents } from '../resources/analytics.resource';
 import { type User } from '../types';
 import { downloadCSV, toCSVDate, toCSVFileName } from '../utils/csv';
-import { formatOptionalDate, formatPassed, formatScore, getErrorMessage, getFinalScore } from '../utils/helpers';
+import { formatOptionalDate, formatPassed, formatScore, getErrorMessage } from '../utils/helpers';
 import StudentLink from './student-link.component';
 import styles from './course-students.scss';
 
@@ -84,7 +84,7 @@ const ExportStudentsButton: React.FC<{ courseUuid: string; courseName: string }>
           toCSVDate(student.dateEnrolled),
           toCSVDate(student.dateLastAccessed),
           toCSVDate(student.dateCompleted),
-          getFinalScore(student) ?? '',
+          student.score ?? '',
           formatPassed(t, student.passed) ?? '',
           student.assigned ? t('yes', 'Yes') : t('no', 'No'),
           toCSVDate(student.dateDue),
@@ -181,7 +181,7 @@ const StudentsTable: React.FC<StudentsTableProps> = ({
     ),
     username: student.user.display,
     progress: <CourseProgress enrollment={student} />,
-    score: formatScore(getFinalScore(student)),
+    score: formatScore(student.score),
     passed: formatPassed(t, student.passed) ?? '-',
     dateEnrolled: formatOptionalDate(student.dateEnrolled),
     dateLastAccessed: formatOptionalDate(student.dateLastAccessed),

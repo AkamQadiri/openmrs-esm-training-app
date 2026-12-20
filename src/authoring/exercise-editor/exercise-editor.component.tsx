@@ -2,11 +2,18 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Checkbox, InlineLoading, InlineNotification, NumberInput, Select, SelectItem } from '@carbon/react';
-import { ErrorState, navigate, showSnackbar } from '@openmrs/esm-framework';
+import { ErrorState, getLocale, navigate, showSnackbar } from '@openmrs/esm-framework';
 import { SectionCard } from '../../components';
 import { ExercisePreview } from '../../courses/course-content/exercises/exercise-viewer.component';
-import { type Exercise, type ExerciseType, type FillInBlankContent, type FormCreationContent } from '../../types';
+import {
+  type Exercise,
+  type ExerciseType,
+  type FillInBlankContent,
+  type FormCreationContent,
+  type MatchingContent,
+} from '../../types';
 import { showConfirmModal } from '../../utils/confirm';
+import { useLanguageName } from '../../utils/content-language';
 import { useExerciseTypeLabels } from '../../utils/exercise-types';
 import { getErrorMessage, getLocalizedText } from '../../utils/helpers';
 import { useUnsavedChangesPrompt } from '../../utils/unsaved-changes';
@@ -23,9 +30,13 @@ import EditorPage from '../editor-page.component';
 import LocalizedTextInput from '../localized-text-input.component';
 import ConceptCreationForm from './concept-creation-form.component';
 import { createExerciseContent } from './exercise-content';
-import FillInBlankForm, { hasAnswerForEveryBlank, withAnswersForBlanks } from './fill-in-blank-form.component';
+import FillInBlankForm, {
+  getTranslationsWithOtherBlanks,
+  hasAnswerForEveryBlank,
+  withAnswersForBlanks,
+} from './fill-in-blank-form.component';
 import FormCreationForm, { hasEncounterTypeAndDescription } from './form-creation-form.component';
-import MatchingForm from './matching-form.component';
+import MatchingForm, { hasMatchForEveryLeftItem } from './matching-form.component';
 import MultipleChoiceForm from './multiple-choice-form.component';
 import OrderingForm, { withItemsInAnswerOrder } from './ordering-form.component';
 import TrueFalseForm from './true-false-form.component';
@@ -68,6 +79,7 @@ interface ExerciseEditorFormProps {
 
 const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, modules, exercise, onSaved }) => {
   const { t } = useTranslation();
+  const languageName = useLanguageName();
   const exerciseTypeLabels = useExerciseTypeLabels();
   const [draft, setDraft] = useState<EditableExercise>(() =>
     exercise
@@ -94,6 +106,21 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
       !hasAnswerForEveryBlank(draft.content as FillInBlankContent, draft.validation as never)
     ) {
       return t('chooseAnswerForEveryBlank', 'Choose the correct answer for every blank.');
+    }
+    if (draft.exerciseType === 'FILL_IN_BLANK') {
+      const languages = getTranslationsWithOtherBlanks(draft.content as FillInBlankContent);
+      if (languages.length > 0) {
+        return t('translationBlanksDiffer', 'Use the blanks of the English text in each translation: {{languages}}.', {
+          languages: new Intl.ListFormat(getLocale()).format(languages.map(languageName)),
+          interpolation: { escapeValue: false },
+        });
+      }
+    }
+    if (
+      draft.exerciseType === 'MATCHING' &&
+      !hasMatchForEveryLeftItem(draft.content as MatchingContent, draft.validation as never)
+    ) {
+      return t('chooseMatchForEveryItem', 'Choose the match of every item on the left.');
     }
     if (
       draft.exerciseType === 'FORM_CREATION' &&

@@ -104,6 +104,24 @@ describe('Dashboard', () => {
 
     expect(navigate).toHaveBeenCalledWith({ to: expect.stringContaining('/training/courses') });
   });
+
+  it('points a student who completed all their courses to the catalog', () => {
+    vi.mocked(useUserAnalytics).mockReturnValue({
+      userAnalytics: {
+        totalCoursesEnrolled: 1,
+        coursesCompleted: 1,
+        coursesInProgress: 0,
+        courseDetails: [courseDetails[0]],
+      },
+      isLoading: false,
+    } as ReturnType<typeof useUserAnalytics>);
+    vi.mocked(useCourseStructure).mockReturnValue({ isLoading: false } as ReturnType<typeof useCourseStructure>);
+    vi.mocked(useEnrollment).mockReturnValue({ isLoading: false } as ReturnType<typeof useEnrollment>);
+    render(<Dashboard />);
+
+    expect(screen.getByRole('heading', { name: 'You have completed all your courses' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Browse courses/ })).toBeInTheDocument();
+  });
 });
 
 describe('getCoursesInProgress', () => {

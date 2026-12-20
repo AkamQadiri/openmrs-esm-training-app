@@ -237,6 +237,19 @@ describe('Ordering', () => {
     expect(screen.getAllByRole('button', { name: 'Move {{item}} up' })[0]).toBeDisabled();
     expect(screen.getAllByRole('button', { name: 'Move {{item}} down' })[2]).toBeDisabled();
   });
+
+  it('keeps the focus on the moved item, on its other button once it reaches the end', async () => {
+    const user = userEvent.setup();
+    render(
+      <Ordering content={orderingContent} initialResponse={{ order: ['1', '2', '3'] }} onResponseChange={vi.fn()} />,
+    );
+
+    await user.click(screen.getAllByRole('button', { name: 'Move {{item}} down' })[0]);
+    expect(screen.getAllByRole('button', { name: 'Move {{item}} down' })[1]).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(screen.getAllByRole('button', { name: 'Move {{item}} up' })[2]).toHaveFocus();
+    expect(screen.getByText('{{item}} moved to position {{position}} of {{total}}')).toBeInTheDocument();
+  });
 });
 
 describe('Matching', () => {
@@ -263,6 +276,28 @@ describe('Matching', () => {
 
     const leftColumn = screen.getAllByRole('list')[0];
     expect(within(leftColumn).getAllByRole('button', { name: /Matched with/ })).toHaveLength(3);
+  });
+
+  it('takes a keyboard user to the right items after a left one, and on to the next left item', async () => {
+    const user = userEvent.setup();
+    const onResponseChange = vi.fn();
+    render(<Matching content={matchingContent} onResponseChange={onResponseChange} />);
+    const [leftColumn, rightColumn] = screen.getAllByRole('list');
+    const rightButtons = within(rightColumn).getAllByRole('button');
+    expect(rightButtons[0]).toHaveAttribute('aria-disabled', 'true');
+    expect(rightButtons[0]).toBeEnabled();
+
+    await user.click(within(leftColumn).getAllByRole('button')[0]);
+    expect(rightButtons[0]).toHaveFocus();
+    await user.keyboard('{Enter}');
+
+    expect(within(leftColumn).getAllByRole('button')[1]).toHaveFocus();
+    expect(rightButtons[0]).toHaveAttribute('aria-disabled', 'true');
+    // A right item can match more than one left item.
+    await user.click(within(leftColumn).getAllByRole('button')[1]);
+    expect(rightButtons[1]).toHaveFocus();
+    await user.click(rightButtons[0]);
+    expect(within(leftColumn).getAllByRole('button', { name: /Matched with/ })).toHaveLength(2);
   });
 });
 

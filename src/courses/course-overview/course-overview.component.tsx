@@ -19,10 +19,13 @@ import { resetEnrollment, useEnrollment } from '../../resources/enrollment.resou
 import { useExerciseTypeLabels } from '../../utils/exercise-types';
 import {
   canOpenModule,
+  countsTowardScore,
+  formatPercentage,
   getCourseActionLabel,
   getErrorMessage,
   getModuleUrl,
   getResumeModule,
+  hasPartialEstimate,
   isNotFoundError,
 } from '../../utils/helpers';
 import { showConfirmModal } from '../../utils/confirm';
@@ -49,9 +52,11 @@ const CourseOverview: React.FC = () => {
     error: enrollmentError,
   } = useEnrollment(courseUuid);
   // Only a completed course can have feedback.
-  const { feedback, isLoading: isLoadingFeedback } = useCourseFeedback(
-    enrollment?.dateCompleted ? enrollment.uuid : undefined,
-  );
+  const {
+    feedback,
+    isLoading: isLoadingFeedback,
+    mutate: mutateFeedback,
+  } = useCourseFeedback(enrollment?.dateCompleted ? enrollment.uuid : undefined);
   const error = courseError ?? enrollmentError;
   const exerciseTypeLabels = useExerciseTypeLabels();
   const { canManageCourses } = useTrainingAccess();
@@ -90,6 +95,31 @@ const CourseOverview: React.FC = () => {
     : null;
   const upNextModule = enrollment?.dateCompleted == null ? resumeModule : null;
 
+  // What the score counts and what passing takes, until the course is completed, and then the score it was completed
+  // with.
+  let scoringNote: string | null = null;
+  if (enrollment?.dateCompleted) {
+    if (enrollment.score != null) {
+      scoringNote =
+        enrollment.passMark != null
+          ? t('yourScoreAndPassMark', 'Your score is {{score}}, and the pass mark was {{passMark}}.', {
+              score: formatPercentage(enrollment.score),
+              passMark: formatPercentage(enrollment.passMark),
+            })
+          : t('yourScore', 'Your score is {{score}}.', { score: formatPercentage(enrollment.score) });
+    }
+  } else if (modules.some((module) => countsTowardScore(modules, module))) {
+    const firstAnswerNote = modules.some((module) => module.required)
+      ? t('firstAnswerToRequiredCounts', 'Your first answer to each required exercise counts toward your score.')
+      : t('firstAnswerToEachCounts', 'Your first answer to each exercise counts toward your score.');
+    scoringNote =
+      courseStructure.passMark != null
+        ? `${t('passMarkNote', 'You need a score of {{passMark}} to pass.', {
+            passMark: formatPercentage(courseStructure.passMark),
+          })} ${firstAnswerNote}`
+        : firstAnswerNote;
+  }
+
   const handleContinueCourse = () => {
     navigate({ to: getModuleUrl(courseUuid, resumeModule) });
   };
@@ -102,7 +132,8 @@ const CourseOverview: React.FC = () => {
       onConfirm: async () => {
         try {
           await resetEnrollment(enrollment.uuid);
-          await mutateEnrollment();
+          // The reset voids the feedback, which the completion page would otherwise show from the cache.
+          await Promise.all([mutateEnrollment(), mutateFeedback()]);
         } catch (resetError) {
           showSnackbar({
             kind: 'error',
@@ -120,10 +151,16 @@ const CourseOverview: React.FC = () => {
         <h1>{courseStructure.name}</h1>
         <p className={styles.description}>{courseStructure.description}</p>
         <div className={styles.details}>
-          {courseStructure.estimatedMinutes > 0 && <DurationDisplay minutes={courseStructure.estimatedMinutes} />}
+          {courseStructure.estimatedMinutes > 0 && (
+            <DurationDisplay
+              minutes={courseStructure.estimatedMinutes}
+              partial={hasPartialEstimate(courseStructure.modules)}
+            />
+          )}
           <CourseStatusTag course={courseStructure} />
           {enrollment && <EnrollmentTags enrollment={enrollment} />}
         </div>
+        {scoringNote && <p className={styles.scoringNote}>{scoringNote}</p>}
         <div className={styles.headerAction}>
           <CourseProgress enrollment={enrollment} />
           {enrollment ? (

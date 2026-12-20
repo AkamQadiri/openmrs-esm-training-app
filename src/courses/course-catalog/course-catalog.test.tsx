@@ -102,10 +102,10 @@ describe('CourseCatalog', () => {
     const user = userEvent.setup();
     vi.mocked(userHasAccess).mockReturnValue(true);
     showCatalog();
-    expect(useCourses).toHaveBeenLastCalledWith('', { publishedOnly: false, includeRetired: false, sort: 'oldest' });
+    expect(useCourses).toHaveBeenLastCalledWith('', { publishedOnly: false, includeRetired: false, sort: 'name' });
 
     await user.click(screen.getByRole('tab', { name: 'Retired' }));
-    expect(useCourses).toHaveBeenLastCalledWith('', { publishedOnly: false, includeRetired: true, sort: 'oldest' });
+    expect(useCourses).toHaveBeenLastCalledWith('', { publishedOnly: false, includeRetired: true, sort: 'name' });
   });
 
   it('sorts the courses on the server in the order the student picks', async () => {
@@ -113,8 +113,8 @@ describe('CourseCatalog', () => {
     showCatalog();
 
     await user.click(screen.getByRole('combobox', { name: /Sort by/ }));
-    await user.click(screen.getByRole('option', { name: 'Name' }));
+    await user.click(screen.getByRole('option', { name: 'Newest first' }));
 
-    expect(useCourses).toHaveBeenLastCalledWith('', { publishedOnly: true, includeRetired: false, sort: 'name' });
+    expect(useCourses).toHaveBeenLastCalledWith('', { publishedOnly: true, includeRetired: false, sort: 'newest' });
   });
 });

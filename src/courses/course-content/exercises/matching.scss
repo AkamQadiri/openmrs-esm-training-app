@@ -42,7 +42,7 @@
   border: 1px solid $color-gray-30;
   cursor: pointer;
 
-  &:hover:not(:disabled):not(.selected) {
+  &:hover:not(:disabled, [aria-disabled='true'], .selected) {
     background-color: $ui-01;
   }
 
@@ -62,12 +62,14 @@
     outline-offset: -2px;
   }
 
-  &:disabled {
+  &:disabled,
+  &[aria-disabled='true'] {
     cursor: not-allowed;
   }
 
   // Right items wait for a left item to be selected, and must stay readable meanwhile.
-  &:disabled:not(.matched) {
+  &:disabled:not(.matched),
+  &[aria-disabled='true']:not(.matched) {
     color: $text-02;
   }
 }

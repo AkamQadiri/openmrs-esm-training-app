@@ -45,7 +45,7 @@ describe('CourseCertificate', () => {
     mockCourse('2026-12-01T10:00:00.000+0000', { score: 90, passed: true });
     render(<CourseCertificate />);
 
-    expect(screen.getByText('on {{date}} with a score of {{score}}%')).toBeInTheDocument();
+    expect(screen.getByText('on {{date}} with a score of {{score}}')).toBeInTheDocument();
   });
 
   it('names the issuer that the configuration gives', () => {

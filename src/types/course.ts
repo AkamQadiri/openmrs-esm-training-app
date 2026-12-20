@@ -15,7 +15,7 @@ export interface Course {
   languages?: Array<string>;
   /** The score in percent a student needs to pass, if the course has one. */
   passMark?: number;
-  modules?: Array<Pick<CourseModule, 'uuid'>>;
+  modules?: Array<Pick<CourseModule, 'uuid' | 'lesson' | 'exercise'>>;
 }
 
 /** A course with its modules in order, holding only the fields the course structure request asks for. */

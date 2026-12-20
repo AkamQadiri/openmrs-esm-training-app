@@ -7,7 +7,6 @@ import {
   ArrowUpIcon,
   navigate,
   PenIcon,
-  showModal,
   showSnackbar,
   TrashCanIcon,
 } from '@openmrs/esm-framework';
@@ -15,6 +14,7 @@ import { ModuleTypeTag, SectionCard } from '../components';
 import { showConfirmModal } from '../utils/confirm';
 import { useExerciseTypeLabels } from '../utils/exercise-types';
 import { getErrorMessage } from '../utils/helpers';
+import { openModal } from '../utils/modal';
 import { type EditableModule, removeModule, updateModule } from './authoring.resource';
 import styles from './module-list.scss';
 
@@ -210,7 +210,7 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
           size="sm"
           renderIcon={AddIcon}
           onClick={() =>
-            showModal('training-add-existing-module-modal', { size: 'md', courseUuid, modules, onAdded: onChange })
+            openModal('training-add-existing-module-modal', { size: 'md', courseUuid, modules, onAdded: onChange })
           }
         >
           {t('addExisting', 'Add existing')}

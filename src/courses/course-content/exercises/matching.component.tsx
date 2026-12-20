@@ -97,18 +97,31 @@ const Matching: React.FC<MatchingProps> = ({ content, onResponseChange, initialR
     reportMatches(newMatches);
   };
 
+  // A keyboard user is taken to where the next step is: from a selected left item to the first right item still free
+  // (a right item can match several left items, or none), and from a match to the next left item still unmatched.
   const handleLeftClick = (itemId: string) => {
     if (matches[itemId]) {
       const remainingMatches = { ...matches };
       delete remainingMatches[itemId];
       updateMatches(remainingMatches);
+    } else if (selectedLeft === itemId) {
+      setSelectedLeft(null);
     } else {
-      setSelectedLeft(selectedLeft === itemId ? null : itemId);
+      setSelectedLeft(itemId);
+      const matchedIds = Object.values(matches);
+      const firstFree = rightItems.find((item) => !matchedIds.includes(item.id)) ?? rightItems[0];
+      rightRefs.current[firstFree?.id]?.focus();
     }
   };
 
   const handleRightClick = (itemId: string) => {
-    updateMatches({ ...matches, [selectedLeft]: itemId });
+    if (!selectedLeft) {
+      return;
+    }
+    const newMatches = { ...matches, [selectedLeft]: itemId };
+    updateMatches(newMatches);
+    const nextLeft = content.leftItems.find((item) => !newMatches[item.id]);
+    leftRefs.current[(nextLeft ?? content.leftItems.find((item) => item.id === selectedLeft)).id]?.focus();
   };
 
   return (
@@ -117,7 +130,7 @@ const Matching: React.FC<MatchingProps> = ({ content, onResponseChange, initialR
         <p className={styles.howTo}>
           {t(
             'matchingHowTo',
-            'Select an item on the left, then its match on the right. Select a matched item on the left to undo the match.',
+            'Select an item on the left, then its match on the right. An item on the right can match more than one item on the left, or none. Select a matched item on the left to undo the match.',
           )}
         </p>
       )}
@@ -184,7 +197,9 @@ const Matching: React.FC<MatchingProps> = ({ content, onResponseChange, initialR
                 <button
                   ref={(element) => (rightRefs.current[item.id] = element)}
                   onClick={() => handleRightClick(item.id)}
-                  disabled={readOnly || !selectedLeft || isMatched}
+                  disabled={readOnly}
+                  // Still in the tab order while no left item is selected, so the student can read the matches first.
+                  aria-disabled={!readOnly && !selectedLeft}
                   type="button"
                   className={classNames(styles.matchButton, { [styles.matched]: isMatched })}
                 >

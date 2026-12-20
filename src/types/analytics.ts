@@ -73,7 +73,7 @@ export interface CourseStudent {
 }
 
 /** Where a student is in a course, as the report of assigned training filters by it. */
-export type EnrollmentStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED' | 'OVERDUE';
+export type EnrollmentStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED' | 'NOT_PASSED' | 'OVERDUE';
 
 export interface AssignedEnrollment extends CourseStudent {
   course: { uuid: string; display: string };
@@ -103,4 +103,5 @@ export interface CourseDetail {
   dateDue?: number;
   test: boolean;
   score?: number | null;
+  passed?: boolean | null;
 }

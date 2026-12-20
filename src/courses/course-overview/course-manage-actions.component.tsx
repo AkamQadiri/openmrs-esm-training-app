@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, MenuButton, MenuItem } from '@carbon/react';
-import { navigate, PenIcon, showModal, showSnackbar, UserFollowIcon } from '@openmrs/esm-framework';
+import { navigate, PenIcon, showSnackbar, UserFollowIcon } from '@openmrs/esm-framework';
 import {
   duplicateCourse,
   getCourseArchiveUrl,
@@ -12,6 +12,7 @@ import {
 import { type CourseStructure } from '../../types';
 import { showConfirmModal } from '../../utils/confirm';
 import { getErrorMessage } from '../../utils/helpers';
+import { openModal } from '../../utils/modal';
 import { useTrainingAccess } from '../../utils/training-access';
 
 interface CourseManageActionsProps {
@@ -110,7 +111,7 @@ const CourseManageActions: React.FC<CourseManageActionsProps> = ({ courseUuid, c
         <Button
           kind="ghost"
           renderIcon={(props) => <UserFollowIcon size={16} {...props} />}
-          onClick={() => showModal('training-assign-course-modal', { courseUuid, courseName: course.name })}
+          onClick={() => openModal('training-assign-course-modal', { courseUuid, courseName: course.name })}
         >
           {t('assignCourse', 'Assign course')}
         </Button>

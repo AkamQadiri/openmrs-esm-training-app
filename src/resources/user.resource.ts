@@ -60,9 +60,11 @@ export function useUserSearch(query: string) {
   return { users: data?.data.results ?? [], ...rest };
 }
 
+/**
+ * The roles a course can be assigned to, from the module, which lists them to course managers and analysts. Core's
+ * role resource needs the privilege to manage roles.
+ */
 export function useRoles() {
-  const { data, ...rest } = useOpenmrsFetchAll<{ uuid: string; display: string }>(
-    `${restBaseUrl}/role?v=custom:(uuid,display)`,
-  );
+  const { data, ...rest } = useOpenmrsFetchAll<{ uuid: string; display: string }>(`${restBaseUrl}/training/role`);
   return { roles: data ?? [], ...rest };
 }

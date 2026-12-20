@@ -109,4 +109,29 @@ describe('CourseContent', () => {
     expect(startModule).toHaveBeenCalledWith('enrollment-uuid', 'm1');
     expect(screen.queryByText('This module opens once you finish {{module}}.')).not.toBeInTheDocument();
   });
+
+  it('offers to try again when a module could not be opened, but not when it was refused', async () => {
+    const user = userEvent.setup();
+    vi.mocked(startModule).mockRejectedValueOnce(new Error('Failed to fetch'));
+    showContent('e0');
+    vi.mocked(startModule).mockRejectedValueOnce(new Error('Failed to fetch'));
+
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+    expect(startModule).toHaveBeenCalledTimes(2);
+
+    vi.mocked(startModule).mockRejectedValueOnce({
+      response: { status: 400 },
+      responseBody: { error: { message: 'Finish the module before it first' } },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByText('Finish the module before it first')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+
+  it('tells the student that the first answer to a required exercise counts toward the score', () => {
+    showContent('e0');
+
+    expect(screen.getByText('Your first answer counts toward your score.')).toBeInTheDocument();
+  });
 });

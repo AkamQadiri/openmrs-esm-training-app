@@ -7,7 +7,7 @@ import styles from './requirement-field.scss';
 interface RequirementFieldProps {
   label: string;
   value: string | number;
-  /** Whether to offer a button that copies the value, for values the student types into OpenMRS. */
+  /** Whether to offer a button that copies the value, for values the student types into OpenMRS, where it can. */
   copyable?: boolean;
   className?: string;
 }
@@ -21,7 +21,8 @@ const RequirementField: React.FC<RequirementFieldProps> = ({ label, value, copya
       <dt>{label}</dt>
       <dd>
         {value}
-        {copyable && (
+        {/* Browsers offer the clipboard only on HTTPS and localhost, so a server on plain HTTP gets no button. */}
+        {copyable && navigator.clipboard && (
           <CopyButton
             iconDescription={t('copyItem', 'Copy {{item}}', { item: label, interpolation: { escapeValue: false } })}
             feedback={t('copied', 'Copied to clipboard')}

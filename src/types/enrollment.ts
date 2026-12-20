@@ -11,9 +11,14 @@ export interface CourseEnrollment {
   dateDue?: string;
   /** Whether a course manager enrolled to try out an unpublished course, which analytics leave out. */
   test?: boolean;
-  /** The share in percent of the required exercises answered correctly, or null if the course needs none. */
+  /**
+   * The share in percent of the required exercises answered correctly at the first try, kept from when the student
+   * completed the course; null before then and if the course needs no exercises.
+   */
   score?: number | null;
-  /** Whether the student completed the course with a score that reaches its pass mark; null without a pass mark. */
+  /** The course's pass mark when the student completed it; null before then and without a pass mark. */
+  passMark?: number | null;
+  /** Whether the score reached the pass mark; null until the course is completed and without a pass mark. */
   passed?: boolean | null;
 }
 

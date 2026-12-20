@@ -22,23 +22,17 @@ import { useAllCourses } from '../resources/course.resource';
 import { useRoles } from '../resources/user.resource';
 import { type Course, type EnrollmentStatus, type User } from '../types';
 import { downloadCSV, toCSVDate, toCSVFileName } from '../utils/csv';
-import {
-  formatOptionalDate,
-  formatPassed,
-  formatScore,
-  getEnrollmentStatus,
-  getErrorMessage,
-  getFinalScore,
-} from '../utils/helpers';
+import { formatOptionalDate, formatPassed, formatScore, getEnrollmentStatus, getErrorMessage } from '../utils/helpers';
 import StudentLink from './student-link.component';
 import panelStyles from './analytics-panel.scss';
 import styles from './assigned-training-panel.scss';
 
-const statuses: Array<EnrollmentStatus> = ['OVERDUE', 'NOT_STARTED', 'IN_PROGRESS', 'COMPLETED'];
+const statuses: Array<EnrollmentStatus> = ['OVERDUE', 'NOT_STARTED', 'IN_PROGRESS', 'NOT_PASSED', 'COMPLETED'];
 const statusTagTypes: Record<EnrollmentStatus, 'red' | 'gray' | 'blue' | 'green'> = {
   OVERDUE: 'red',
   NOT_STARTED: 'gray',
   IN_PROGRESS: 'blue',
+  NOT_PASSED: 'red',
   COMPLETED: 'green',
 };
 
@@ -48,6 +42,7 @@ function useStatusLabels(): Record<EnrollmentStatus, string> {
     OVERDUE: t('overdue', 'Overdue'),
     NOT_STARTED: t('notStarted', 'Not started'),
     IN_PROGRESS: t('inProgress', 'In progress'),
+    NOT_PASSED: t('notPassed', 'Not passed'),
     COMPLETED: t('completed', 'Completed'),
   };
 }
@@ -169,7 +164,7 @@ const ExportButton: React.FC<{ filter: AssignedEnrollmentFilter }> = ({ filter }
           Math.round(enrollment.progressPercentage),
           toCSVDate(enrollment.dateDue),
           toCSVDate(enrollment.dateCompleted),
-          getFinalScore(enrollment) ?? '',
+          enrollment.score ?? '',
           formatPassed(t, enrollment.passed) ?? '',
         ]),
       ]);
@@ -258,7 +253,7 @@ const AssignedEnrollmentsTable: React.FC<AssignedEnrollmentsTableProps> = ({
       progress: <CourseProgress enrollment={enrollment} />,
       dateDue: formatOptionalDate(enrollment.dateDue),
       dateCompleted: formatOptionalDate(enrollment.dateCompleted),
-      score: formatScore(getFinalScore(enrollment)),
+      score: formatScore(enrollment.score),
       passed: formatPassed(t, enrollment.passed) ?? '-',
     };
   });

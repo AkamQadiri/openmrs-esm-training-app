@@ -1,5 +1,5 @@
-import { showModal } from '@openmrs/esm-framework';
 import { type ConfirmModalProps } from '../components/confirm.modal';
+import { openModal } from './modal';
 
 let isConfirmOpen = false;
 
@@ -12,7 +12,7 @@ export function showConfirmModal(props: Omit<ConfirmModalProps, 'close'>) {
     return;
   }
   isConfirmOpen = true;
-  showModal('training-confirm-modal', { size: 'sm', ...props }, () => {
+  openModal('training-confirm-modal', { size: 'sm', ...props }, () => {
     isConfirmOpen = false;
   });
 }

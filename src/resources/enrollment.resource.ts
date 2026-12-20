@@ -4,7 +4,7 @@ import { type CourseEnrollment, type ExerciseAttempt, type ModuleProgress } from
 const enrollmentUrl = `${restBaseUrl}/training/enrollment`;
 /** The fields of an enrollment the app reads; searches would otherwise return only uuid and display. */
 const enrollmentRepresentation =
-  'custom:(uuid,course:(uuid),dateCompleted,progressPercentage,lastAccessedModule:(uuid),assigned,dateDue,test,score,passed)';
+  'custom:(uuid,course:(uuid),dateCompleted,progressPercentage,lastAccessedModule:(uuid),assigned,dateDue,test,score,passMark,passed)';
 
 /** Fetches every enrollment of the signed-in user. */
 export function useEnrollments() {

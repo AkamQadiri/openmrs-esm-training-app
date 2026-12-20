@@ -1,10 +1,11 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@carbon/react';
-import { ConfigurableLink, DownloadIcon, EmptyCard, showModal } from '@openmrs/esm-framework';
+import { ConfigurableLink, DownloadIcon, EmptyCard } from '@openmrs/esm-framework';
 import { type UserAnalytics } from '../types';
 import { downloadCSV, toCSVDate, toCSVFileName } from '../utils/csv';
-import { formatOptionalDate, formatScore, getFinalScore } from '../utils/helpers';
+import { formatOptionalDate, formatPassed, formatScore } from '../utils/helpers';
+import { openModal } from '../utils/modal';
 import CourseProgress from './course-progress.component';
 import DataTableWrapper from './data-table-wrapper.component';
 import EnrollmentTags from './enrollment-tags.component';
@@ -38,6 +39,7 @@ const UserProgress: React.FC<UserProgressProps> = ({ userAnalytics, linkCourses 
         t('courseName', 'Course name'),
         t('progressPercent', 'Progress (%)'),
         t('scorePercent', 'Score (%)'),
+        t('passed', 'Passed'),
         t('enrolledDate', 'Enrolled date'),
         t('lastAccessed', 'Last accessed'),
         t('completedDate', 'Completed date'),
@@ -46,7 +48,8 @@ const UserProgress: React.FC<UserProgressProps> = ({ userAnalytics, linkCourses 
       ...userAnalytics.courseDetails.map((detail) => [
         detail.courseName,
         Math.round(detail.progressPercentage),
-        getFinalScore(detail) ?? '',
+        detail.score ?? '',
+        formatPassed(t, detail.passed) ?? '',
         toCSVDate(detail.dateEnrolled),
         toCSVDate(detail.dateLastAccessed),
         toCSVDate(detail.dateCompleted),
@@ -58,6 +61,7 @@ const UserProgress: React.FC<UserProgressProps> = ({ userAnalytics, linkCourses 
     { key: 'courseName', header: t('courseName', 'Course name') },
     { key: 'progress', header: t('progress', 'Progress') },
     { key: 'score', header: t('score', 'Score') },
+    { key: 'passed', header: t('passed', 'Passed') },
     { key: 'dateEnrolled', header: t('enrolledDate', 'Enrolled date') },
     { key: 'dateLastAccessed', header: t('lastAccessed', 'Last accessed') },
     { key: 'dateCompleted', header: t('completedDate', 'Completed date') },
@@ -82,7 +86,8 @@ const UserProgress: React.FC<UserProgressProps> = ({ userAnalytics, linkCourses 
       </span>
     ),
     progress: <CourseProgress enrollment={detail} />,
-    score: formatScore(getFinalScore(detail)),
+    score: formatScore(detail.score),
+    passed: formatPassed(t, detail.passed) ?? '-',
     dateEnrolled: formatOptionalDate(detail.dateEnrolled),
     dateLastAccessed: formatOptionalDate(detail.dateLastAccessed),
     dateCompleted: formatOptionalDate(detail.dateCompleted),
@@ -96,7 +101,7 @@ const UserProgress: React.FC<UserProgressProps> = ({ userAnalytics, linkCourses 
         })}
         size="sm"
         onClick={() =>
-          showModal('training-student-course-modal', {
+          openModal('training-student-course-modal', {
             size: 'lg',
             detail,
             studentName: student.name,

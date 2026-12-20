@@ -24,12 +24,13 @@ const Dashboard: React.FC<DashboardProps> = ({ title: titleProp }) => {
   } else if (error) {
     content = <ErrorState headerTitle={title} error={error} />;
   } else if (userAnalytics) {
+    const coursesInProgress = getCoursesInProgress(userAnalytics.courseDetails);
     content = (
       <>
-        {userAnalytics.courseDetails.length === 0 ? (
-          <StartLearning />
+        {coursesInProgress.length > 0 ? (
+          <ContinueLearning courseUuids={coursesInProgress} />
         ) : (
-          <ContinueLearning courseUuids={getCoursesInProgress(userAnalytics.courseDetails)} />
+          <StartLearning allCompleted={userAnalytics.courseDetails.length > 0} />
         )}
         <UserProgress userAnalytics={userAnalytics} linkCourses />
       </>

@@ -11,9 +11,13 @@ import {
 } from '../../types';
 import { ContentLanguageProvider } from '../../utils/content-language';
 import { createExerciseContent, type ExerciseTypeFormProps } from './exercise-content';
-import FillInBlankForm, { hasAnswerForEveryBlank, withAnswersForBlanks } from './fill-in-blank-form.component';
+import FillInBlankForm, {
+  getTranslationsWithOtherBlanks,
+  hasAnswerForEveryBlank,
+  withAnswersForBlanks,
+} from './fill-in-blank-form.component';
 import { hasEncounterTypeAndDescription } from './form-creation-form.component';
-import MatchingForm from './matching-form.component';
+import MatchingForm, { hasMatchForEveryLeftItem } from './matching-form.component';
 import MultipleChoiceForm from './multiple-choice-form.component';
 import { withItemsInAnswerOrder } from './ordering-form.component';
 
@@ -62,6 +66,28 @@ describe('exercise forms', () => {
     expect(latest.validation.correctAnswers).toEqual({ '1': 'concepts', '2': 'form' });
     expect(withAnswersForBlanks(latest.content, latest.validation)).toEqual({ correctAnswers: { '1': 'concepts' } });
     expect(hasAnswerForEveryBlank({ ...content, text: { en: '{1} {3}' } }, latest.validation)).toBe(false);
+  });
+
+  it('finds the translations whose blanks are not those of the English text', () => {
+    const content: FillInBlankContent = {
+      text: { en: 'A {1} and a {2}', fr: 'Un {2} et un {1}', es: 'Un {1}', de: ' ', pt: '{1} {2} {3}' },
+      options: [{ en: 'concept' }, { en: 'form' }],
+    };
+
+    expect(getTranslationsWithOtherBlanks(content)).toEqual(['es', 'de', 'pt']);
+  });
+
+  it('asks for a match for every item on the left', () => {
+    const content = {
+      leftItems: [
+        { id: '1', text: { en: 'Weight' } },
+        { id: '2', text: { en: 'Malaria' } },
+      ],
+      rightItems: [{ id: 'a', text: { en: 'Finding' } }],
+    } as MatchingContent;
+
+    expect(hasMatchForEveryLeftItem(content, { correctMatches: { '1': 'a' } })).toBe(false);
+    expect(hasMatchForEveryLeftItem(content, { correctMatches: { '1': 'a', '2': 'a' } })).toBe(true);
   });
 
   it('drops the matches of a right item that is removed', async () => {

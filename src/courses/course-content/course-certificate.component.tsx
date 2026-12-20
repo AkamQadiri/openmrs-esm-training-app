@@ -6,7 +6,7 @@ import { ConfigurableLink, ErrorState, PrinterIcon, useConfig, useSession } from
 import { type Config } from '../../config-schema';
 import { useCourseStructure } from '../../resources/course.resource';
 import { useEnrollment } from '../../resources/enrollment.resource';
-import { formatLongDate } from '../../utils/helpers';
+import { formatLongDate, formatPercentage } from '../../utils/helpers';
 import styles from './course-certificate.scss';
 
 /** A certificate that the signed-in student completed the course, which they can print or save as a PDF. */
@@ -53,9 +53,9 @@ const CourseCertificate: React.FC = () => {
           <p className={styles.course}>{course?.name}</p>
           <p>
             {enrollment.passed && enrollment.score != null
-              ? t('completedOnDateWithScore', 'on {{date}} with a score of {{score}}%', {
+              ? t('completedOnDateWithScore', 'on {{date}} with a score of {{score}}', {
                   date: formatLongDate(enrollment.dateCompleted),
-                  score: enrollment.score,
+                  score: formatPercentage(enrollment.score),
                   interpolation: { escapeValue: false },
                 })
               : t('completedOnDate', 'on {{date}}', {

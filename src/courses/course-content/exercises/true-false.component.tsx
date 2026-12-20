@@ -32,21 +32,18 @@ const TrueFalse: React.FC<TrueFalseProps> = ({ content, onResponseChange, initia
   };
 
   return (
-    <>
-      <h2>{getLocalizedText(language, content.statement)}</h2>
-
-      <RadioButtonGroup
-        legendText={t('selectAnAnswer', 'Select an answer')}
-        name="true-false-options"
-        valueSelected={selectedAnswer}
-        onChange={handleChange}
-        orientation="vertical"
-        readOnly={readOnly}
-      >
-        <RadioButton id="option-true" labelText={t('true', 'True')} value="true" />
-        <RadioButton id="option-false" labelText={t('false', 'False')} value="false" />
-      </RadioButtonGroup>
-    </>
+    <RadioButtonGroup
+      // The question names the group, so a screen reader reads it with each option.
+      legendText={<h2>{getLocalizedText(language, content.statement)}</h2>}
+      name="true-false-options"
+      valueSelected={selectedAnswer}
+      onChange={handleChange}
+      orientation="vertical"
+      readOnly={readOnly}
+    >
+      <RadioButton id="option-true" labelText={t('true', 'True')} value="true" />
+      <RadioButton id="option-false" labelText={t('false', 'False')} value="false" />
+    </RadioButtonGroup>
   );
 };
 

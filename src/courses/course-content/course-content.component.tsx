@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useParams } from 'react-router-dom';
 import { Button, InlineNotification, SkeletonText } from '@carbon/react';
@@ -6,7 +6,14 @@ import { ArrowRightIcon, ConfigurableLink, ErrorState, navigate } from '@openmrs
 import { CourseNotFound, ModuleTypeTag } from '../../components';
 import { useCourseStructure } from '../../resources/course.resource';
 import { startModule, useEnrollment } from '../../resources/enrollment.resource';
-import { canOpenModule, getErrorMessage, getModuleUrl, isNotFoundError } from '../../utils/helpers';
+import {
+  canOpenModule,
+  countsTowardScore,
+  getErrorMessage,
+  getModuleUrl,
+  isNotFoundError,
+  isRefusal,
+} from '../../utils/helpers';
 import CourseNavigation from './course-navigation.component';
 import CourseOutline from './course-outline.component';
 import ExerciseViewer from './exercises/exercise-viewer.component';
@@ -32,8 +39,37 @@ const CourseContent: React.FC = () => {
   const isLoading = isLoadingCourse || isLoadingEnrollment;
   const error = courseError ?? enrollmentError;
   const isLesson = contentType.toUpperCase() === 'LESSON';
-  // Why the server refused to open a module, such as a required module before it being incomplete.
-  const [refusal, setRefusal] = useState<{ moduleUuid: string; message: string } | null>(null);
+  // Why a module could not be opened: a refusal, such as a required module before it being incomplete, or a failure
+  // such as a lost connection, which the student can retry.
+  const [refusal, setRefusal] = useState<{ moduleUuid: string; message: string; canRetry: boolean } | null>(null);
+  const [startAttempt, setStartAttempt] = useState(0);
+  const viewerRef = useRef<HTMLElement>(null);
+  const shownContentUuid = useRef(contentUuid);
+
+  // Moving to another module moves the focus to its heading, which a screen reader then reads, as a new page would.
+  useEffect(() => {
+    if (shownContentUuid.current === contentUuid) {
+      return;
+    }
+    shownContentUuid.current = contentUuid;
+    const section = viewerRef.current;
+    if (!section) {
+      return;
+    }
+    const focusHeading = () => {
+      const heading = section.querySelector('h1');
+      heading?.setAttribute('tabindex', '-1');
+      heading?.focus();
+      return heading != null;
+    };
+    if (focusHeading()) {
+      return;
+    }
+    // The module's content may still be loading.
+    const observer = new MutationObserver(() => focusHeading() && observer.disconnect());
+    observer.observe(section, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [contentUuid]);
 
   const currentModule = courseStructure?.modules.find((module) =>
     isLesson ? module.lesson?.uuid === contentUuid : module.exercise?.uuid === contentUuid,
@@ -71,7 +107,7 @@ const CourseContent: React.FC = () => {
       },
       (error) => {
         if (isCurrent) {
-          setRefusal({ moduleUuid, message: getErrorMessage(t, error) });
+          setRefusal({ moduleUuid, message: getErrorMessage(t, error), canRetry: !isRefusal(error) });
         }
       },
     );
@@ -80,7 +116,7 @@ const CourseContent: React.FC = () => {
     };
     // Only a new module, or one that has just opened, is a new visit; refreshing the enrollment must not record another.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enrollment?.uuid, currentModule?.uuid, blockingModule?.uuid]);
+  }, [enrollment?.uuid, currentModule?.uuid, blockingModule?.uuid, startAttempt]);
 
   if (isLoading) {
     return <SkeletonText paragraph lineCount={4} />;
@@ -111,7 +147,7 @@ const CourseContent: React.FC = () => {
     <div className={styles.coursePageContainer}>
       <div className={styles.coursePage}>
         <div className={styles.contentColumn}>
-          <section className={styles.viewerSection}>
+          <section className={styles.viewerSection} ref={viewerRef}>
             <header className={styles.courseContext}>
               <ModuleTypeTag moduleType={isLesson ? 'LESSON' : 'EXERCISE'} />
               <ConfigurableLink to={`${window.spaBase}/training/courses/${courseUuid}`} className={styles.courseLink}>
@@ -146,13 +182,20 @@ const CourseContent: React.FC = () => {
                 </Button>
               </div>
             ) : refusal?.moduleUuid === currentModule.uuid ? (
-              <InlineNotification
-                kind="error"
-                title={t('moduleNotOpened', 'This module could not be opened')}
-                subtitle={refusal.message}
-                lowContrast
-                hideCloseButton
-              />
+              <>
+                <InlineNotification
+                  kind="error"
+                  title={t('moduleNotOpened', 'This module could not be opened')}
+                  subtitle={refusal.message}
+                  lowContrast
+                  hideCloseButton
+                />
+                {refusal.canRetry && (
+                  <Button kind="primary" onClick={() => setStartAttempt((attempt) => attempt + 1)}>
+                    {t('tryAgain', 'Try again')}
+                  </Button>
+                )}
+              </>
             ) : isLesson ? (
               <LessonViewer lessonUuid={contentUuid} />
             ) : (
@@ -163,6 +206,10 @@ const CourseContent: React.FC = () => {
                 mutateEnrollment={mutateEnrollment}
                 reviewLesson={
                   reviewModule && { name: reviewModule.display, url: getModuleUrl(courseUuid, reviewModule) }
+                }
+                // A completed course keeps the score it was completed with.
+                countsTowardScore={
+                  enrollment.dateCompleted == null && countsTowardScore(courseStructure.modules, currentModule)
                 }
               />
             )}

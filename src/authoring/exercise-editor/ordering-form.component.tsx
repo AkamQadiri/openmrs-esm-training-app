@@ -4,7 +4,7 @@ import { type OrderingContent } from '../../types';
 import ListEditor from '../list-editor.component';
 import { type EditableExercise } from '../authoring.resource';
 import LocalizedTextInput from '../localized-text-input.component';
-import { type ExerciseTypeFormProps, nextNumberId } from './exercise-content';
+import { type ExerciseTypeFormProps, randomNumberId } from './exercise-content';
 
 type OrderingFormProps = ExerciseTypeFormProps<OrderingContent, { correctOrder: string[] }>;
 
@@ -48,7 +48,7 @@ const OrderingForm: React.FC<OrderingFormProps> = ({ id, content, onChange }) =>
         <ListEditor
           items={content.items}
           onChange={(items) => onChange({ ...content, items }, { correctOrder: items.map((item) => item.id) })}
-          createItem={() => ({ id: nextNumberId(content.items.map((item) => item.id)), text: {} })}
+          createItem={() => ({ id: randomNumberId(content.items.map((item) => item.id)), text: {} })}
           addLabel={t('addListItem', 'Add item')}
           itemLabel={itemLabel}
         >

@@ -29,19 +29,8 @@ export function formatPercentage(value: number): string {
   return new Intl.NumberFormat(getLocale(), { style: 'percent', maximumFractionDigits: 1 }).format(value / 100);
 }
 
-/**
- * The score of a completed course. Before then the score counts the exercises still ahead as wrong, which reads as a
- * failing score.
- */
-export function getFinalScore(enrollment: {
-  dateCompleted?: string | number;
-  score?: number | null;
-}): number | undefined {
-  return enrollment.dateCompleted ? (enrollment.score ?? undefined) : undefined;
-}
-
 /** A score as a percentage, or a dash for none. */
-export function formatScore(score: number | undefined): string {
+export function formatScore(score: number | null | undefined): string {
   return score != null ? formatPercentage(score) : '-';
 }
 
@@ -166,6 +155,17 @@ export function getErrorMessage(t: TFunction, error: unknown): string {
 /** The HTTP status of a failed request, if the server answered. */
 export function getResponseStatus(error: unknown): number | undefined {
   return (error as { response?: { status?: number } })?.response?.status;
+}
+
+/**
+ * Whether the server refused a request for a reason it gives, which trying again does not change, unlike a lost
+ * connection or a server error.
+ */
+export function isRefusal(error: unknown): boolean {
+  const status = getResponseStatus(error);
+  return (
+    status >= 400 && status < 500 && Boolean((error as { responseBody?: RestErrorBody })?.responseBody?.error?.message)
+  );
 }
 
 /** Whether a request failed because the server has no such item, or does not show it to the user. */
@@ -293,10 +293,25 @@ export function canOpenModule(
 /** The status that the report of assigned training filters by: an open course past its due date is overdue. */
 export function getEnrollmentStatus(enrollment: AssignedEnrollment): EnrollmentStatus {
   if (enrollment.dateCompleted) {
-    return 'COMPLETED';
+    return enrollment.passed === false ? 'NOT_PASSED' : 'COMPLETED';
   }
   if (enrollment.dateDue && toDate(enrollment.dateDue).getTime() < Date.now()) {
     return 'OVERDUE';
   }
   return enrollment.lastAccessedModule ? 'IN_PROGRESS' : 'NOT_STARTED';
+}
+
+/**
+ * Whether the student's first answer to the module's exercise counts toward the course score: the score counts the
+ * required exercises, or every exercise in a course without required modules.
+ */
+export function countsTowardScore(modules: Array<Pick<CourseModule, 'required'>>, module: CourseModule): boolean {
+  return module.moduleType === 'EXERCISE' && (module.required || !modules.some((other) => other.required));
+}
+
+/** Whether some of the modules have no time estimate, which the course's estimate then leaves out. */
+export function hasPartialEstimate(
+  modules: Array<{ lesson?: { estimatedMinutes?: number }; exercise?: { estimatedMinutes?: number } }> = [],
+): boolean {
+  return modules.some((module) => (module.lesson ?? module.exercise)?.estimatedMinutes == null);
 }

@@ -161,9 +161,27 @@ describe('CourseOverview', () => {
     expect(resetEnrollment).toHaveBeenCalledWith('enrollment-uuid');
   });
 
-  it('offers no certificate to a student below the pass mark', () => {
-    showCourseOverview(['m0', 'm2', 'm3'], { ...enrollment, dateCompleted: '2026-12-01', passed: false });
+  it('offers no certificate to a student below the pass mark, and says that they did not pass', () => {
+    showCourseOverview(['m0', 'm2', 'm3'], {
+      ...enrollment,
+      dateCompleted: '2026-12-01',
+      score: 50,
+      passMark: 80,
+      passed: false,
+    });
     expect(screen.queryByRole('button', { name: 'View certificate' })).not.toBeInTheDocument();
+    expect(screen.getByText('Not passed')).toBeInTheDocument();
+    expect(screen.getByText('Your score is {{score}}, and the pass mark was {{passMark}}.')).toBeInTheDocument();
+  });
+
+  it('tells a student what passing takes before they complete the course', () => {
+    showCourseOverview([], enrollment, [], null, { ...courseStructure, passMark: 80 });
+
+    expect(
+      screen.getByText(
+        'You need a score of {{passMark}} to pass. Your first answer to each required exercise counts toward your score.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('tells a student that a course they cannot see is not found, as for an unpublished one', () => {

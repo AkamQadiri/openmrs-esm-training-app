@@ -5,7 +5,7 @@ import { Button, Form, TextArea, InlineNotification, RadioButtonGroup, RadioButt
 import { ConfigurableLink, ErrorState, navigate, showSnackbar } from '@openmrs/esm-framework';
 import { submitCourseFeedback, useCourseFeedback, useCourseStructure } from '../../resources/course.resource';
 import { useEnrollment } from '../../resources/enrollment.resource';
-import { formatLongDate, getErrorMessage } from '../../utils/helpers';
+import { formatLongDate, formatPercentage, getErrorMessage } from '../../utils/helpers';
 import styles from './course-completion.scss';
 
 type RatingName = 'clarityRating' | 'difficultyRating' | 'usefulnessRating' | 'overallRating';
@@ -150,7 +150,8 @@ const CourseCompletion: React.FC = () => {
                 date: formatLongDate(enrollment.dateCompleted),
                 interpolation: { escapeValue: false },
               })}{' '}
-              {enrollment.score != null && t('yourScore', 'Your score is {{score}}%.', { score: enrollment.score })}
+              {enrollment.score != null &&
+                t('yourScore', 'Your score is {{score}}.', { score: formatPercentage(enrollment.score) })}
             </p>
             <div className={styles.completedActions}>
               {enrollment.passed !== false && (
@@ -172,8 +173,8 @@ const CourseCompletion: React.FC = () => {
               kind="warning"
               lowContrast
               hideCloseButton
-              title={t('belowPassMark', 'Your score is below the pass mark of {{passMark}}%', {
-                passMark: course?.passMark,
+              title={t('belowPassMark', 'Your score is below the pass mark of {{passMark}}', {
+                passMark: formatPercentage(enrollment.passMark),
               })}
               subtitle={t(
                 'belowPassMarkHelp',

@@ -34,6 +34,8 @@ interface ExerciseViewerProps {
   mutateEnrollment: () => void;
   /** The lesson a student who answers wrong is offered to read again. */
   reviewLesson?: { name: string; url: string };
+  /** Whether the first answer counts toward the course score, which the student is told before answering. */
+  countsTowardScore?: boolean;
 }
 
 const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
@@ -41,6 +43,7 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
   enrollment,
   mutateEnrollment,
   reviewLesson,
+  countsTowardScore = false,
 }) => {
   const { t } = useTranslation();
   const language = useContentLanguage();
@@ -143,6 +146,8 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
         mutateEnrollment();
       }
     } catch (error) {
+      // The attempt may have been graded or closed meanwhile, such as by a submission from another tab.
+      mutateAttempts();
       showSnackbar({
         title: t('failedToSubmitExercise', 'Failed to submit exercise'),
         subtitle: getErrorMessage(t, error),
@@ -156,6 +161,11 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
   const instructions = getLocalizedText(language, exercise.content.instructions);
   const hint = getLocalizedText(language, exercise.content.hint);
   const shownAttemptUuid = openAttemptUuid ?? lastCompleted?.uuid;
+  // What the student should know before answering for the first time.
+  const attemptNotes = [
+    exercise.allowRetry === false && t('oneAttemptOnly', 'This exercise allows one attempt.'),
+    countsTowardScore && t('firstAnswerCounts', 'Your first answer counts toward your score.'),
+  ].filter(Boolean);
 
   return (
     <article className={styles.exerciseContainer}>
@@ -164,6 +174,16 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
       </h1>
 
       {instructions && <p className={styles.instructions}>{instructions}</p>}
+
+      {!lastCompleted && attemptNotes.length > 0 && (
+        <InlineNotification
+          kind="info"
+          title={attemptNotes[0]}
+          subtitle={attemptNotes[1]}
+          lowContrast
+          hideCloseButton
+        />
+      )}
 
       {shownAttemptUuid && (
         <div className={styles.exerciseSection}>
@@ -184,15 +204,6 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
         <Button kind="primary" size="md" onClick={handleSubmit} disabled={!response || isBusy}>
           {isBusy ? submitLabels.busy : submitLabels.idle}
         </Button>
-      )}
-
-      {!shownAttemptUuid && exercise.allowRetry === false && (
-        <InlineNotification
-          kind="info"
-          title={t('oneAttemptOnly', 'This exercise allows one attempt.')}
-          lowContrast
-          hideCloseButton
-        />
       )}
 
       <div ref={resultRef} tabIndex={-1} className={styles.feedbackSection}>

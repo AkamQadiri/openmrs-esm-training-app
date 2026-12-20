@@ -58,13 +58,18 @@ function focusedText() {
   return document.activeElement.textContent;
 }
 
-function showExerciseViewer(mutateEnrollment = vi.fn(), reviewLesson?: { name: string; url: string }) {
+function showExerciseViewer(
+  mutateEnrollment = vi.fn(),
+  reviewLesson?: { name: string; url: string },
+  countsTowardScore = false,
+) {
   render(
     <ExerciseViewer
       exerciseUuid={exercise.uuid}
       enrollment={enrollment}
       mutateEnrollment={mutateEnrollment}
       reviewLesson={reviewLesson}
+      countsTowardScore={countsTowardScore}
     />,
   );
   return mutateEnrollment;
@@ -221,16 +226,26 @@ describe('ExerciseViewer', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Open source' })).toHaveFocus();
   });
 
-  it('says that an exercise without retries allows one attempt before it starts', async () => {
+  it('says that an exercise without retries allows one attempt until the answer is graded', async () => {
     const user = userEvent.setup();
     mockUseExercise.mockReturnValue({ exercise: { ...exercise, allowRetry: false }, isLoading: false } as ReturnType<
       typeof useExercise
     >);
+    gradeNextSubmission({ correct: true, canRetry: false, response: { answer: true } });
     showExerciseViewer();
 
     expect(screen.getByText('This exercise allows one attempt.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Start exercise' }));
+    expect(screen.getByText('This exercise allows one attempt.')).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'True' }));
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
     expect(screen.queryByText('This exercise allows one attempt.')).not.toBeInTheDocument();
+  });
+
+  it('says that the first answer counts toward the score of an exercise that does', () => {
+    showExerciseViewer(vi.fn(), undefined, true);
+
+    expect(screen.getByText('Your first answer counts toward your score.')).toBeInTheDocument();
   });
 
   it('does not mention attempts for an exercise that allows retries', () => {

@@ -36,18 +36,21 @@ export function createExerciseContent(
         content: { instructions: {}, leftItems: [{ id: '1', text: {} }], rightItems: [{ id: 'a', text: {} }] },
         validation: { correctMatches: { '1': 'a' } },
       };
-    case 'ORDERING':
+    case 'ORDERING': {
+      const first = randomNumberId([]);
+      const second = randomNumberId([first]);
       return {
         exerciseType,
         content: {
           instructions: {},
           items: [
-            { id: '1', text: {} },
-            { id: '2', text: {} },
+            { id: first, text: {} },
+            { id: second, text: {} },
           ],
         },
-        validation: { correctOrder: ['1', '2'] },
+        validation: { correctOrder: [first, second] },
       };
+    }
     case 'CONCEPT_CREATION':
       return { exerciseType, content: { instructions: {}, requirements: { name: { primary: {} } } } };
     case 'FORM_CREATION':
@@ -61,7 +64,19 @@ export function createExerciseContent(
   }
 }
 
-/** The smallest number, as text, that none of the ids is. Left matching items and ordering items have these ids. */
+/**
+ * A number from 1 to 9999 that none of the ids is. The ids of an ordering exercise's items are random, so that they
+ * don't give away the order that the student is asked for.
+ */
+export function randomNumberId(ids: string[]) {
+  let id: string;
+  do {
+    id = String(1 + Math.floor(Math.random() * 9999));
+  } while (ids.includes(id));
+  return id;
+}
+
+/** The smallest number, as text, that none of the ids is. Left matching items have these ids. */
 export function nextNumberId(ids: string[]) {
   let id = 1;
   while (ids.includes(String(id))) {

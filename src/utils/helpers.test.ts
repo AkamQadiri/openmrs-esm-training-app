@@ -1,13 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import { formatDuration, getLocale } from '@openmrs/esm-framework';
 import { type TFunction } from 'i18next';
-import { type CourseModule } from '../types';
+import { type AssignedEnrollment, type CourseModule } from '../types';
 import {
   formatFileSize,
   formatMinutes,
   formatPercentage,
   getErrorMessage,
-  getFinalScore,
+  countsTowardScore,
+  getEnrollmentStatus,
+  hasPartialEstimate,
   getLocalizedText,
   getResumeModule,
   getUploadErrorMessage,
@@ -224,10 +226,34 @@ describe('formatPercentage', () => {
   });
 });
 
-describe('getFinalScore', () => {
-  it('gives the score only once the course is completed', () => {
-    expect(getFinalScore({ score: 50 })).toBeUndefined();
-    expect(getFinalScore({ score: 50, dateCompleted: 1700000000000 })).toBe(50);
-    expect(getFinalScore({ score: null, dateCompleted: '2026-12-20T10:00:00.000+0000' })).toBeUndefined();
+describe('countsTowardScore', () => {
+  const module = (required: boolean, moduleType: 'LESSON' | 'EXERCISE' = 'EXERCISE') =>
+    ({ uuid: 'm', display: 'Module', moduleType, required }) as CourseModule;
+
+  it('counts the required exercises, or every exercise in a course without required modules', () => {
+    expect(countsTowardScore([module(true), module(false)], module(true))).toBe(true);
+    expect(countsTowardScore([module(true), module(false)], module(false))).toBe(false);
+    expect(countsTowardScore([module(false)], module(false))).toBe(true);
+    expect(countsTowardScore([module(true)], module(true, 'LESSON'))).toBe(false);
+  });
+});
+
+describe('hasPartialEstimate', () => {
+  it('tells whether a module has no estimate', () => {
+    expect(hasPartialEstimate([{ lesson: { estimatedMinutes: 5 } }, { exercise: { estimatedMinutes: 2 } }])).toBe(
+      false,
+    );
+    expect(hasPartialEstimate([{ lesson: { estimatedMinutes: 5 } }, { exercise: {} }])).toBe(true);
+    expect(hasPartialEstimate([{ lesson: { estimatedMinutes: 0 } }])).toBe(false);
+  });
+});
+
+describe('getEnrollmentStatus', () => {
+  it('tells a course completed below the pass mark from one passed', () => {
+    const completed = { dateCompleted: '2026-12-01T10:00:00.000+0000' } as AssignedEnrollment;
+
+    expect(getEnrollmentStatus({ ...completed, passed: false })).toBe('NOT_PASSED');
+    expect(getEnrollmentStatus({ ...completed, passed: true })).toBe('COMPLETED');
+    expect(getEnrollmentStatus({ ...completed, passed: null })).toBe('COMPLETED');
   });
 });

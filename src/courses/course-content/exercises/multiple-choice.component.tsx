@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RadioButton, RadioButtonGroup } from '@carbon/react';
 import { type MultipleChoiceContent, type MultipleChoiceResponse } from '../../../types';
-import { useContentLanguage } from '../../../utils/content-language';
+import { useContentLanguage, useTextLanguageAttributes } from '../../../utils/content-language';
 import { getLocalizedText } from '../../../utils/helpers';
 
 interface MultipleChoiceProps {
@@ -21,6 +21,7 @@ const MultipleChoice: React.FC<MultipleChoiceProps> = ({
 }) => {
   const { t } = useTranslation();
   const language = useContentLanguage();
+  const languageOf = useTextLanguageAttributes();
   // An option removed from the exercise since the answer was submitted is left out.
   const [selectedOption, setSelectedOption] = useState(() =>
     content.options.some((option) => option.id === initialResponse?.selectedOption)
@@ -44,7 +45,7 @@ const MultipleChoice: React.FC<MultipleChoiceProps> = ({
   return (
     <RadioButtonGroup
       // The question names the group, so a screen reader reads it with each option.
-      legendText={<h2>{getLocalizedText(language, content.question)}</h2>}
+      legendText={<h2 {...languageOf(content.question)}>{getLocalizedText(language, content.question)}</h2>}
       name="multiple-choice-options"
       valueSelected={selectedOption}
       onChange={handleChange}
@@ -55,7 +56,7 @@ const MultipleChoice: React.FC<MultipleChoiceProps> = ({
         <RadioButton
           key={option.id}
           id={`option-${option.id}`}
-          labelText={getLocalizedText(language, option.text)}
+          labelText={<span {...languageOf(option.text)}>{getLocalizedText(language, option.text)}</span>}
           value={option.id}
         />
       ))}

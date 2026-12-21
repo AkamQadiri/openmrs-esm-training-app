@@ -4,6 +4,10 @@ import { type TFunction } from 'i18next';
 import { type AssignedEnrollment, type CourseModule } from '../types';
 import {
   formatFileSize,
+  formatList,
+  formatNumber,
+  getTextLanguage,
+  toSearchText,
   formatMinutes,
   formatPercentage,
   getErrorMessage,
@@ -223,6 +227,36 @@ describe('formatPercentage', () => {
     expect(formatPercentage(66.666)).toBe('66.7%');
     vi.mocked(getLocale).mockReturnValueOnce('fr');
     expect(formatPercentage(99.5)).toBe('99,5\u00a0%');
+  });
+});
+
+describe('formatNumber and formatList', () => {
+  it("write numbers and lists as the user's language does", () => {
+    vi.mocked(getLocale).mockReturnValue('fr');
+    expect(formatNumber(2.5, { minimumFractionDigits: 1 })).toBe('2,5');
+    expect(formatList(['A', 'B', 'C'])).toBe('A, B et C');
+    vi.mocked(getLocale).mockReturnValue('zh');
+    expect(formatList(['A', 'B', 'C'])).toBe('A、B和C');
+    vi.mocked(getLocale).mockReturnValue('en');
+  });
+});
+
+describe('toSearchText', () => {
+  it('ignores case and accents, and leaves scripts without them as they are', () => {
+    expect(toSearchText(' Évaluation ')).toBe('evaluation');
+    expect(toSearchText('Đăng ký')).toContain('ang ky');
+    expect(toSearchText('ការចុះឈ្មោះ')).toBe('ការចុះឈ្មោះ'.normalize('NFD').replace(/\p{Mn}/gu, ''));
+  });
+});
+
+describe('getTextLanguage', () => {
+  it('names the language the text is shown in, falling back as getLocalizedText does', () => {
+    const text = { en: 'Wash your hands', 'pt-BR': 'Lave as mãos' };
+    expect(getTextLanguage('pt-BR', text)).toBe('pt-BR');
+    expect(getTextLanguage('ar', text)).toBe('en');
+    expect(getLocalizedText('ar', text)).toBe('Wash your hands');
+    expect(getTextLanguage('fr', { es: 'Lávese las manos' })).toBe('es');
+    expect(getTextLanguage('fr', undefined)).toBeUndefined();
   });
 });
 

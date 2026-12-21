@@ -6,7 +6,7 @@ import { CourseProgress, SectionCard } from '../components';
 import { useCourseStructure } from '../resources/course.resource';
 import { useEnrollment } from '../resources/enrollment.resource';
 import { type CourseDetail } from '../types';
-import { getModuleUrl, getResumeModule } from '../utils/helpers';
+import { getModuleUrl, getResumeModule, isolate } from '../utils/helpers';
 import styles from './continue-learning.scss';
 
 /**
@@ -78,7 +78,7 @@ const ContinueLearning: React.FC<ContinueLearningProps> = ({ courseUuids }) => {
         <h5>{courseStructure.name}</h5>
         <p>
           {t('continueWith', 'Continue with {{module}}', {
-            module: resumeModule.display,
+            module: isolate(resumeModule.display),
             interpolation: { escapeValue: false },
           })}
         </p>

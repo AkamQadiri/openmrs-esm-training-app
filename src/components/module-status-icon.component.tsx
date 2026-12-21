@@ -31,7 +31,11 @@ const ModuleStatusIcon: React.FC<ModuleStatusIconProps> = ({ isLocked, isComplet
   }
   if (isCompleted) {
     return (
-      <span role="img" aria-label={t('completed', 'Completed')} className={classNames(styles.completed, className)}>
+      <span
+        role="img"
+        aria-label={t('moduleCompleted', 'Completed')}
+        className={classNames(styles.completed, className)}
+      >
         <CheckmarkFilledIcon size={size} />
       </span>
     );

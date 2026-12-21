@@ -146,12 +146,16 @@ const CourseCompletion: React.FC = () => {
         <>
           <div className={styles.completed}>
             <p>
-              {t('completedOn', 'You completed this course on {{date}}.', {
-                date: formatLongDate(enrollment.dateCompleted),
-                interpolation: { escapeValue: false },
-              })}{' '}
-              {enrollment.score != null &&
-                t('yourScore', 'Your score is {{score}}.', { score: formatPercentage(enrollment.score) })}
+              {enrollment.score != null
+                ? t('completedOnWithScore', 'You completed this course on {{date}}. Your score is {{score}}.', {
+                    date: formatLongDate(enrollment.dateCompleted),
+                    score: formatPercentage(enrollment.score),
+                    interpolation: { escapeValue: false },
+                  })
+                : t('completedOn', 'You completed this course on {{date}}.', {
+                    date: formatLongDate(enrollment.dateCompleted),
+                    interpolation: { escapeValue: false },
+                  })}
             </p>
             <div className={styles.completedActions}>
               {enrollment.passed !== false && (
@@ -178,7 +182,7 @@ const CourseCompletion: React.FC = () => {
               })}
               subtitle={t(
                 'belowPassMarkHelp',
-                'You get a certificate once you pass. Ask a course manager to reset the course so that you can take it again.',
+                'You get a certificate once you pass. Ask your supervisor to reset the course so that you can take it again.',
               )}
             />
           )}

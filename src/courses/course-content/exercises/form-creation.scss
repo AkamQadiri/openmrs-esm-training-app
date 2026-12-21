@@ -40,11 +40,11 @@
 .question {
   gap: layout.$spacing-02;
   padding: layout.$spacing-04;
-  margin-left: layout.$spacing-08;
+  margin-inline-start: layout.$spacing-08;
   background-color: $ui-01;
-  border-left: 3px solid $interactive-01;
+  border-inline-start: 3px solid $interactive-01;
 }
 
 :global(.omrs-breakpoint-lt-tablet) .question {
-  margin-left: layout.$spacing-05;
+  margin-inline-start: layout.$spacing-05;
 }

@@ -65,6 +65,12 @@ describe('validateStudents', () => {
     ]);
   });
 
+  it('flags a name with question marks, which Excel writes for letters it cannot save outside UTF-8', () => {
+    const rows = [{ row: 2, student: { ...ready, username: 'nino', givenName: '????', familyName: '?????' } }];
+
+    expect(validateStudents(rows, t)[0].errors).toEqual(['nameHasQuestionMark']);
+  });
+
   it('accepts the genders OpenMRS offers', () => {
     const rows = ['M', 'F', 'O', 'u'].map((gender, index) => ({
       row: index + 2,

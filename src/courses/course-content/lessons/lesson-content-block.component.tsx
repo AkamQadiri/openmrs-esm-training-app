@@ -1,9 +1,9 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { InlineNotification, UnorderedList, OrderedList, ListItem } from '@carbon/react';
 import { DataTableWrapper } from '../../../components';
 import { type CaptionFile, type ContentBlock, type LocalizedText } from '../../../types';
-import { useContentLanguage, useLanguageName } from '../../../utils/content-language';
+import { useContentLanguage, useLanguageName, useTextLanguageAttributes } from '../../../utils/content-language';
 import { useMediaFile } from '../../../resources/media.resource';
 import { formatFileSize, getLocalizedText, getMediaUrl } from '../../../utils/helpers';
 import FileBlock from './file-block.component';
@@ -16,9 +16,11 @@ interface LessonContentBlockProps {
 
 /* Rows and cells have no ids, and a lesson's blocks do not change while it is shown, so they are keyed by index. */
 const LessonContentBlock: React.FC<LessonContentBlockProps> = ({ block }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const captionId = useId();
   const language = useContentLanguage();
   const localize = (text: LocalizedText | undefined) => getLocalizedText(language, text);
+  const languageOf = useTextLanguageAttributes();
   const blockType: string = block.type;
 
   switch (block.type) {
@@ -26,12 +28,16 @@ const LessonContentBlock: React.FC<LessonContentBlockProps> = ({ block }) => {
       // The lesson name is the page's h1, so content headings start at h2.
       const level = Math.max(block.properties?.level ?? 2, 2);
       const Heading = `h${level}` as 'h2';
-      return <Heading className={styles.contentHeading}>{localize(block.content)}</Heading>;
+      return (
+        <Heading className={styles.contentHeading} {...languageOf(block.content)}>
+          {localize(block.content)}
+        </Heading>
+      );
     }
 
     case 'paragraph':
       return (
-        <p className={styles.contentParagraph}>
+        <p className={styles.contentParagraph} {...languageOf(block.content)}>
           <FormattedText text={localize(block.content)} />
         </p>
       );
@@ -41,7 +47,7 @@ const LessonContentBlock: React.FC<LessonContentBlockProps> = ({ block }) => {
       return (
         <List className={styles.contentList}>
           {block.items?.map((item, index) => (
-            <ListItem key={index}>
+            <ListItem key={index} {...languageOf(item)}>
               <FormattedText text={localize(item)} />
             </ListItem>
           ))}
@@ -58,7 +64,7 @@ const LessonContentBlock: React.FC<LessonContentBlockProps> = ({ block }) => {
           lowContrast
           hideCloseButton
         >
-          <p className={styles.alertText}>
+          <p className={styles.alertText} {...languageOf(block.content)}>
             <FormattedText text={localize(block.content)} />
           </p>
         </InlineNotification>
@@ -85,7 +91,14 @@ const LessonContentBlock: React.FC<LessonContentBlockProps> = ({ block }) => {
       return (
         <figure className={styles.contentFigure}>
           {blockType === 'image' ? (
-            <img src={src} alt={localize(alt)} loading="lazy" decoding="async" className={styles.contentImage} />
+            <img
+              src={src}
+              alt={localize(alt)}
+              loading="lazy"
+              decoding="async"
+              className={styles.contentImage}
+              {...languageOf(alt)}
+            />
           ) : (
             // Players load only the length and first frame until played, which matters on slow connections.
             <Player
@@ -93,7 +106,9 @@ const LessonContentBlock: React.FC<LessonContentBlockProps> = ({ block }) => {
               preload="metadata"
               src={src}
               className={playerClass}
-              aria-label={label || (isVideo ? t('video', 'Video') : t('audio', 'Audio'))}
+              // Named by the caption element, which carries the caption's language, so the player's own text keeps the page's.
+              aria-labelledby={label ? captionId : undefined}
+              aria-label={label ? undefined : isVideo ? t('video', 'Video') : t('audio', 'Audio')}
             >
               <CaptionTracks captionFiles={captionFiles} />
               {isVideo
@@ -101,7 +116,11 @@ const LessonContentBlock: React.FC<LessonContentBlockProps> = ({ block }) => {
                 : t('audioNotSupported', 'Your browser does not support the audio tag')}
             </Player>
           )}
-          {caption && <figcaption className={styles.contentCaption}>{label}</figcaption>}
+          {caption && (
+            <figcaption id={captionId} className={styles.contentCaption} {...languageOf(caption)}>
+              {label}
+            </figcaption>
+          )}
           {blockType !== 'image' && uuid && <MediaSize uuid={uuid} />}
         </figure>
       );
@@ -121,7 +140,11 @@ const LessonContentBlock: React.FC<LessonContentBlockProps> = ({ block }) => {
         header: headers[index] ? localize(headers[index]) : '',
       }));
       return (
-        <figure className={styles.contentTable}>
+        // The table takes the language of its first header or cell, which sets the direction its columns run in.
+        <figure
+          className={styles.contentTable}
+          {...languageOf([...headers, ...rows.flat()].find((text) => Object.values(text ?? {}).some(Boolean)))}
+        >
           <DataTableWrapper
             ariaLabel={caption ? localize(caption) : undefined}
             headers={columns}
@@ -130,7 +153,15 @@ const LessonContentBlock: React.FC<LessonContentBlockProps> = ({ block }) => {
               ...Object.fromEntries(row.map((cell, cellIndex) => [`column${cellIndex}`, localize(cell)])),
             }))}
           />
-          {caption && <figcaption className={styles.contentCaption}>{localize(caption)}</figcaption>}
+          {caption && (
+            // Inside a table in another language, a caption in the page's language needs to say so.
+            <figcaption
+              className={styles.contentCaption}
+              {...(languageOf(caption).lang ? languageOf(caption) : { lang: i18n.language, dir: i18n.dir() })}
+            >
+              {localize(caption)}
+            </figcaption>
+          )}
         </figure>
       );
     }

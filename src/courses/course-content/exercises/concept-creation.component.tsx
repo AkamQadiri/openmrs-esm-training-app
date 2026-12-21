@@ -32,6 +32,7 @@ const ConceptCreation: React.FC<ConceptCreationProps> = ({
   const numericProperties = requirements.numericProperties;
   const numericLimits = useNumericLimits();
   const localize = (text: LocalizedText) => getLocalizedText(language, text);
+  // A yes-or-no requirement left out means no, which is graded too.
   const yesOrNo = (value: boolean) => (value ? t('yes', 'Yes') : t('no', 'No'));
 
   return (
@@ -74,9 +75,7 @@ const ConceptCreation: React.FC<ConceptCreationProps> = ({
           <RequirementField label={t('class', 'Class')} value={requirements.class} copyable={false} />
         )}
 
-        {requirements.isSet !== undefined && (
-          <RequirementField label={t('isSet', 'Is set')} value={yesOrNo(requirements.isSet)} copyable={false} />
-        )}
+        <RequirementField label={t('isSet', 'Is set')} value={yesOrNo(requirements.isSet ?? false)} copyable={false} />
 
         {requirements.setMembers?.map((member, index) => (
           <RequirementField
@@ -90,25 +89,24 @@ const ConceptCreation: React.FC<ConceptCreationProps> = ({
           <RequirementField label={t('datatype', 'Datatype')} value={requirements.datatype} copyable={false} />
         )}
 
-        {numericProperties && (
+        {/* A numeric concept is graded on allowing decimals even when the exercise gives no numeric properties. */}
+        {(numericProperties || requirements.datatype === 'Numeric') && (
           <>
             {numericLimits.map(
               ({ key, label }) =>
-                numericProperties[key] !== undefined && (
+                numericProperties?.[key] !== undefined && (
                   <RequirementField key={key} label={label} value={numericProperties[key]} />
                 ),
             )}
-            {numericProperties.units && (
+            {numericProperties?.units && (
               <RequirementField label={t('units', 'Units')} value={numericProperties.units} />
             )}
-            {numericProperties.allowDecimal !== undefined && (
-              <RequirementField
-                label={t('allowDecimal', 'Allow decimal')}
-                value={yesOrNo(numericProperties.allowDecimal)}
-                copyable={false}
-              />
-            )}
-            {numericProperties.displayPrecision !== undefined && (
+            <RequirementField
+              label={t('allowDecimal', 'Allow decimal')}
+              value={yesOrNo(numericProperties?.allowDecimal ?? false)}
+              copyable={false}
+            />
+            {numericProperties?.displayPrecision !== undefined && (
               <RequirementField
                 label={t('displayPrecision', 'Display precision')}
                 value={numericProperties.displayPrecision}
@@ -154,7 +152,7 @@ const ConceptCreation: React.FC<ConceptCreationProps> = ({
         <AccordionItem title={t('help', 'Help')}>
           <h3>{t('howToNavigateConceptCreation', 'How to navigate to the concept creation page')}</h3>
           <ol>
-            <li>{t('openAppMenuStep', 'Click the top right app menu')}</li>
+            <li>{t('openAppMenuStep', 'Open the app menu, the grid icon in the top bar')}</li>
             <li>
               {t(
                 'openSystemAdministrationStep',
@@ -163,14 +161,14 @@ const ConceptCreation: React.FC<ConceptCreationProps> = ({
             </li>
             <li>{t('conceptNavigateStep3', 'In the new tab, click Legacy Admin')}</li>
             <li>{t('conceptNavigateStep4', 'On the navigation bar, click Dictionary')}</li>
-            <li>{t('conceptNavigateStep5', 'Click Add new concept')}</li>
+            <li>{t('conceptNavigateStep5', 'Click Add new Concept')}</li>
           </ol>
 
           <h3>{t('howToCreateBasicConcept', 'How to create a basic concept')}</h3>
           <ol>
             <li>{t('conceptCreateStep1', 'Fill in the required fields (name, class, datatype)')}</li>
             <li>{t('conceptCreateStep2', 'Add descriptions, mappings, and answers (for coded concepts) as needed')}</li>
-            <li>{t('conceptCreateStep3', 'Click Save')}</li>
+            <li>{t('conceptCreateStep3', 'Click Save Concept')}</li>
           </ol>
 
           <h3>{t('importantNotes', 'Important notes')}</h3>
@@ -193,7 +191,7 @@ const ConceptCreation: React.FC<ConceptCreationProps> = ({
           <p>
             {t(
               'conceptCheckDescription',
-              'Check my work finds the concept you created with the fully specified name above. If you gave it another name, enter its UUID instead, which the concept details page shows after you click Save.',
+              'Check my work finds the concept you created with the fully specified name above. If you gave it another name, enter its UUID instead, which the concept details page shows after you click Save Concept.',
             )}
           </p>
 

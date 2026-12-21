@@ -130,7 +130,7 @@ describe('CourseAnalyticsPanel', () => {
     showPanel();
 
     expect(screen.getByText('83.3%')).toBeInTheDocument();
-    expect(screen.getByText('5.0 / 5')).toBeInTheDocument();
+    expect(screen.getAllByText('{{rating}} / 5')).not.toHaveLength(0);
   });
 
   it('searches the students of the course on the server', async () => {

@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { TextArea, TextInput } from '@carbon/react';
 import { type LocalizedText } from '../types';
 import { useContentLanguage } from '../utils/content-language';
@@ -28,9 +29,13 @@ const LocalizedTextInput: React.FC<LocalizedTextInputProps> = ({
   helperText,
   invalidText,
 }) => {
+  const { i18n } = useTranslation();
   const language = useContentLanguage();
   const props = {
     id: `${id}-${language}`,
+    // The text is typed in the language being edited, which may be written right to left when the page is not.
+    lang: language,
+    dir: i18n.dir(language),
     labelText,
     helperText,
     invalid: Boolean(invalidText),

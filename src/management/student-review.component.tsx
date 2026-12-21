@@ -76,7 +76,11 @@ const StudentReview: React.FC<StudentReviewProps> = ({ fileName, rows, sentCount
       ) : (
         <InlineNotification
           kind={readyCount > 0 ? 'warning' : 'error'}
-          title={t('someRowsReady', '{{ready}} of {{total}} rows are ready', { ready: readyCount, total: rows.length })}
+          title={t('someRowsReady', '{{ready}} of {{count}} rows are ready', {
+            ready: readyCount,
+            count: rows.length,
+            defaultValue_one: '{{ready}} of {{count}} row is ready',
+          })}
           subtitle={
             readyCount > 0
               ? t(

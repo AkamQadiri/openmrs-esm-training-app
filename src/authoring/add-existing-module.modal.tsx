@@ -13,7 +13,7 @@ import {
 import { showSnackbar, useDebounce } from '@openmrs/esm-framework';
 import { ModuleTypeTag } from '../components';
 import { useExerciseTypeLabels } from '../utils/exercise-types';
-import { getErrorMessage } from '../utils/helpers';
+import { getErrorMessage, isolate } from '../utils/helpers';
 import {
   addModule,
   type EditableModule,
@@ -54,7 +54,7 @@ const AddExistingModuleModal: React.FC<AddExistingModuleModalProps> = ({ courseU
       showSnackbar({
         kind: 'success',
         isLowContrast: true,
-        title: t('itemAdded', '{{item}} added', { item: item.display, interpolation: { escapeValue: false } }),
+        title: t('itemAdded', '{{item}} added', { item: isolate(item.display), interpolation: { escapeValue: false } }),
       });
       onAdded();
       close();
@@ -62,7 +62,7 @@ const AddExistingModuleModal: React.FC<AddExistingModuleModalProps> = ({ courseU
       showSnackbar({
         kind: 'error',
         title: t('itemNotAdded', '{{item}} could not be added', {
-          item: item.display,
+          item: isolate(item.display),
           interpolation: { escapeValue: false },
         }),
         subtitle: getErrorMessage(t, addError),
@@ -122,7 +122,7 @@ const AddExistingModuleModal: React.FC<AddExistingModuleModalProps> = ({ courseU
                     className={styles.add}
                     disabled={addingUuid !== null}
                     aria-label={t('addItem', 'Add {{item}}', {
-                      item: item.display,
+                      item: isolate(item.display),
                       interpolation: { escapeValue: false },
                     })}
                     onClick={() => add(item)}

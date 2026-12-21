@@ -36,7 +36,7 @@
   width: 100%;
   padding: layout.$spacing-05;
   color: $ui-05;
-  text-align: left;
+  text-align: start;
   overflow-wrap: anywhere;
   background-color: $ui-02;
   border: 1px solid $color-gray-30;
@@ -74,13 +74,22 @@
   }
 }
 
-// A bar on the side the line leaves from, so a match is not shown by the border color alone.
+// A bar on the side the line leaves from, so a match is not shown by the border color alone. The columns swap sides
+// in right-to-left languages, and the bars with them.
 .leftColumn .matched {
   box-shadow: inset -#{layout.$spacing-02} 0 0 $interactive-01;
+
+  :global([dir='rtl']) & {
+    box-shadow: inset layout.$spacing-02 0 0 $interactive-01;
+  }
 }
 
 .rightColumn .matched {
   box-shadow: inset layout.$spacing-02 0 0 $interactive-01;
+
+  :global([dir='rtl']) & {
+    box-shadow: inset -#{layout.$spacing-02} 0 0 $interactive-01;
+  }
 }
 
 :global(.omrs-breakpoint-lt-tablet) .matchingContainer {
@@ -89,8 +98,8 @@
 
 .connectionsSvg {
   position: absolute;
-  top: 0;
-  left: 0;
+  inset-block-start: 0;
+  inset-inline-start: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;

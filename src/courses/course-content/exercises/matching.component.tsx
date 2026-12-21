@@ -2,8 +2,8 @@ import React, { useState, useCallback, useRef, useEffect } from 'react';
 import classNames from 'classnames';
 import { useTranslation } from 'react-i18next';
 import { type MatchingContent, type MatchingResponse } from '../../../types';
-import { useContentLanguage } from '../../../utils/content-language';
-import { getLocalizedText, shuffle } from '../../../utils/helpers';
+import { useContentLanguage, useTextLanguageAttributes } from '../../../utils/content-language';
+import { getLocalizedText, isolate, shuffle } from '../../../utils/helpers';
 import styles from './matching.scss';
 
 interface MatchingProps {
@@ -21,8 +21,9 @@ interface Position {
 }
 
 const Matching: React.FC<MatchingProps> = ({ content, onResponseChange, initialResponse, readOnly = false }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const language = useContentLanguage();
+  const languageOf = useTextLanguageAttributes();
   const [matches, setMatches] = useState<MatchingResponse>(() =>
     // Matches with items removed from the exercise since the answer was submitted are left out.
     Object.fromEntries(
@@ -47,6 +48,8 @@ const Matching: React.FC<MatchingProps> = ({ content, onResponseChange, initialR
     if (!containerRef.current) return;
 
     const containerRect = containerRef.current.getBoundingClientRect();
+    // The lines join the edges that face each other, which swap in right-to-left languages, where the columns swap.
+    const rtl = getComputedStyle(containerRef.current).direction === 'rtl';
     const newPositions: Record<string, Position> = {};
 
     content.leftItems.forEach((item) => {
@@ -54,7 +57,7 @@ const Matching: React.FC<MatchingProps> = ({ content, onResponseChange, initialR
       if (element) {
         const rect = element.getBoundingClientRect();
         newPositions[`left-${item.id}`] = {
-          x: rect.right - containerRect.left,
+          x: (rtl ? rect.left : rect.right) - containerRect.left,
           y: rect.top + rect.height / 2 - containerRect.top,
         };
       }
@@ -65,7 +68,7 @@ const Matching: React.FC<MatchingProps> = ({ content, onResponseChange, initialR
       if (element) {
         const rect = element.getBoundingClientRect();
         newPositions[`right-${item.id}`] = {
-          x: rect.left - containerRect.left,
+          x: (rtl ? rect.right : rect.left) - containerRect.left,
           y: rect.top + rect.height / 2 - containerRect.top,
         };
       }
@@ -74,11 +77,12 @@ const Matching: React.FC<MatchingProps> = ({ content, onResponseChange, initialR
     setItemPositions(newPositions);
   }, [content.leftItems, content.rightItems]);
 
+  // A change of language can swap the columns' sides without resizing the window.
   useEffect(() => {
     updatePositions();
     window.addEventListener('resize', updatePositions);
     return () => window.removeEventListener('resize', updatePositions);
-  }, [updatePositions]);
+  }, [updatePositions, i18n.language]);
 
   const reportMatches = (newMatches: MatchingResponse) => {
     const isComplete = Object.keys(newMatches).length === content.leftItems.length;
@@ -130,7 +134,7 @@ const Matching: React.FC<MatchingProps> = ({ content, onResponseChange, initialR
         <p className={styles.howTo}>
           {t(
             'matchingHowTo',
-            'Select an item on the left, then its match on the right. An item on the right can match more than one item on the left, or none. Select a matched item on the left to undo the match.',
+            'Select an item in the first column, then its match in the second. An item in the second column can match more than one item in the first, or none. Select a matched item in the first column to undo the match.',
           )}
         </p>
       )}
@@ -148,6 +152,7 @@ const Matching: React.FC<MatchingProps> = ({ content, onResponseChange, initialR
                   type="button"
                   disabled={readOnly}
                   aria-pressed={selectedLeft === item.id}
+                  {...languageOf(item.text)}
                   className={classNames(styles.matchButton, {
                     [styles.matched]: matchedRightId,
                     [styles.selected]: selectedLeft === item.id,
@@ -155,9 +160,10 @@ const Matching: React.FC<MatchingProps> = ({ content, onResponseChange, initialR
                 >
                   {getLocalizedText(language, item.text)}
                   {matchedRightId && (
-                    <span className="cds--visually-hidden">
+                    // In the page's language, which the item's text may not be in.
+                    <span className="cds--visually-hidden" lang={i18n.language} dir={i18n.dir()}>
                       {t('matchedWith', 'Matched with {{item}}', {
-                        item: getLocalizedText(language, matchedRightItem?.text),
+                        item: isolate(getLocalizedText(language, matchedRightItem?.text)),
                         interpolation: { escapeValue: false },
                       })}
                     </span>
@@ -202,6 +208,7 @@ const Matching: React.FC<MatchingProps> = ({ content, onResponseChange, initialR
                   aria-disabled={!readOnly && !selectedLeft}
                   type="button"
                   className={classNames(styles.matchButton, { [styles.matched]: isMatched })}
+                  {...languageOf(item.text)}
                 >
                   {getLocalizedText(language, item.text)}
                 </button>

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RadioButton, RadioButtonGroup } from '@carbon/react';
 import { type TrueFalseContent, type TrueFalseResponse } from '../../../types';
-import { useContentLanguage } from '../../../utils/content-language';
+import { useContentLanguage, useTextLanguageAttributes } from '../../../utils/content-language';
 import { getLocalizedText } from '../../../utils/helpers';
 
 interface TrueFalseProps {
@@ -16,6 +16,7 @@ interface TrueFalseProps {
 const TrueFalse: React.FC<TrueFalseProps> = ({ content, onResponseChange, initialResponse, readOnly = false }) => {
   const { t } = useTranslation();
   const language = useContentLanguage();
+  const languageOf = useTextLanguageAttributes();
   const [selectedAnswer, setSelectedAnswer] = useState(initialResponse ? String(initialResponse.answer) : '');
 
   // A retry starts from the last answer, which can be submitted again unchanged.
@@ -34,7 +35,7 @@ const TrueFalse: React.FC<TrueFalseProps> = ({ content, onResponseChange, initia
   return (
     <RadioButtonGroup
       // The question names the group, so a screen reader reads it with each option.
-      legendText={<h2>{getLocalizedText(language, content.statement)}</h2>}
+      legendText={<h2 {...languageOf(content.statement)}>{getLocalizedText(language, content.statement)}</h2>}
       name="true-false-options"
       valueSelected={selectedAnswer}
       onChange={handleChange}

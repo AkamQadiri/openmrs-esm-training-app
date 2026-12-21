@@ -32,11 +32,21 @@ const renderNodes = (reactNodes) => {
 
 const useMock = [(k) => k, {}];
 useMock.t = (k, o) => (o && o.defaultValue) || (typeof o === 'string' ? o : k);
-useMock.i18n = { language: 'en' };
+useMock.i18n = { language: 'en', dir: () => 'ltr' };
 
 module.exports = {
   // this mock makes sure any components using the translate HoC receive the t function as a prop
-  Trans: ({ children, defaults }) => (children ? renderNodes(children) : defaults),
+  // Without children, gives the default text with its values in and its tags out, as the page shows it.
+  // Fills in the values and puts each self-closing tag's component in its place, dropping other tags.
+  Trans: ({ children, defaults, values = {}, components = {} }) =>
+    children
+      ? renderNodes(children)
+      : defaults
+          .replace(/\{\{\s*(\w+)\s*\}\}/g, (_, name) => values[name] ?? '')
+          .split(/<(\w+)\s*\/>/)
+          .map((part, index) =>
+            index % 2 === 1 ? React.cloneElement(components[part], { key: index }) : part.replace(/<\/?\w+\s*>/g, ''),
+          ),
   Translation: ({ children }) => children((k) => k, { i18n: {} }),
   useTranslation: () => useMock,
 

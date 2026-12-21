@@ -11,7 +11,7 @@ import {
 } from '../../resources/course.resource';
 import { type CourseStructure } from '../../types';
 import { showConfirmModal } from '../../utils/confirm';
-import { getErrorMessage } from '../../utils/helpers';
+import { getErrorMessage, isolate } from '../../utils/helpers';
 import { openModal } from '../../utils/modal';
 import { useTrainingAccess } from '../../utils/training-access';
 
@@ -31,7 +31,7 @@ interface CourseManageActionsProps {
 const CourseManageActions: React.FC<CourseManageActionsProps> = ({ courseUuid, course, onChange, className }) => {
   const { t } = useTranslation();
   const { canManageCourses, canPurgeCourses } = useTrainingAccess();
-  const names = { course: course.name, interpolation: { escapeValue: false } };
+  const names = { course: isolate(course.name), interpolation: { escapeValue: false } };
 
   // A ref as well as state, since a double click comes before the re-render that disables the buttons.
   const busy = useRef(false);

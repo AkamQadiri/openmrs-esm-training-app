@@ -51,6 +51,31 @@ describe('ExerciseEditor', () => {
     expect(screen.queryByText('Choose the correct answer for every blank.')).not.toBeInTheDocument();
   });
 
+  it('asks for the English text of every fill-in-blank option and for options that differ', async () => {
+    const user = userEvent.setup();
+    vi.mocked(useParams).mockReturnValue({ courseUuid: 'c1', exerciseUuid: 'e1' });
+    vi.mocked(useEditableExercise).mockReturnValue({
+      exercise: {
+        uuid: 'e1',
+        names: { en: 'Blanks' },
+        exerciseType: 'FILL_IN_BLANK',
+        content: { text: { en: 'A {1}' }, options: [{ en: 'concept' }, { fr: 'formulaire' }] },
+        validation: { correctAnswers: { 1: 'concept' } },
+      },
+      mutate: vi.fn(),
+    } as never);
+    vi.mocked(useEditableCourse).mockReturnValue({ course: { modules: [] }, mutate: vi.fn() } as never);
+    render(
+      <MemoryRouter>
+        <ExerciseEditor />
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(saveExercise).not.toHaveBeenCalled();
+    expect(screen.getByText('Enter the English text of every option, which students answer with.')).toBeInTheDocument();
+  });
+
   it('does not say why the exercise of another type cannot be saved before it is saved', async () => {
     const user = userEvent.setup();
     vi.mocked(useParams).mockReturnValue({ courseUuid: 'c1', exerciseUuid: 'new' });

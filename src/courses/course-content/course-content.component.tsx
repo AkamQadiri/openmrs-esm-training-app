@@ -12,6 +12,7 @@ import {
   getErrorMessage,
   getModuleUrl,
   isNotFoundError,
+  isolate,
   isRefusal,
 } from '../../utils/helpers';
 import CourseNavigation from './course-navigation.component';
@@ -166,7 +167,7 @@ const CourseContent: React.FC = () => {
                 <h1>{currentModule.display}</h1>
                 <p>
                   {t('moduleLockedExplanation', 'This module opens once you finish {{module}}.', {
-                    module: blockingModule.display,
+                    module: isolate(blockingModule.display),
                     interpolation: { escapeValue: false },
                   })}
                 </p>
@@ -176,7 +177,7 @@ const CourseContent: React.FC = () => {
                   onClick={() => navigate({ to: getModuleUrl(courseUuid, blockingModule) })}
                 >
                   {t('openModule', 'Open {{module}}', {
-                    module: blockingModule.display,
+                    module: isolate(blockingModule.display),
                     interpolation: { escapeValue: false },
                   })}
                 </Button>

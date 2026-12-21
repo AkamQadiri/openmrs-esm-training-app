@@ -15,7 +15,7 @@ import {
 import { showConfirmModal } from '../../utils/confirm';
 import { useLanguageName } from '../../utils/content-language';
 import { useExerciseTypeLabels } from '../../utils/exercise-types';
-import { getErrorMessage, getLocalizedText } from '../../utils/helpers';
+import { formatList, getErrorMessage, getLocalizedText } from '../../utils/helpers';
 import { useUnsavedChangesPrompt } from '../../utils/unsaved-changes';
 import {
   addModule,
@@ -31,6 +31,7 @@ import LocalizedTextInput from '../localized-text-input.component';
 import ConceptCreationForm from './concept-creation-form.component';
 import { createExerciseContent } from './exercise-content';
 import FillInBlankForm, {
+  getRepeatedOptions,
   getTranslationsWithOtherBlanks,
   hasAnswerForEveryBlank,
   withAnswersForBlanks,
@@ -107,11 +108,20 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
     ) {
       return t('chooseAnswerForEveryBlank', 'Choose the correct answer for every blank.');
     }
+    if (
+      draft.exerciseType === 'FILL_IN_BLANK' &&
+      (draft.content as FillInBlankContent).options.some((option) => !option.en?.trim())
+    ) {
+      return t('enterEnglishOfEveryOption', 'Enter the English text of every option, which students answer with.');
+    }
+    if (draft.exerciseType === 'FILL_IN_BLANK' && getRepeatedOptions(draft.content as FillInBlankContent).length > 0) {
+      return t('giveOptionsOwnText', 'Give each option its own English text.');
+    }
     if (draft.exerciseType === 'FILL_IN_BLANK') {
       const languages = getTranslationsWithOtherBlanks(draft.content as FillInBlankContent);
       if (languages.length > 0) {
         return t('translationBlanksDiffer', 'Use the blanks of the English text in each translation: {{languages}}.', {
-          languages: new Intl.ListFormat(getLocale()).format(languages.map(languageName)),
+          languages: formatList(languages.map(languageName)),
           interpolation: { escapeValue: false },
         });
       }
@@ -120,7 +130,7 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
       draft.exerciseType === 'MATCHING' &&
       !hasMatchForEveryLeftItem(draft.content as MatchingContent, draft.validation as never)
     ) {
-      return t('chooseMatchForEveryItem', 'Choose the match of every item on the left.');
+      return t('chooseMatchForEveryItem', 'Choose the match of every item in the first column.');
     }
     if (
       draft.exerciseType === 'FORM_CREATION' &&

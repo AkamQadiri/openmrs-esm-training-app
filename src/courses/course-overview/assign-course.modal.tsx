@@ -20,13 +20,8 @@ import { STUDENT_ROLE_UUID } from '../../constants/roles';
 import { assignCourse } from '../../resources/enrollment.resource';
 import { useRoles, useUserSearch } from '../../resources/user.resource';
 import { type UserWithPerson } from '../../types';
-import { getErrorMessage, toDueDate } from '../../utils/helpers';
+import { getErrorMessage, isolate, toDueDate } from '../../utils/helpers';
 import styles from './assign-course.scss';
-
-/** Names a user with the username too, as students can share a name. */
-function userLabel(user: UserWithPerson) {
-  return user.person ? `${user.person.display} (${user.display})` : user.display;
-}
 
 interface AssignCourseModalProps {
   courseUuid: string;
@@ -81,7 +76,7 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({ courseUuid, cours
       <ModalHeader
         closeModal={close}
         title={t('assignCourseTitle', 'Assign {{course}}', {
-          course: courseName,
+          course: isolate(courseName),
           interpolation: { escapeValue: false },
         })}
       />
@@ -136,6 +131,15 @@ const UserPicker: React.FC<{ users: Array<UserWithPerson>; onChange: (users: Arr
   onChange,
 }) => {
   const { t } = useTranslation();
+  // Names a user with the username too, as students can share a name.
+  const userLabel = (user: UserWithPerson) =>
+    user.person
+      ? t('nameWithUsername', '{{name}} ({{username}})', {
+          name: isolate(user.person.display),
+          username: isolate(user.display),
+          interpolation: { escapeValue: false },
+        })
+      : user.display;
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebounce(query);
   const { users: found, isLoading, error: searchError } = useUserSearch(debouncedQuery);

@@ -30,6 +30,7 @@ const FormCreation: React.FC<FormCreationProps> = ({
   const session = useSession();
   const { requirements } = content;
   const localize = (text: LocalizedText) => getLocalizedText(language, text);
+  // A yes-or-no requirement left out means no, which is graded too.
   const yesOrNo = (value: boolean) => (value ? t('yes', 'Yes') : t('no', 'No'));
 
   return (
@@ -45,13 +46,11 @@ const FormCreation: React.FC<FormCreationProps> = ({
           value={requirements.encounterType}
           copyable={false}
         />
-        {requirements.published !== undefined && (
-          <RequirementField
-            label={t('published', 'Published')}
-            value={yesOrNo(requirements.published)}
-            copyable={false}
-          />
-        )}
+        <RequirementField
+          label={t('published', 'Published')}
+          value={yesOrNo(requirements.published ?? false)}
+          copyable={false}
+        />
       </dl>
 
       {requirements.pages.length > 0 && (
@@ -74,13 +73,11 @@ const FormCreation: React.FC<FormCreationProps> = ({
                           label={t('section', 'Section {{number}}', { number: sectionIndex + 1 })}
                           value={localize(section.label)}
                         />
-                        {section.isExpanded !== undefined && (
-                          <RequirementField
-                            label={t('keepSectionExpanded', 'Keep section expanded')}
-                            value={yesOrNo(section.isExpanded)}
-                            copyable={false}
-                          />
-                        )}
+                        <RequirementField
+                          label={t('keepSectionExpanded', 'Keep section expanded')}
+                          value={yesOrNo(section.isExpanded ?? false)}
+                          copyable={false}
+                        />
                       </dl>
 
                       {section.questions.length > 0 && (
@@ -110,14 +107,12 @@ const FormCreation: React.FC<FormCreationProps> = ({
                                   value={question.questionOptions.rendering}
                                   copyable={false}
                                 />
-                                {question.required !== undefined && (
-                                  <RequirementField
-                                    className={styles.questionField}
-                                    label={t('required', 'Required')}
-                                    value={yesOrNo(question.required)}
-                                    copyable={false}
-                                  />
-                                )}
+                                <RequirementField
+                                  className={styles.questionField}
+                                  label={t('requiredQuestion', 'Required')}
+                                  value={yesOrNo(question.required ?? false)}
+                                  copyable={false}
+                                />
                                 <RequirementField
                                   className={styles.questionField}
                                   label={t('concept', 'Concept')}
@@ -168,7 +163,7 @@ const FormCreation: React.FC<FormCreationProps> = ({
         <AccordionItem title={t('help', 'Help')}>
           <h3>{t('howToNavigateFormBuilder', 'How to navigate to the form builder page')}</h3>
           <ol>
-            <li>{t('openAppMenuStep', 'Click the top right app menu')}</li>
+            <li>{t('openAppMenuStep', 'Open the app menu, the grid icon in the top bar')}</li>
             <li>
               {t(
                 'openSystemAdministrationStep',

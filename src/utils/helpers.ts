@@ -24,6 +24,44 @@ export function formatOptionalDate(date: string | number | undefined): string {
   return formatDate(toDate(date), { time: false });
 }
 
+/** Formats a number as the user's language writes it: "1,234.5", "1 234,5". */
+export function formatNumber(value: number, options?: Intl.NumberFormatOptions): string {
+  return new Intl.NumberFormat(getLocale(), options).format(value);
+}
+
+/**
+ * Marks a name put into a sentence as a text of its own, so that a name in one direction inside a sentence in the
+ * other, such as an English course name in a Hebrew question, keeps the punctuation around it in place.
+ */
+export function isolate(text: string): string {
+  return `\u2068${text}\u2069`;
+}
+
+/** Joins items as the user's language writes a list: "A, B, and C", "A، B و C", "A、B和C". */
+export function formatList(items: Array<string>, options?: Intl.ListFormatOptions): string {
+  return new Intl.ListFormat(getLocale(), options).format(items);
+}
+
+/**
+ * Makes a text comparable for searching: lowercase and without accents, so that "evaluation" finds "Évaluation".
+ * Scripts without case or accents are left as they are.
+ */
+export function toSearchText(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/\p{Mn}/gu, '')
+    .toLocaleLowerCase(getLocale())
+    .trim();
+}
+
+/**
+ * Whether two answer texts are the same answer by the server's rule: the same text once composed (NFC), stripped of
+ * surrounding white space and lowercased.
+ */
+export function isSameAnswer(a: string, b: string): boolean {
+  return a?.normalize('NFC').trim().toLowerCase() === b?.normalize('NFC').trim().toLowerCase();
+}
+
 /** A percentage from 0 to 100, rounded to one decimal and written as the user's language writes it: "66.7%", "66,7 %". */
 export function formatPercentage(value: number): string {
   return new Intl.NumberFormat(getLocale(), { style: 'percent', maximumFractionDigits: 1 }).format(value / 100);
@@ -75,22 +113,21 @@ export function formatMinutes(minutes: number): string {
 }
 
 /**
- * Returns the text in the language, such as "fr-CA", or else in its base language, such as "fr", which is the one
- * the backend grades against, or else in English, or else in any language there is.
+ * Returns the text in the language, such as "fr-CA", or else in its base language, such as "fr", or else in English,
+ * or else in any language there is.
  */
 export function getLocalizedText(language: string, localizedContent: LocalizedText | undefined): string {
-  if (!localizedContent) {
-    return '';
-  }
+  const textLanguage = getTextLanguage(language, localizedContent);
+  return textLanguage ? localizedContent[textLanguage] : '';
+}
 
+/** Returns the language getLocalizedText takes the text from, or undefined if there is no text. */
+export function getTextLanguage(language: string, localizedContent: LocalizedText | undefined): string | undefined {
+  if (!localizedContent) {
+    return undefined;
+  }
   const baseLanguage = language?.split(/[-_]/)[0];
-  return (
-    localizedContent[language] ||
-    localizedContent[baseLanguage] ||
-    localizedContent['en'] ||
-    Object.values(localizedContent)[0] ||
-    ''
-  );
+  return [language, baseLanguage, 'en', ...Object.keys(localizedContent)].find((key) => key && localizedContent[key]);
 }
 
 /** Formats a file size in the user's locale, such as "2.4 MB". */

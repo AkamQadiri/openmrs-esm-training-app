@@ -109,15 +109,26 @@ const CourseOverview: React.FC = () => {
           : t('yourScore', 'Your score is {{score}}.', { score: formatPercentage(enrollment.score) });
     }
   } else if (modules.some((module) => countsTowardScore(modules, module))) {
-    const firstAnswerNote = modules.some((module) => module.required)
-      ? t('firstAnswerToRequiredCounts', 'Your first answer to each required exercise counts toward your score.')
-      : t('firstAnswerToEachCounts', 'Your first answer to each exercise counts toward your score.');
-    scoringNote =
-      courseStructure.passMark != null
-        ? `${t('passMarkNote', 'You need a score of {{passMark}} to pass.', {
-            passMark: formatPercentage(courseStructure.passMark),
-          })} ${firstAnswerNote}`
-        : firstAnswerNote;
+    const hasRequired = modules.some((module) => module.required);
+    if (courseStructure.passMark == null) {
+      scoringNote = hasRequired
+        ? t('firstAnswerToRequiredCounts', 'Your first answer to each required exercise counts toward your score.')
+        : t('firstAnswerToEachCounts', 'Your first answer to each exercise counts toward your score.');
+    } else {
+      // Whole texts rather than sentences put together, since languages join sentences differently.
+      const passMark = formatPercentage(courseStructure.passMark);
+      scoringNote = hasRequired
+        ? t(
+            'passMarkAndFirstAnswerToRequiredCounts',
+            'You need a score of {{passMark}} to pass. Your first answer to each required exercise counts toward your score.',
+            { passMark },
+          )
+        : t(
+            'passMarkAndFirstAnswerToEachCounts',
+            'You need a score of {{passMark}} to pass. Your first answer to each exercise counts toward your score.',
+            { passMark },
+          );
+    }
   }
 
   const handleContinueCourse = () => {

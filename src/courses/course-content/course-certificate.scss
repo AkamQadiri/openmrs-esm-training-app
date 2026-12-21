@@ -51,6 +51,8 @@
 .certificate .name,
 .certificate .course {
   @include type.type-style('heading-04');
+  display: block;
+  margin-block: layout.$spacing-04;
 }
 
 .certificate .issuer {

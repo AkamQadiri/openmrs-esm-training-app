@@ -5,13 +5,11 @@
   background-color: $ui-02;
   border: 1px solid $ui-03;
 
-  // A long title, such as a file name, ends in an ellipsis instead of pushing the header action out.
+  // A long title, such as a file name or a long translation, wraps instead of pushing the header action out.
   > :first-child {
     h4 {
       min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      overflow-wrap: anywhere;
     }
 
     > :not(h4) {

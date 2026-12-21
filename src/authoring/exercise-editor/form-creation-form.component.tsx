@@ -35,7 +35,7 @@ const newQuestion = (): FormQuestion => ({
 
 /**
  * The form the student must build: its details, and its pages, sections and questions in order. A field left empty
- * means the form must not have it, except a name or label, which is then not checked.
+ * means the form must not have it, except the form's name, which is then not checked.
  */
 const FormCreationForm: React.FC<FormCreationFormProps> = ({ id, content, onChange }) => {
   const { t } = useTranslation();
@@ -112,7 +112,7 @@ const FormCreationForm: React.FC<FormCreationFormProps> = ({ id, content, onChan
         </div>
         <Checkbox
           id={`${key}-required`}
-          labelText={t('required', 'Required')}
+          labelText={t('requiredQuestion', 'Required')}
           checked={question.required ?? false}
           onChange={(_, { checked }) => onQuestionChange({ ...question, required: checked })}
         />
@@ -192,7 +192,7 @@ const FormCreationForm: React.FC<FormCreationFormProps> = ({ id, content, onChan
       <p className="cds--label">
         {t(
           'formToCreate',
-          'The form the student must build. A field left empty means the form must not have it, except a name or label, which is then not checked.',
+          "The form the student must build. A field left empty means the form must not have it, except the form's name, which is then not checked.",
         )}
       </p>
       <LocalizedTextInput

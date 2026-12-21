@@ -4,7 +4,7 @@ import { Button } from '@carbon/react';
 import { ArrowRightIcon, navigate, showSnackbar } from '@openmrs/esm-framework';
 import { completeModule } from '../../resources/enrollment.resource';
 import { type CourseEnrollment, type CourseModule } from '../../types';
-import { getErrorMessage, getModuleUrl } from '../../utils/helpers';
+import { formatList, getErrorMessage, getModuleUrl, isolate } from '../../utils/helpers';
 import styles from './course-navigation.scss';
 
 interface CourseNavigationProps {
@@ -53,7 +53,7 @@ const CourseNavigation: React.FC<CourseNavigationProps> = ({
       showSnackbar({
         title: t('courseNotComplete', 'Complete the remaining modules to finish the course'),
         subtitle: t('incompleteModules', 'Not completed: {{modules}}', {
-          modules: incompleteCountedModules.map((module) => module.display).join(', '),
+          modules: formatList(incompleteCountedModules.map((module) => isolate(module.display))),
           interpolation: { escapeValue: false },
         }),
         kind: 'warning',

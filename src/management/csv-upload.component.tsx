@@ -19,8 +19,8 @@ interface CsvUploadProps {
 /** Explains the file format and takes the file. */
 const CsvUpload: React.FC<CsvUploadProps> = ({ isChecking, onFileSelected }) => {
   const { t } = useTranslation();
-  const required = t('required', 'Required');
-  const optional = t('optional', 'Optional');
+  const required = t('requiredColumn', 'Required');
+  const optional = t('optionalColumn', 'Optional');
 
   const rows = [
     { id: 'username', column: <code>username</code>, required, values: t('usernameColumn', 'Unique sign-in name') },
@@ -62,7 +62,7 @@ const CsvUpload: React.FC<CsvUploadProps> = ({ isChecking, onFileSelected }) => 
       <p className={styles.description}>
         {t(
           'studentFileDescription',
-          'Each row of the CSV file becomes a student account. The first row names the columns.',
+          'Each row of the CSV file becomes a student account. The first row names the columns. Save the file as UTF-8, which Excel calls CSV UTF-8.',
         )}
       </p>
       <DataTableWrapper ariaLabel={t('csvColumns', 'CSV columns')} rows={rows} headers={headers} />

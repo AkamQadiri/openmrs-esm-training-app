@@ -16,8 +16,8 @@ import {
   type OrderingResponse,
   type TrueFalseResponse,
 } from '../../../types';
-import { useContentLanguage } from '../../../utils/content-language';
-import { getErrorMessage, getLocalizedText } from '../../../utils/helpers';
+import { useContentLanguage, useTextLanguageAttributes } from '../../../utils/content-language';
+import { getErrorMessage, getLocalizedText, isolate } from '../../../utils/helpers';
 import ConceptCreation from './concept-creation.component';
 import CorrectAnswer from './correct-answer.component';
 import FillInBlank from './fill-in-blank.component';
@@ -47,6 +47,7 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
 }) => {
   const { t } = useTranslation();
   const language = useContentLanguage();
+  const languageOf = useTextLanguageAttributes();
   // The student's answer, or null until it is complete enough to submit.
   const [response, setResponse] = useState<unknown>(null);
   // The reply to the last submission, which alone lists why the answer is wrong.
@@ -173,7 +174,11 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
         {exercise.name}
       </h1>
 
-      {instructions && <p className={styles.instructions}>{instructions}</p>}
+      {instructions && (
+        <p className={styles.instructions} {...languageOf(exercise.content.instructions)}>
+          {instructions}
+        </p>
+      )}
 
       {!lastCompleted && attemptNotes.length > 0 && (
         <InlineNotification
@@ -221,7 +226,7 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
         {hasFailedAttempt && reviewLesson && (
           <ConfigurableLink to={reviewLesson.url} className={styles.reviewLink}>
             {t('reviewLesson', 'Read {{lesson}} again', {
-              lesson: reviewLesson.name,
+              lesson: isolate(reviewLesson.name),
               interpolation: { escapeValue: false },
             })}
           </ConfigurableLink>
@@ -288,12 +293,17 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
 export const ExercisePreview: React.FC<{ exercise: Exercise }> = ({ exercise }) => {
   const { t } = useTranslation();
   const language = useContentLanguage();
+  const languageOf = useTextLanguageAttributes();
   const instructions = getLocalizedText(language, exercise.content.instructions);
 
   return (
     <article className={styles.exerciseContainer}>
       <h1>{exercise.name}</h1>
-      {instructions && <p className={styles.instructions}>{instructions}</p>}
+      {instructions && (
+        <p className={styles.instructions} {...languageOf(exercise.content.instructions)}>
+          {instructions}
+        </p>
+      )}
       <div className={styles.exerciseSection}>
         <ExerciseInputs exercise={exercise} onResponseChange={() => {}} />
       </div>

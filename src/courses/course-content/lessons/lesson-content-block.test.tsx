@@ -83,6 +83,20 @@ describe('LessonContentBlock', () => {
     expect(screen.getByText('Your browser does not support the audio tag').tagName).toBe('VIDEO');
   });
 
+  it("names a player by its caption, in the caption's language, while its own text stays in the page's", () => {
+    vi.mocked(useMediaFile).mockReturnValue({} as ReturnType<typeof useMediaFile>);
+    render(
+      <LessonContentBlock
+        block={{ type: 'video', properties: { uuid: 'video-uuid', caption: { fr: 'Lavage des mains' } } }}
+      />,
+    );
+
+    const player = screen.getByText('Your browser does not support the video tag');
+    expect(player).toHaveAccessibleName('Lavage des mains');
+    expect(player).not.toHaveAttribute('lang');
+    expect(screen.getByText('Lavage des mains')).toHaveAttribute('lang', 'fr');
+  });
+
   it('offers to open a file in a new tab or download it, under its title', () => {
     vi.mocked(useMediaFile).mockReturnValue({ filename: 'guide.pdf', size: 2400000 } as ReturnType<
       typeof useMediaFile

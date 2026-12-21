@@ -45,7 +45,7 @@ describe('CourseCertificate', () => {
     mockCourse('2026-12-01T10:00:00.000+0000', { score: 90, passed: true });
     render(<CourseCertificate />);
 
-    expect(screen.getByText('on {{date}} with a score of {{score}}')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Certificate of completion' })).toHaveTextContent(/with a score of 90/);
   });
 
   it('names the issuer that the configuration gives', () => {

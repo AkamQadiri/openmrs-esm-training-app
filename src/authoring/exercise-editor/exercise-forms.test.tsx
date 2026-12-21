@@ -12,6 +12,7 @@ import {
 import { ContentLanguageProvider } from '../../utils/content-language';
 import { createExerciseContent, type ExerciseTypeFormProps } from './exercise-content';
 import FillInBlankForm, {
+  getRepeatedOptions,
   getTranslationsWithOtherBlanks,
   hasAnswerForEveryBlank,
   withAnswersForBlanks,
@@ -66,6 +67,17 @@ describe('exercise forms', () => {
     expect(latest.validation.correctAnswers).toEqual({ '1': 'concepts', '2': 'form' });
     expect(withAnswersForBlanks(latest.content, latest.validation)).toEqual({ correctAnswers: { '1': 'concepts' } });
     expect(hasAnswerForEveryBlank({ ...content, text: { en: '{1} {3}' } }, latest.validation)).toBe(false);
+  });
+
+  it('marks options whose English texts are the same answer, which students could not be graded apart on', () => {
+    const content: FillInBlankContent = {
+      text: { en: 'A {1} and a {2}' },
+      options: [{ en: 'concept' }, { en: 'form' }, { en: ' Concept' }],
+    };
+    showForm(FillInBlankForm, content, { correctAnswers: {} });
+
+    expect(getRepeatedOptions(content)).toEqual([0, 2]);
+    expect(screen.getAllByText('Another option has this English text')).toHaveLength(2);
   });
 
   it('finds the translations whose blanks are not those of the English text', () => {

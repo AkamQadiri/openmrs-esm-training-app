@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@carbon/react';
 import { ArrowDownIcon, ArrowUpIcon } from '@openmrs/esm-framework';
 import { type OrderingContent, type OrderingResponse } from '../../../types';
-import { useContentLanguage } from '../../../utils/content-language';
+import { useContentLanguage, useTextLanguageAttributes } from '../../../utils/content-language';
 import { getLocalizedText, shuffle } from '../../../utils/helpers';
 import styles from './ordering.scss';
 
@@ -18,6 +18,7 @@ interface OrderingProps {
 const Ordering: React.FC<OrderingProps> = ({ content, onResponseChange, initialResponse, readOnly = false }) => {
   const { t } = useTranslation();
   const language = useContentLanguage();
+  const languageOf = useTextLanguageAttributes();
   const [order, setOrder] = useState(() => {
     const itemIds = content.items.map((item) => item.id);
     if (!initialResponse) {
@@ -33,8 +34,8 @@ const Ordering: React.FC<OrderingProps> = ({ content, onResponseChange, initialR
   const buttonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
-  const textOf = (itemId: string) =>
-    getLocalizedText(language, content.items.find((candidate) => candidate.id === itemId)?.text);
+  const itemText = (itemId: string) => content.items.find((candidate) => candidate.id === itemId)?.text;
+  const textOf = (itemId: string) => getLocalizedText(language, itemText(itemId));
 
   useEffect(() => {
     if (focusTarget) {
@@ -76,7 +77,9 @@ const Ordering: React.FC<OrderingProps> = ({ content, onResponseChange, initialR
 
           return (
             <li key={itemId} className={styles.orderItem}>
-              <span className={styles.itemText}>{text}</span>
+              <span className={styles.itemText} {...languageOf(itemText(itemId))}>
+                {text}
+              </span>
               <Button
                 kind="ghost"
                 size="sm"

@@ -21,7 +21,7 @@ const TrueFalseForm: React.FC<TrueFalseFormProps> = ({ id, content, validation, 
       />
       <RadioButtonGroup
         name={`${id}-correct`}
-        legendText={t('theStatementIs', 'The statement is')}
+        legendText={t('rightAnswer', 'Right answer')}
         valueSelected={String(validation.correctAnswer)}
         onChange={(value) => onChange(content, { correctAnswer: value === 'true' })}
       >

@@ -10,5 +10,5 @@
 }
 
 :global(.omrs-breakpoint-gt-tablet) .container {
-  margin-left: var(--omrs-sidenav-width);
+  margin-inline-start: var(--omrs-sidenav-width);
 }

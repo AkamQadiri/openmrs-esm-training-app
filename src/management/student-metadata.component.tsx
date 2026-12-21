@@ -26,7 +26,7 @@ import {
   useStudentMetadata,
 } from '../resources/student-metadata.resource';
 import { showConfirmModal } from '../utils/confirm';
-import { formatOptionalDate, getErrorMessage } from '../utils/helpers';
+import { formatOptionalDate, getErrorMessage, isolate } from '../utils/helpers';
 import styles from './student-metadata.scss';
 
 /** The selected concepts and forms, by uuid, with their names for the messages. */
@@ -53,7 +53,7 @@ const StudentMetadataPage: React.FC = () => {
       title:
         uuids.length === 1
           ? t('retireMetadataQuestion', 'Retire {{name}}?', {
-              name: items[uuids[0]],
+              name: isolate(items[uuids[0]]),
               interpolation: { escapeValue: false },
             })
           : t('retireSelectedMetadataQuestion', 'Retire {{count}} concepts and forms?', { count: uuids.length }),
@@ -79,7 +79,7 @@ const StudentMetadataPage: React.FC = () => {
           showSnackbar({
             kind: 'error',
             title: t('metadataNotRetired', '{{name}} could not be retired', {
-              name: items[uuid],
+              name: isolate(items[uuid]),
               interpolation: { escapeValue: false },
             }),
             subtitle: getErrorMessage(t, reason),

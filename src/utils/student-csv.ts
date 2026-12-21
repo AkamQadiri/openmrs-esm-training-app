@@ -88,6 +88,15 @@ export function validateStudents(
       errors.push(t('familyNameTooLong', 'Family name is longer than 50 characters'));
     }
 
+    if (`${student.givenName}${student.familyName ?? ''}`.includes('?')) {
+      errors.push(
+        t(
+          'nameHasQuestionMark',
+          'The name has a question mark, which Excel writes for letters it cannot save. In Excel, save the file as CSV UTF-8.',
+        ),
+      );
+    }
+
     if (!genders.includes(student.gender.toUpperCase())) {
       errors.push(t('genderInvalid', 'Gender must be M, F, O or U'));
     }

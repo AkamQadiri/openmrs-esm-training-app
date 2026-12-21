@@ -2,13 +2,16 @@ import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Select, SelectItem } from '@carbon/react';
 import { type FillInBlankContent, type FillInBlankResponse } from '../../../types';
-import { useContentLanguage } from '../../../utils/content-language';
-import { getLocalizedText } from '../../../utils/helpers';
+import { useContentLanguage, useTextLanguageAttributes } from '../../../utils/content-language';
+import { getLocalizedText, isSameAnswer } from '../../../utils/helpers';
 import styles from './fill-in-blank.scss';
 
 interface FillInBlankProps {
   content: FillInBlankContent;
-  /** Receives the option text in each blank, by blank id, or null until every blank is filled. */
+  /**
+   * Receives the English text of the option in each blank, by blank id, or null until every blank is filled. The
+   * backend grades the English text, whatever language the student sees.
+   */
   onResponseChange: (response: FillInBlankResponse | null) => void;
   /** The answer the student submitted last, which the inputs start from. */
   initialResponse?: FillInBlankResponse;
@@ -18,9 +21,19 @@ interface FillInBlankProps {
 /** A blank, which the text marks as {1}, {2} and so on, capturing its id. */
 export const blankPattern = /\{([1-9][0-9]*)\}/g;
 
+/**
+ * The index of the option an answer chose. Answers hold the option's English text; older ones hold its text in the
+ * language the student answered in.
+ */
+function findOption(options: FillInBlankContent['options'], text: string) {
+  const index = options.findIndex((option) => isSameAnswer(option.en, text));
+  return index !== -1 ? index : options.findIndex((option) => Object.values(option).includes(text));
+}
+
 const FillInBlank: React.FC<FillInBlankProps> = ({ content, onResponseChange, initialResponse, readOnly = false }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const language = useContentLanguage();
+  const languageOf = useTextLanguageAttributes();
   // Splitting on the blanks puts the id of each blank at an odd index, between the texts around it.
   const parts = getLocalizedText(language, content.text).split(blankPattern);
   const blankIds = parts.filter((_, index) => index % 2 === 1);
@@ -31,15 +44,16 @@ const FillInBlank: React.FC<FillInBlankProps> = ({ content, onResponseChange, in
       Object.entries(initialResponse ?? {})
         // A blank removed from the exercise since the answer was submitted is left out.
         .filter(([id]) => blankIds.includes(id))
-        // The text is in the language the student answered in, which may not be the current one.
-        .map(([id, text]) => [id, content.options.findIndex((option) => Object.values(option).includes(text))])
+        .map(([id, text]) => [id, findOption(content.options, text)])
         .filter(([, optionIndex]) => optionIndex !== -1),
     ),
   );
 
   const reportAnswers = (newAnswers: Record<string, number>) => {
     const isComplete = blankIds.every((id) => id in newAnswers);
-    onResponseChange(isComplete ? Object.fromEntries(blankIds.map((id) => [id, optionTexts[newAnswers[id]]])) : null);
+    onResponseChange(
+      isComplete ? Object.fromEntries(blankIds.map((id) => [id, content.options[newAnswers[id]].en])) : null,
+    );
   };
 
   // A retry starts from the last answer, which can be submitted again unchanged.
@@ -63,8 +77,11 @@ const FillInBlank: React.FC<FillInBlankProps> = ({ content, onResponseChange, in
     reportAnswers(newAnswers);
   };
 
+  // The sentence takes the language and direction of its text; the select's own words keep the page's.
+  const pageLanguage = { lang: i18n.language, dir: i18n.dir() };
+
   return (
-    <div className={styles.text}>
+    <div className={styles.text} {...languageOf(content.text)}>
       {parts.map((part, index) => {
         if (index % 2 === 0) {
           return <React.Fragment key={index}>{part}</React.Fragment>;
@@ -80,7 +97,7 @@ const FillInBlank: React.FC<FillInBlankProps> = ({ content, onResponseChange, in
             key={index}
             id={`blank-${index}`}
             className={styles.blank}
-            labelText={t('blankNumber', 'Blank {{number}}', { number: blankId })}
+            labelText={<span {...pageLanguage}>{t('blankNumber', 'Blank {{number}}', { number: blankId })}</span>}
             hideLabel
             inline
             size="sm"
@@ -88,7 +105,7 @@ const FillInBlank: React.FC<FillInBlankProps> = ({ content, onResponseChange, in
             onChange={(event) => handleChange(blankId, event.target.value)}
             readOnly={readOnly}
           >
-            <SelectItem value="" text={t('chooseAnswer', 'Choose an answer')} />
+            <SelectItem value="" text={t('chooseAnswer', 'Choose an answer')} {...pageLanguage} />
             {optionTexts.map(
               (optionText, optionIndex) =>
                 !usedByOtherBlanks.includes(optionIndex) && (

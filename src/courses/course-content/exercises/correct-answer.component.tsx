@@ -10,7 +10,7 @@ import {
   type TrueFalseResponse,
 } from '../../../types';
 import { useContentLanguage } from '../../../utils/content-language';
-import { getLocalizedText } from '../../../utils/helpers';
+import { getLocalizedText, isSameAnswer } from '../../../utils/helpers';
 import { blankPattern } from './fill-in-blank.component';
 import styles from './exercise-viewer.scss';
 
@@ -45,9 +45,14 @@ const CorrectAnswer: React.FC<CorrectAnswerProps> = ({ exercise, answer }) => {
       const blanks = answer as FillInBlankResponse;
       // The blank ids are at the odd indexes, as in the exercise.
       const parts = localize(exercise.content.text).split(blankPattern);
+      // The answers are the English texts of the options, shown in the language the options are shown in.
+      const optionText = (english: string) =>
+        localize(exercise.content.options.find((option) => isSameAnswer(option.en, english))) || english;
       return (
         <span className={styles.answerText}>
-          {parts.map((part, index) => (index % 2 === 0 ? part : <strong key={index}>{blanks[part]}</strong>))}
+          {parts.map((part, index) =>
+            index % 2 === 0 ? part : <strong key={index}>{optionText(blanks[part])}</strong>,
+          )}
         </span>
       );
     }

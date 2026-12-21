@@ -5,6 +5,7 @@ import { ErrorState, useDebounce } from '@openmrs/esm-framework';
 import { UserProgress } from '../components';
 import { useStudentSearch, useUserAnalytics } from '../resources/analytics.resource';
 import { type User } from '../types';
+import { isolate } from '../utils/helpers';
 import StudentLink from './student-link.component';
 import panelStyles from './analytics-panel.scss';
 import styles from './user-analytics-panel.scss';
@@ -40,7 +41,10 @@ const UserAnalyticsPanel: React.FC<UserAnalyticsPanelProps> = ({ user, onSelectS
       <StudentSearch onSelectStudent={onSelectStudent} />
       {user && (
         <h2 ref={headingRef} tabIndex={-1} className={styles.userName}>
-          {t('analyticsFor', 'Analytics for {{name}}', { name: user.display, interpolation: { escapeValue: false } })}
+          {t('analyticsFor', 'Analytics for {{name}}', {
+            name: isolate(user.display),
+            interpolation: { escapeValue: false },
+          })}
         </h2>
       )}
       {content}

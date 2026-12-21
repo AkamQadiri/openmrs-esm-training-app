@@ -7,7 +7,7 @@ import { useCourseAnalytics } from '../resources/analytics.resource';
 import { useAllCourses } from '../resources/course.resource';
 import { type Course, type CourseAnalytics, type ModuleStatistics, type User } from '../types';
 import { useExerciseTypeLabels } from '../utils/exercise-types';
-import { formatMinutes, formatPercentage } from '../utils/helpers';
+import { formatMinutes, formatNumber, formatPercentage, toSearchText } from '../utils/helpers';
 import CourseStudents from './course-students.component';
 import panelStyles from './analytics-panel.scss';
 import styles from './course-analytics-panel.scss';
@@ -73,8 +73,7 @@ const CourseAnalyticsPanel: React.FC<CourseAnalyticsPanelProps> = ({ onSelectStu
           )}
           // The field holds the chosen course's name until the user types, and then every course is offered.
           shouldFilterItem={({ item, inputValue }) =>
-            inputValue === selectedCourse.name ||
-            item.name.toLowerCase().includes((inputValue ?? '').trim().toLowerCase())
+            inputValue === selectedCourse.name || toSearchText(item.name).includes(toSearchText(inputValue ?? ''))
           }
           // Clearing the field keeps the course shown until another is chosen.
           onChange={({ selectedItem }) => selectedItem && setSelectedCourseUuid(selectedItem.uuid)}
@@ -86,23 +85,23 @@ const CourseAnalyticsPanel: React.FC<CourseAnalyticsPanelProps> = ({ onSelectStu
   );
 };
 
-/** Ratings are given from 1 to 5. */
-function formatRating(value: number) {
-  return `${value.toFixed(1)} / 5`;
-}
-
 const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ courseAnalytics }) => {
   const { t } = useTranslation();
   const { moduleStatistics, feedbackSummary } = courseAnalytics;
   const moduleStatisticsTitle = t('moduleStatistics', 'Module statistics');
   const feedbackSummaryTitle = t('feedbackSummary', 'Feedback summary');
   const exerciseTypeLabels = useExerciseTypeLabels();
+  // Ratings are given from 1 to 5.
+  const formatRating = (value: number) =>
+    t('ratingOutOfFive', '{{rating}} / 5', {
+      rating: formatNumber(value, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+    });
 
   const moduleStatisticsHeaders = [
     { key: 'name', header: t('module', 'Module') },
     { key: 'type', header: t('type', 'Type') },
-    { key: 'studentsStarted', header: t('started', 'Started') },
-    { key: 'studentsCompleted', header: t('completed', 'Completed') },
+    { key: 'studentsStarted', header: t('startedCount', 'Started') },
+    { key: 'studentsCompleted', header: t('completedCount', 'Completed') },
     { key: 'studentsAnswered', header: t('answered', 'Answered') },
     { key: 'firstTryPassRate', header: t('passedOnFirstTry', 'Passed on first try') },
     { key: 'averageAttempts', header: t('averageAttempts', 'Average attempts') },
@@ -126,11 +125,14 @@ const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ cour
       stat.moduleType === 'LESSON'
         ? t('lesson', 'Lesson')
         : (exerciseTypeLabels[stat.exerciseType] ?? stat.exerciseType),
-    studentsStarted: stat.studentsStarted,
-    studentsCompleted: stat.studentsCompleted,
-    studentsAnswered: stat.studentsAnswered ?? '-',
+    studentsStarted: formatNumber(stat.studentsStarted),
+    studentsCompleted: formatNumber(stat.studentsCompleted),
+    studentsAnswered: stat.studentsAnswered != null ? formatNumber(stat.studentsAnswered) : '-',
     firstTryPassRate: stat.firstTryPassRate != null ? formatPercentage(stat.firstTryPassRate) : '-',
-    averageAttempts: stat.averageAttempts != null ? stat.averageAttempts.toFixed(1) : '-',
+    averageAttempts:
+      stat.averageAttempts != null
+        ? formatNumber(stat.averageAttempts, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+        : '-',
     medianTimeSpent: stat.medianTimeSpentMinutes != null ? formatMinutes(stat.medianTimeSpentMinutes) : '-',
   }));
 
@@ -138,10 +140,11 @@ const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ cour
     <>
       <StatisticsGrid>
         <StatisticTile label={t('totalEnrollments', 'Total enrollments')} value={courseAnalytics.totalEnrollments} />
-        <StatisticTile label={t('notStarted', 'Not started')} value={courseAnalytics.notStartedEnrollments} />
-        <StatisticTile label={t('inProgress', 'In progress')} value={courseAnalytics.inProgressEnrollments} />
+        {/* Counts of students, which some languages label differently from a status. */}
+        <StatisticTile label={t('notStartedCount', 'Not started')} value={courseAnalytics.notStartedEnrollments} />
+        <StatisticTile label={t('inProgressCount', 'In progress')} value={courseAnalytics.inProgressEnrollments} />
         <StatisticTile
-          label={t('completed', 'Completed')}
+          label={t('completedCount', 'Completed')}
           value={courseAnalytics.completedEnrollments}
           detail={t('completionRateDetail', '{{rate}} completion rate', {
             rate: formatPercentage(courseAnalytics.completionRate),
@@ -155,7 +158,7 @@ const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ cour
         )}
         {courseAnalytics.passedEnrollments != null && (
           <StatisticTile
-            label={t('passed', 'Passed')}
+            label={t('passedCount', 'Passed')}
             value={courseAnalytics.passedEnrollments}
             detail={t('passMarkDetail', 'Pass mark {{passMark}}', {
               passMark: formatPercentage(courseAnalytics.passMark),
@@ -166,7 +169,7 @@ const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ cour
           <StatisticTile
             label={t('assigned', 'Assigned')}
             value={courseAnalytics.assignedEnrollments}
-            detail={t('overdueCount', '{{number}} overdue', { number: courseAnalytics.overdueEnrollments })}
+            detail={t('overdueCount', '{{count}} overdue', { count: courseAnalytics.overdueEnrollments })}
           />
         )}
       </StatisticsGrid>

@@ -76,6 +76,29 @@ describe('BulkStudentCreation', () => {
     expect(screen.getByLabelText(/Drag and drop a CSV file/)).toBeInTheDocument();
   });
 
+  it('refuses a file that is not saved as UTF-8, and asks for CSV UTF-8', async () => {
+    const user = userEvent.setup();
+    render(<BulkStudentCreation />);
+
+    // "Hélène" as Excel on a Western Windows PC saves a plain CSV, in Windows-1252.
+    const windows1252 = new Uint8Array([0x48, 0xe9, 0x6c, 0xe8, 0x6e, 0x65]);
+    await user.upload(
+      screen.getByLabelText(/Drag and drop a CSV file/),
+      new File([new TextEncoder().encode('username,givenName,gender\njdoe,'), windows1252, ',F'], 'class.csv', {
+        type: 'text/csv',
+      }),
+    );
+
+    expect(showSnackbar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'error',
+        title: 'The file is not saved as UTF-8',
+        subtitle: 'In Excel, save it as CSV UTF-8, then choose it again.',
+      }),
+    );
+    expect(findTakenUsernames).not.toHaveBeenCalled();
+  });
+
   it('creates only the rows that are ready and reports each by its row in the file', async () => {
     const user = userEvent.setup();
     vi.mocked(createStudent).mockImplementation(async (student) => {

@@ -13,7 +13,7 @@ import {
 import { ModuleTypeTag, SectionCard } from '../components';
 import { showConfirmModal } from '../utils/confirm';
 import { useExerciseTypeLabels } from '../utils/exercise-types';
-import { getErrorMessage } from '../utils/helpers';
+import { getErrorMessage, isolate } from '../utils/helpers';
 import { openModal } from '../utils/modal';
 import { type EditableModule, removeModule, updateModule } from './authoring.resource';
 import styles from './module-list.scss';
@@ -68,7 +68,7 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
   const confirmRemove = (module: EditableModule) =>
     showConfirmModal({
       title: t('removeFromCourse', 'Remove {{item}} from the course?', {
-        item: module.display,
+        item: isolate(module.display),
         interpolation: { escapeValue: false },
       }),
       explanation: t(
@@ -127,7 +127,7 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
                   labelText={t('required', 'Required')}
                   // Names the module, as every row has a box labeled Required.
                   aria-label={t('requiredItem', 'Required: {{item}}', {
-                    item: module.display,
+                    item: isolate(module.display),
                     interpolation: { escapeValue: false },
                   })}
                   checked={module.required}
@@ -139,7 +139,7 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
                     kind="ghost"
                     size="sm"
                     label={t('editItem', 'Edit {{item}}', {
-                      item: module.display,
+                      item: isolate(module.display),
                       interpolation: { escapeValue: false },
                     })}
                     onClick={() => navigate({ to: `${editorUrl}/${editPath}` })}
@@ -150,7 +150,7 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
                     kind="ghost"
                     size="sm"
                     label={t('moveUpItem', 'Move {{item}} up', {
-                      item: module.display,
+                      item: isolate(module.display),
                       interpolation: { escapeValue: false },
                     })}
                     disabled={isBusy || index === 0}
@@ -162,7 +162,7 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
                     kind="ghost"
                     size="sm"
                     label={t('moveDownItem', 'Move {{item}} down', {
-                      item: module.display,
+                      item: isolate(module.display),
                       interpolation: { escapeValue: false },
                     })}
                     disabled={isBusy || index === modules.length - 1}
@@ -174,7 +174,7 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
                     kind="ghost"
                     size="sm"
                     label={t('removeItem', 'Remove {{item}}', {
-                      item: module.display,
+                      item: isolate(module.display),
                       interpolation: { escapeValue: false },
                     })}
                     disabled={isBusy}

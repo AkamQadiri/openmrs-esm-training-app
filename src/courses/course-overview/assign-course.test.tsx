@@ -36,8 +36,8 @@ describe('AssignCourseModal', () => {
     expect(screen.getByRole('button', { name: 'Assign' })).toBeDisabled();
 
     await user.type(screen.getByRole('searchbox', { name: 'Find a user' }), 'nad');
-    await user.click(await screen.findByRole('button', { name: 'Nadia Rahman (nadia)' }));
-    expect(screen.getByRole('group', { name: 'Chosen users' })).toHaveTextContent('Nadia Rahman (nadia)');
+    await user.click(await screen.findByRole('button', { name: '{{name}} ({{username}})' }));
+    expect(screen.getByRole('group', { name: 'Chosen users' })).toHaveTextContent('{{name}} ({{username}})');
     await user.click(screen.getByRole('button', { name: 'Assign' }));
 
     await waitFor(() => expect(close).toHaveBeenCalled());

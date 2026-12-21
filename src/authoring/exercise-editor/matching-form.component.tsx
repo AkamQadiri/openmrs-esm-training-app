@@ -26,8 +26,10 @@ export function hasMatchForEveryLeftItem(
 const MatchingForm: React.FC<MatchingFormProps> = ({ id, content, validation, onChange }) => {
   const { t } = useTranslation();
   const language = useContentLanguage();
-  const leftLabel = (index: number) => t('leftItemNumber', 'Left item {{number}}', { number: index + 1 });
-  const rightLabel = (index: number) => t('rightItemNumber', 'Right item {{number}}', { number: index + 1 });
+  const leftLabel = (index: number) =>
+    t('firstColumnItemNumber', 'First-column item {{number}}', { number: index + 1 });
+  const rightLabel = (index: number) =>
+    t('secondColumnItemNumber', 'Second-column item {{number}}', { number: index + 1 });
 
   // Matches of items that were removed are dropped, since the backend checks every match it has.
   const update = (changed: MatchingContent, matches: Record<string, string>) => {
@@ -49,7 +51,7 @@ const MatchingForm: React.FC<MatchingFormProps> = ({ id, content, validation, on
         multiline
       />
       <fieldset>
-        <legend className="cds--label">{t('rightItems', 'Items on the right')}</legend>
+        <legend className="cds--label">{t('secondColumnItems', 'Items in the second column')}</legend>
         <ListEditor
           items={content.rightItems}
           onChange={(rightItems) => update({ ...content, rightItems }, validation.correctMatches)}
@@ -72,7 +74,9 @@ const MatchingForm: React.FC<MatchingFormProps> = ({ id, content, validation, on
         </ListEditor>
       </fieldset>
       <fieldset>
-        <legend className="cds--label">{t('leftItemsWithMatches', 'Items on the left, with their matches')}</legend>
+        <legend className="cds--label">
+          {t('firstColumnItemsWithMatches', 'Items in the first column, with their matches')}
+        </legend>
         <ListEditor
           items={content.leftItems}
           onChange={(leftItems) => update({ ...content, leftItems }, validation.correctMatches)}

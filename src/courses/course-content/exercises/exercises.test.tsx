@@ -168,6 +168,17 @@ describe('CorrectAnswer', () => {
     expect(container).toHaveTextContent('OpenMRS is written in Java.');
   });
 
+  it('shows the option of an answer written in other case or with spaces around it', () => {
+    const { container } = render(
+      <CorrectAnswer
+        exercise={exerciseOf('FILL_IN_BLANK', fillInBlankContent)}
+        answer={{ 1: 'openmrs ', 2: 'JAVA' }}
+      />,
+    );
+
+    expect(container).toHaveTextContent('OpenMRS is written in Java.');
+  });
+
   it('pairs each item with its match', () => {
     render(
       <CorrectAnswer
@@ -370,6 +381,19 @@ describe('FillInBlank', () => {
     expect((screen.getByRole('combobox') as HTMLSelectElement).selectedOptions[0]).toHaveTextContent('Doctor');
   });
 
+  it('restores an English answer to its option before one whose other language has that text', () => {
+    render(
+      <FillInBlank
+        content={{ text: { en: 'Check the {1}.' }, options: [{ en: 'Date', fr: 'Type' }, { en: 'Type' }] }}
+        onResponseChange={vi.fn()}
+        initialResponse={{ 1: 'Type' }}
+        readOnly
+      />,
+    );
+
+    expect((screen.getByRole('combobox') as HTMLSelectElement).selectedOptions[0]).toHaveTextContent('Type');
+  });
+
   it('shows the options the learner submitted', () => {
     render(
       <FillInBlank
@@ -445,5 +469,23 @@ describe('the concept and form exercises', () => {
 
     expect(screen.getByText('Weight - admin')).toBeInTheDocument();
     expect(screen.getByText('Intake - admin')).toBeInTheDocument();
+  });
+
+  it('show a yes-or-no requirement left out as no, which is graded too', () => {
+    vi.mocked(useSession).mockReturnValue({ user: { username: 'nadia' } } as ReturnType<typeof useSession>);
+    const pages = [{ label: { en: 'Visit' }, sections: [{ label: { en: 'Vitals' }, questions: [] }] }];
+    render(
+      <FormCreation
+        content={{ requirements: { ...formContent.requirements, pages } } as FormCreationContent}
+        onResponseChange={vi.fn()}
+      />,
+    );
+
+    const requirements = Object.fromEntries(
+      screen
+        .getAllByRole('term')
+        .map((term, index) => [term.textContent, screen.getAllByRole('definition')[index].textContent]),
+    );
+    expect(requirements).toMatchObject({ 'Keep section expanded': 'No', Published: 'No' });
   });
 });

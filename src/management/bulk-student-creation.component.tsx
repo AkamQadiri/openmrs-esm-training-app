@@ -60,7 +60,17 @@ const BulkStudentCreation: React.FC = () => {
       return;
     }
 
-    const students = parseStudentCSV(decodeCSV(bytes));
+    const text = decodeCSV(bytes);
+    if (text === null) {
+      showSnackbar({
+        title: t('fileEncodingUnknown', 'The file is not saved as UTF-8'),
+        subtitle: t('saveAsCsvUtf8', 'In Excel, save it as CSV UTF-8, then choose it again.'),
+        kind: 'error',
+      });
+      return;
+    }
+
+    const students = parseStudentCSV(text);
     if (students.length === 0) {
       showSnackbar({
         title: t('emptyFile', 'Empty file'),

@@ -12,7 +12,7 @@ import {
   useStudentModuleRecords,
 } from '../resources/enrollment.resource';
 import { type CourseDetail, type CourseModule } from '../types';
-import { getErrorMessage } from '../utils/helpers';
+import { getErrorMessage, isolate } from '../utils/helpers';
 import { useTrainingAccess } from '../utils/training-access';
 import styles from './student-course.scss';
 
@@ -43,7 +43,11 @@ const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, student
   // The detail is a copy taken when the modal opened, so the modal keeps track of removing the assignment itself.
   const [assigned, setAssigned] = useState(detail.assigned);
   const [isWorking, setIsWorking] = useState(false);
-  const names = { student: studentName, course: detail.courseName, interpolation: { escapeValue: false } };
+  const names = {
+    student: isolate(studentName),
+    course: isolate(detail.courseName),
+    interpolation: { escapeValue: false },
+  };
 
   const run = async (action: () => Promise<unknown>, done: string, failed: string) => {
     setIsWorking(true);
@@ -117,7 +121,7 @@ const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, student
         <h3 className={styles.question}>
           {t('resetModuleQuestion', "Reset {{student}}'s progress in {{module}}?", {
             ...names,
-            module: pendingReset.module.display,
+            module: isolate(pendingReset.module.display),
           })}
         </h3>
         <p>
@@ -151,10 +155,10 @@ const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, student
           </span>
         ),
         status: !progress
-          ? t('notStarted', 'Not started')
+          ? t('moduleNotStarted', 'Not started')
           : progress.completed
-            ? t('completed', 'Completed')
-            : t('started', 'Started'),
+            ? t('moduleCompleted', 'Completed')
+            : t('moduleStarted', 'Started'),
         attempts: module.exercise ? (
           <span className={styles.attempts}>
             {attempts.length === 0 && '-'}

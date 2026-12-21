@@ -1,3 +1,4 @@
+import { getLocale } from '@openmrs/esm-framework';
 import { toDate } from './helpers';
 
 export interface CSVRow {
@@ -13,14 +14,15 @@ export interface CSVParseResult {
 }
 
 /**
- * Decodes a CSV file as UTF-8, or as Windows-1252 when it is not valid UTF-8, the encoding Excel on Windows saves
- * "CSV (Comma delimited)" files in.
+ * Decodes a CSV file as UTF-8, with accented letters composed, so that names are stored and counted composed. Gives null for a file that is
+ * not UTF-8: Excel's plain "CSV" is in the encoding of the computer that saved it, which the bytes do not tell, so a
+ * guess could change names without anyone noticing.
  */
-export function decodeCSV(bytes: ArrayBuffer): string {
+export function decodeCSV(bytes: ArrayBuffer): string | null {
   try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes).normalize('NFC');
   } catch {
-    return new TextDecoder('windows-1252').decode(bytes);
+    return null;
   }
 }
 
@@ -82,20 +84,30 @@ export function parseCSV(text: string): CSVParseResult {
  * Writes rows as CSV, quoting the values that need it. Text that a spreadsheet would run as a formula, which starts with
  * =, +, -, @, a tab or a carriage return, gets a leading apostrophe, since names and course titles come from users.
  */
-export function toCSV(rows: Array<Array<string | number>>): string {
+export function toCSV(rows: Array<Array<string | number>>, delimiter: ',' | ';' = ','): string {
   const format = (value: string | number) => {
     const text = typeof value === 'string' && /^[=+\-@\t\r]/.test(value) ? `'${value}` : String(value);
-    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+    return /[",;\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
-  return rows.map((row) => row.map(format).join(',')).join('\n') + '\n';
+  return rows.map((row) => row.map(format).join(delimiter)).join('\n') + '\n';
+}
+
+/**
+ * The delimiter spreadsheets expect in the user's locale: a semicolon where the decimal separator is a comma, as in
+ * French or Spanish, since Excel there splits columns on semicolons.
+ */
+export function getCSVDelimiter(locale: string): ',' | ';' {
+  const decimal = new Intl.NumberFormat(locale).formatToParts(1.5).find((part) => part.type === 'decimal')?.value;
+  return decimal === ',' ? ';' : ',';
 }
 
 /**
  * Saves rows as a CSV file to the user's downloads, with a byte order mark so that spreadsheets read names outside ASCII
- * right.
+ * right, and the delimiter of the user's locale.
  */
 export function downloadCSV(fileName: string, rows: Array<Array<string | number>>) {
-  const url = URL.createObjectURL(new Blob(['\ufeff', toCSV(rows)], { type: 'text/csv;charset=utf-8' }));
+  const csv = toCSV(rows, getCSVDelimiter(getLocale()));
+  const url = URL.createObjectURL(new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;
   link.download = fileName;
@@ -113,11 +125,13 @@ export function toCSVDate(date: string | number | undefined): string {
   return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
 }
 
-/** A file name from a course or user name, in lowercase words joined by hyphens. */
+/** A file name from a course or user name, in lowercase words joined by hyphens, in any script. */
 export function toCSVFileName(name: string, suffix: string) {
+  // Marks stay, since Khmer vowels, Arabic vowel signs and composed Vietnamese letters are written with them.
   const words = name
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .normalize('NFC')
+    .toLocaleLowerCase(getLocale())
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, '-')
     .replace(/^-|-$/g, '');
   return `${words || 'export'}-${suffix}.csv`;
 }

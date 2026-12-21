@@ -1,12 +1,12 @@
 import React from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import { Button, InlineNotification, SkeletonText } from '@carbon/react';
 import { ConfigurableLink, ErrorState, PrinterIcon, useConfig, useSession } from '@openmrs/esm-framework';
 import { type Config } from '../../config-schema';
 import { useCourseStructure } from '../../resources/course.resource';
 import { useEnrollment } from '../../resources/enrollment.resource';
-import { formatLongDate, formatPercentage } from '../../utils/helpers';
+import { formatLongDate, formatPercentage, isolate } from '../../utils/helpers';
 import styles from './course-certificate.scss';
 
 /** A certificate that the signed-in student completed the course, which they can print or save as a PDF. */
@@ -20,6 +20,21 @@ const CourseCertificate: React.FC = () => {
   // Without a pass mark, passed is null and completing the course is enough.
   const { certificateIssuer } = useConfig<Config>();
   const hasCertificate = Boolean(enrollment?.dateCompleted) && enrollment.passed !== false;
+  const date = hasCertificate ? formatLongDate(enrollment.dateCompleted) : '';
+  // The names are the elements' own text, not values in the sentence, so that Trans never reads markup in them. Each
+  // keeps the direction of its own script, so that "C++" stays "C++" on a right-to-left page.
+  const certificateComponents = {
+    name: (
+      <span className={styles.name} dir="auto">
+        {session?.user?.person?.display ?? session?.user?.display}
+      </span>
+    ),
+    course: (
+      <span className={styles.course} dir="auto">
+        {course?.name}
+      </span>
+    ),
+  };
 
   if (isLoadingCourse || isLoadingEnrollment) {
     return <SkeletonText paragraph lineCount={4} />;
@@ -47,26 +62,30 @@ const CourseCertificate: React.FC = () => {
       {hasCertificate ? (
         <section className={styles.certificate} aria-labelledby="certificate-title">
           <h1 id="certificate-title">{title}</h1>
-          <p>{t('certifiesThat', 'This certifies that')}</p>
-          <p className={styles.name}>{session?.user?.person?.display ?? session?.user?.display}</p>
-          <p>{t('completedTheCourse', 'completed the training course')}</p>
-          <p className={styles.course}>{course?.name}</p>
+          {/* One sentence, so that each language puts the student, the course and the date in its own order. */}
           <p>
-            {enrollment.passed && enrollment.score != null
-              ? t('completedOnDateWithScore', 'on {{date}} with a score of {{score}}', {
-                  date: formatLongDate(enrollment.dateCompleted),
-                  score: formatPercentage(enrollment.score),
-                  interpolation: { escapeValue: false },
-                })
-              : t('completedOnDate', 'on {{date}}', {
-                  date: formatLongDate(enrollment.dateCompleted),
-                  interpolation: { escapeValue: false },
-                })}
+            {enrollment.passed && enrollment.score != null ? (
+              <Trans
+                i18nKey="certifiesCompletionWithScore"
+                defaults="This certifies that <name/> completed the training course <course/> on {{date}} with a score of {{score}}."
+                values={{ date, score: formatPercentage(enrollment.score) }}
+                components={certificateComponents}
+                tOptions={{ interpolation: { escapeValue: false } }}
+              />
+            ) : (
+              <Trans
+                i18nKey="certifiesCompletion"
+                defaults="This certifies that <name/> completed the training course <course/> on {{date}}."
+                values={{ date }}
+                components={certificateComponents}
+                tOptions={{ interpolation: { escapeValue: false } }}
+              />
+            )}
           </p>
           {certificateIssuer && (
             <p className={styles.issuer}>
               {t('issuedBy', 'Issued by {{issuer}}', {
-                issuer: certificateIssuer,
+                issuer: isolate(certificateIssuer),
                 interpolation: { escapeValue: false },
               })}
             </p>

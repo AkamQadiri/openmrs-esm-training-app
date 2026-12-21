@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Select, SelectItem } from '@carbon/react';
 import { blankPattern } from '../../courses/course-content/exercises/fill-in-blank.component';
 import { type FillInBlankContent, type LocalizedText } from '../../types';
+import { isSameAnswer } from '../../utils/helpers';
 import ListEditor from '../list-editor.component';
 import LocalizedTextInput from '../localized-text-input.component';
 import { type ExerciseTypeFormProps } from './exercise-content';
@@ -24,6 +25,19 @@ export function getTranslationsWithOtherBlanks(content: FillInBlankContent) {
   return Object.keys(content.text ?? {}).filter(
     (language) => language !== 'en' && getBlankIds(content, language).sort().join() !== blanks,
   );
+}
+
+/**
+ * The indexes of the options whose English text another option has too, as the server compares answers. Students answer
+ * with the English text, so they could not be graded apart.
+ */
+export function getRepeatedOptions(content: FillInBlankContent) {
+  const texts = content.options.map((option) => option.en ?? '');
+  return texts
+    .map((text, index) => index)
+    .filter(
+      (index) => texts[index].trim() && texts.some((other, i) => i !== index && isSameAnswer(other, texts[index])),
+    );
 }
 
 /** Whether every blank in the text has an answer. A blank without one is not graded, so any answer would pass. */
@@ -51,6 +65,7 @@ const FillInBlankForm: React.FC<FillInBlankFormProps> = ({ id, content, validati
   const optionLabel = (index: number) => t('optionNumber', 'Option {{number}}', { number: index + 1 });
   const blankIds = getBlankIds(content);
   const optionTexts = content.options.map((option) => option.en).filter(Boolean);
+  const repeatedOptions = getRepeatedOptions(content);
 
   const update = (changed: FillInBlankContent, answers: Record<string, string>) => {
     const texts = changed.options.map((option) => option.en);
@@ -101,6 +116,11 @@ const FillInBlankForm: React.FC<FillInBlankFormProps> = ({ id, content, validati
               labelText={optionLabel(index)}
               value={option}
               onChange={(text) => changeOption(index, text ?? {})}
+              invalidText={
+                repeatedOptions.includes(index)
+                  ? t('optionTextRepeated', 'Another option has this English text')
+                  : undefined
+              }
             />
           )}
         </ListEditor>
@@ -116,16 +136,14 @@ const FillInBlankForm: React.FC<FillInBlankFormProps> = ({ id, content, validati
           <SelectItem value="" text={t('chooseOption', 'Choose an option')} disabled />
           {/* Students can put an option in one blank only, so an option another blank has is not offered. Answers are
               compared without case and surrounding spaces, as the server does. */}
-          {optionTexts.map((text) => (
+          {optionTexts.map((text, index) => (
             <SelectItem
-              key={text}
+              key={index}
               value={text}
               text={text}
               disabled={Object.entries(validation.correctAnswers).some(
                 ([otherBlank, answer]) =>
-                  otherBlank !== blank &&
-                  blankIds.includes(otherBlank) &&
-                  answer.trim().toLowerCase() === text.trim().toLowerCase(),
+                  otherBlank !== blank && blankIds.includes(otherBlank) && isSameAnswer(answer, text),
               )}
             />
           ))}

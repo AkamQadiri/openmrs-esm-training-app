@@ -292,7 +292,7 @@
   "formCreateStep2": "Create a page by clicking Add Page",
   "formCreateStep3": "Fill in the page title",
   "formCreateStep4": "Create a section by clicking Add Section",
-  "formCreateStep5": "Fill in the section title and specify if it should be expanded (ignore if nothing is specified)",
+  "formCreateStep5": "Fill in the section title, and check or clear Keep section expanded as the requirements say",
   "formCreateStep6": "Expand the section by clicking it inside the interactive builder",
   "formCreateStep7": "Click the Add Question button that appears inside the section",
   "formCreateStep8": "Configure each page, section and question as needed",

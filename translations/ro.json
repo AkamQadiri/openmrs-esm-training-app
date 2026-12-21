@@ -296,7 +296,7 @@
   "formCreateStep2": "Creează o pagină apăsând pe Adaugă pagină",
   "formCreateStep3": "Completează titlul paginii",
   "formCreateStep4": "Creează o secțiune apăsând pe Adaugă secțiune",
-  "formCreateStep5": "Completează titlul secțiunii și precizează dacă trebuie să fie extinsă (ignoră dacă nu este precizat nimic)",
+  "formCreateStep5": "Completează titlul secțiunii și bifează sau debifează „Păstrează secțiunea extinsă”, după cum cer cerințele",
   "formCreateStep6": "Extinde secțiunea apăsând pe ea în Constructorul interactiv",
   "formCreateStep7": "Apasă pe butonul Adaugă întrebare care apare în secțiune",
   "formCreateStep8": "Configurează fiecare pagină, secțiune și întrebare după caz",

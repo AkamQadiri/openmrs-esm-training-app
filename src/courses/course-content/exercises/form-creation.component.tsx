@@ -185,7 +185,7 @@ const FormCreation: React.FC<FormCreationProps> = ({
             <li>
               {t(
                 'formCreateStep5',
-                'Fill in the section title and specify if it should be expanded (ignore if nothing is specified)',
+                'Fill in the section title, and check or clear Keep section expanded as the requirements say',
               )}
             </li>
             <li>{t('formCreateStep6', 'Expand the section by clicking it inside the interactive builder')}</li>

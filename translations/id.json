@@ -288,7 +288,7 @@
   "formCreateStep2": "Buat halaman dengan mengklik Tambahkan Halaman",
   "formCreateStep3": "Isi judul halaman",
   "formCreateStep4": "Buat bagian dengan mengklik Tambahkan Bagian",
-  "formCreateStep5": "Isi judul bagian dan tentukan apakah bagian harus tetap diperluas (abaikan jika tidak ditentukan)",
+  "formCreateStep5": "Isi judul bagian, lalu centang atau hapus centang \"Biarkan bagian diperluas\" sesuai persyaratan",
   "formCreateStep6": "Perluas bagian dengan mengkliknya di dalam Pembangun Interaktif",
   "formCreateStep7": "Klik tombol Tambahkan Pertanyaan yang muncul di dalam bagian",
   "formCreateStep8": "Atur setiap halaman, bagian, dan pertanyaan sesuai kebutuhan",

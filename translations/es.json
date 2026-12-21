@@ -296,7 +296,7 @@
   "formCreateStep2": "Cree una página haciendo clic en Agregar página",
   "formCreateStep3": "Complete el título de la página",
   "formCreateStep4": "Cree una sección haciendo clic en Agregar sección",
-  "formCreateStep5": "Complete el título de la sección e indique si debe estar expandida (omítalo si no se indica nada)",
+  "formCreateStep5": "Complete el título de la sección y marque o desmarque «Mantener la sección expandida» según indiquen los requisitos",
   "formCreateStep6": "Expanda la sección haciendo clic en ella dentro del Constructor Interactivo",
   "formCreateStep7": "Haga clic en el botón Agregar pregunta que aparece dentro de la sección",
   "formCreateStep8": "Configure cada página, sección y pregunta según sea necesario",

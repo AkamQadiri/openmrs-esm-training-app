@@ -296,7 +296,7 @@
   "formCreateStep2": "Crie uma página clicando em Add Page",
   "formCreateStep3": "Preencha o título da página",
   "formCreateStep4": "Crie uma secção clicando em Add Section",
-  "formCreateStep5": "Preencha o título da secção e indique se deve ficar expandida (ignore se nada for indicado)",
+  "formCreateStep5": "Preencha o título da secção e marque ou desmarque «Manter a secção expandida» conforme os requisitos",
   "formCreateStep6": "Expanda a secção clicando nela dentro do Interactive Builder",
   "formCreateStep7": "Clique no botão Add Question que aparece dentro da secção",
   "formCreateStep8": "Configure cada página, secção e pergunta conforme necessário",

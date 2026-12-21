@@ -288,7 +288,7 @@
   "formCreateStep2": "Tạo một trang bằng cách nhấp Add Page (Thêm trang)",
   "formCreateStep3": "Điền tiêu đề trang",
   "formCreateStep4": "Tạo một phần bằng cách nhấp Add Section (Thêm phần)",
-  "formCreateStep5": "Điền tiêu đề phần và chỉ định có giữ mở rộng hay không (bỏ qua nếu không có yêu cầu)",
+  "formCreateStep5": "Điền tiêu đề phần, rồi chọn hoặc bỏ chọn “Giữ phần ở trạng thái mở rộng” theo yêu cầu",
   "formCreateStep6": "Mở rộng phần bằng cách nhấp vào phần đó trong Interactive Builder",
   "formCreateStep7": "Nhấp nút Add Question (Thêm câu hỏi) xuất hiện bên trong phần",
   "formCreateStep8": "Cấu hình từng trang, phần và câu hỏi khi cần",

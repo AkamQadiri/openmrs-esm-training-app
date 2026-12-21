@@ -288,7 +288,7 @@
   "formCreateStep2": "单击“添加页”创建一个页面",
   "formCreateStep3": "填写页面标题",
   "formCreateStep4": "单击“添加分部”创建一个分部",
-  "formCreateStep5": "填写分部标题，并指定是否保持展开（如未说明，可忽略）",
+  "formCreateStep5": "填写分部标题，并按要求勾选或取消勾选“保持分部展开”",
   "formCreateStep6": "在交互式构建器中单击该分部以将其展开",
   "formCreateStep7": "单击分部内出现的“添加问题”按钮",
   "formCreateStep8": "根据需要配置每个页面、分部和问题",

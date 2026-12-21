@@ -296,7 +296,7 @@
   "formCreateStep2": "Créez une page en cliquant sur Ajouter une page",
   "formCreateStep3": "Remplissez le titre de la page",
   "formCreateStep4": "Créez une section en cliquant sur Ajouter une section",
-  "formCreateStep5": "Remplissez le titre de la section et spécifiez si elle doit être étendue (ignorer si rien n'est spécifié)",
+  "formCreateStep5": "Remplissez le titre de la section, puis cochez ou décochez « Garder la section étendue » selon les exigences",
   "formCreateStep6": "Développez la section en cliquant dessus dans le créateur interactif",
   "formCreateStep7": "Cliquez sur le bouton Ajouter une question qui apparaît dans la section",
   "formCreateStep8": "Configurez chaque page, section et question selon les besoins",

@@ -296,7 +296,7 @@
   "formCreateStep2": "Crea una pagina facendo clic su Aggiungi pagina",
   "formCreateStep3": "Compila il titolo della pagina",
   "formCreateStep4": "Crea una sezione facendo clic su Aggiungi sezione",
-  "formCreateStep5": "Compila il titolo della sezione e indica se deve essere espansa (ignora se non è specificato nulla)",
+  "formCreateStep5": "Compila il titolo della sezione e seleziona o deseleziona «Mantenere la sezione espansa» come indicano i requisiti",
   "formCreateStep6": "Espandi la sezione facendo clic su di essa nel Costruttore interattivo",
   "formCreateStep7": "Fai clic sul pulsante Aggiungi domanda che compare nella sezione",
   "formCreateStep8": "Configura ogni pagina, sezione e domanda secondo necessità",

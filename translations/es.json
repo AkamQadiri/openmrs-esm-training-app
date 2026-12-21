@@ -246,6 +246,7 @@
   "exerciseSaved": "Ejercicio guardado",
   "exerciseType": "Tipo de ejercicio",
   "exerciseTypeFixed": "El tipo de un ejercicio guardado no se puede cambiar.",
+  "existingConceptNameHelper": "El nombre que el diccionario muestra para el concepto en este idioma",
   "expanded": "Expandida",
   "exportCourse": "Exportar curso",
   "exportCsv": "Exportar CSV",

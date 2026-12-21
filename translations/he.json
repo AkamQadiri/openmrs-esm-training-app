@@ -246,6 +246,7 @@
   "exerciseSaved": "התרגיל נשמר",
   "exerciseType": "סוג תרגיל",
   "exerciseTypeFixed": "לא ניתן לשנות את הסוג של תרגיל שנשמר.",
+  "existingConceptNameHelper": "השם שהמילון מציג למושג בשפה זו",
   "expanded": "מורחב",
   "exportCourse": "ייצוא הקורס",
   "exportCsv": "ייצוא CSV",

@@ -238,6 +238,7 @@
   "exerciseSaved": "Đã lưu bài tập",
   "exerciseType": "Loại bài tập",
   "exerciseTypeFixed": "Không thể thay đổi loại của bài tập đã lưu.",
+  "existingConceptNameHelper": "Tên mà từ điển hiển thị cho khái niệm bằng ngôn ngữ này",
   "expanded": "Giữ mở rộng",
   "exportCourse": "Xuất khóa học",
   "exportCsv": "Xuất CSV",

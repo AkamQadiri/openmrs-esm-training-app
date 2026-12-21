@@ -258,6 +258,7 @@
   "exerciseSaved": "تم حفظ التمرين",
   "exerciseType": "نوع التمرين",
   "exerciseTypeFixed": "لا يمكن تغيير نوع التمرين بعد حفظه.",
+  "existingConceptNameHelper": "الاسم الذي يعرضه القاموس للمفهوم بهذه اللغة",
   "expanded": "موسّع",
   "exportCourse": "تصدير الدورة",
   "exportCsv": "تصدير CSV",

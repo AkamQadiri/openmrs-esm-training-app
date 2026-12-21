@@ -93,6 +93,10 @@ const ConceptCreationForm: React.FC<ConceptCreationFormProps> = ({ id, content, 
           <LocalizedTextInput
             id={`${id}-${key}-${index}`}
             labelText={itemLabel(index + 1)}
+            helperText={t(
+              'existingConceptNameHelper',
+              'The name the dictionary shows for the concept in this language',
+            )}
             value={item.conceptName}
             onChange={(conceptName) => onItemChange({ conceptName })}
           />

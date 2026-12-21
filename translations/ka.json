@@ -242,6 +242,7 @@
   "exerciseSaved": "სავარჯიშო შენახულია",
   "exerciseType": "სავარჯიშოს ტიპი",
   "exerciseTypeFixed": "შენახული სავარჯიშოს ტიპის შეცვლა შეუძლებელია.",
+  "existingConceptNameHelper": "სახელი, რომელსაც ლექსიკონი ამ ენაზე აჩვენებს ცნებისთვის",
   "expanded": "გაშლილი",
   "exportCourse": "კურსის ექსპორტი",
   "exportCsv": "CSV ექსპორტი",

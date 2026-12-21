@@ -246,6 +246,7 @@
   "exerciseSaved": "Esercizio salvato",
   "exerciseType": "Tipo di esercizio",
   "exerciseTypeFixed": "Il tipo di un esercizio salvato non può cambiare.",
+  "existingConceptNameHelper": "Il nome che il dizionario mostra per il concetto in questa lingua",
   "expanded": "Espansa",
   "exportCourse": "Esporta corso",
   "exportCsv": "Esporta CSV",

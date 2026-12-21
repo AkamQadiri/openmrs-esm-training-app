@@ -238,6 +238,7 @@
   "exerciseSaved": "练习已保存",
   "exerciseType": "练习类型",
   "exerciseTypeFixed": "已保存练习的类型不能更改。",
+  "existingConceptNameHelper": "字典中该概念在此语言下显示的名称",
   "expanded": "保持展开",
   "exportCourse": "导出课程",
   "exportCsv": "导出 CSV",

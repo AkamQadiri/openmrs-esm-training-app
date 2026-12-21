@@ -246,6 +246,7 @@
   "exerciseSaved": "Exercițiu salvat",
   "exerciseType": "Tipul exercițiului",
   "exerciseTypeFixed": "Tipul unui exercițiu salvat nu se poate schimba.",
+  "existingConceptNameHelper": "Numele pe care dicționarul îl afișează pentru concept în această limbă",
   "expanded": "Extinsă",
   "exportCourse": "Exportă cursul",
   "exportCsv": "Exportă CSV",

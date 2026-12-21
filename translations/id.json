@@ -238,6 +238,7 @@
   "exerciseSaved": "Latihan disimpan",
   "exerciseType": "Tipe latihan",
   "exerciseTypeFixed": "Tipe latihan yang sudah disimpan tidak dapat diubah.",
+  "existingConceptNameHelper": "Nama yang ditampilkan kamus untuk konsep dalam bahasa ini",
   "expanded": "Diperluas",
   "exportCourse": "Ekspor kursus",
   "exportCsv": "Ekspor CSV",

@@ -4,8 +4,8 @@ import { type CourseEnrollment, type ExerciseAttempt, type ModuleProgress } from
 const enrollmentUrl = `${restBaseUrl}/training/enrollment`;
 /** The fields of an enrollment the app reads; searches would otherwise return only uuid and display. */
 const enrollmentRepresentation =
-  'custom:(uuid,course:(uuid),dateCompleted,progressPercentage,lastAccessedModule:(uuid),' +
-  'assigned,dateDue,test,score,passMark,passed,verificationCode)';
+  'custom:(uuid,course:(uuid,display),dateCompleted,progressPercentage,lastAccessedModule:(uuid),' +
+  'assigned,dateAssigned,dateDue,test,score,passMark,passed,verificationCode)';
 
 /** Fetches every enrollment of the signed-in user. */
 export function useEnrollments() {
@@ -50,6 +50,31 @@ export function useEnrollment(courseUuid: string) {
     error: error ?? progressError,
     mutate: () => Promise.all([mutate(), mutateProgress()]),
   };
+}
+
+/** Fetches every enrollment of the user, outside React. */
+export function fetchUserEnrollments(userUuid: string): Promise<Array<CourseEnrollment>> {
+  return fetchAllEnrollments<CourseEnrollment>(new URLSearchParams({ user: userUuid, v: enrollmentRepresentation }));
+}
+
+/**
+ * Fetches every enrollment that the search finds, page by page. It goes on while the server links a next page, which
+ * it does whatever page size it allows.
+ */
+export async function fetchAllEnrollments<T>(search: URLSearchParams): Promise<Array<T>> {
+  const enrollments: Array<T> = [];
+  let hasNext = true;
+  while (hasNext) {
+    const params = new URLSearchParams(search);
+    params.set('limit', '100');
+    params.set('startIndex', String(enrollments.length));
+    const { data } = await openmrsFetch<{ results: Array<T>; links?: Array<{ rel: string }> }>(
+      `${enrollmentUrl}?${params}`,
+    );
+    enrollments.push(...data.results);
+    hasNext = data.results.length > 0 && Boolean(data.links?.some((link) => link.rel === 'next'));
+  }
+  return enrollments;
 }
 
 /** Enrolls the signed-in user, or returns the enrollment they already have. */

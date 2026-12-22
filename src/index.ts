@@ -3,6 +3,7 @@ import { configSchema } from './config-schema';
 import { createLeftPanelLink } from './navigation/training-left-panel-link.component';
 import HomeDashboardLink from './navigation/home-dashboard-link.component';
 import TrainingLink from './navigation/training-link.component';
+import { startTrainingReminders } from './reminders/start-reminders';
 
 const moduleName = '@openmrs/esm-training-app';
 
@@ -15,6 +16,7 @@ export const importTranslation = require.context('../translations', false, /.jso
 
 export function startupApp() {
   defineConfigSchema(moduleName, configSchema);
+  startTrainingReminders(moduleName);
 }
 
 /** The page at `openmrsSpaBase() + 'training'`, which routes to the module's screens. */

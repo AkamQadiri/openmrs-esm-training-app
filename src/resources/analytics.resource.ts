@@ -8,6 +8,7 @@ import {
   type EnrollmentStatus,
   type UserAnalytics,
 } from '../types';
+import { fetchAllEnrollments } from './enrollment.resource';
 
 export function useCourseAnalytics(courseUuid: string) {
   const url = courseUuid ? `${restBaseUrl}/training/analytics/course/${courseUuid}` : null;
@@ -101,26 +102,6 @@ export function useAssignedEnrollments(filter: AssignedEnrollmentFilter, pageSiz
 /** Fetches every assigned enrollment that the filter keeps, for an export. */
 export function fetchAllAssignedEnrollments(filter: AssignedEnrollmentFilter): Promise<Array<AssignedEnrollment>> {
   return fetchAllEnrollments<AssignedEnrollment>(assignedEnrollmentParams(filter));
-}
-
-/**
- * Fetches every enrollment that the search finds, page by page. It goes on while the server links a next page, which
- * it does whatever page size it allows.
- */
-async function fetchAllEnrollments<T>(search: URLSearchParams): Promise<Array<T>> {
-  const enrollments: Array<T> = [];
-  let hasNext = true;
-  while (hasNext) {
-    const params = new URLSearchParams(search);
-    params.set('limit', '100');
-    params.set('startIndex', String(enrollments.length));
-    const { data } = await openmrsFetch<{ results: Array<T>; links?: Array<{ rel: string }> }>(
-      `${restBaseUrl}/training/enrollment?${params}`,
-    );
-    enrollments.push(...data.results);
-    hasNext = data.results.length > 0 && Boolean(data.links?.some((link) => link.rel === 'next'));
-  }
-  return enrollments;
 }
 
 /**

@@ -4,6 +4,7 @@ import { DataTableSkeleton } from '@carbon/react';
 import { ErrorState, PageHeader, useSession } from '@openmrs/esm-framework';
 import { ProgressPictogram, UserProgress } from '../components';
 import { useUserAnalytics } from '../resources/analytics.resource';
+import RemindersNotice from '../reminders/reminders-notice.component';
 import ContinueLearning, { getCoursesToContinue } from './continue-learning.component';
 import StartLearning from './start-learning.component';
 import styles from './dashboard.scss';
@@ -27,6 +28,7 @@ const Dashboard: React.FC<DashboardProps> = ({ title: titleProp }) => {
     const coursesToContinue = getCoursesToContinue(userAnalytics.courseDetails);
     content = (
       <>
+        <RemindersNotice />
         {coursesToContinue.length > 0 ? (
           <ContinueLearning courseUuids={coursesToContinue} />
         ) : (

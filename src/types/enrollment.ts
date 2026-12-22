@@ -23,6 +23,8 @@ export interface CourseEnrollment {
   passed?: boolean | null;
   /** The code that finds the completion record of the certificate; null until the course is completed. */
   verificationCode?: string | null;
+  /** When a course manager last assigned the course; null when it is not assigned. */
+  dateAssigned?: string | null;
 }
 
 /**

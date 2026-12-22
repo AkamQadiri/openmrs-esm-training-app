@@ -1,24 +1,22 @@
 import { openmrsFetch, restBaseUrl, useOpenmrsFetchAll, useOpenmrsSWR } from '@openmrs/esm-framework';
-import { STUDENT_ROLE_UUID } from '../constants/roles';
-import { type StudentRecord, type User, type UserWithPerson } from '../types';
+import { type StudentRecord, type UserWithPerson } from '../types';
 
 /**
- * Creates a user with the student role and a person for the student's name and gender. The user is flagged to change
- * the password at the next login, for the O3 versions that enforce it.
+ * Creates a student through the training module, which gives the user only the student role and flags it to change the
+ * password at the next login, for the O3 versions that enforce it. Core's user resource would need the privileges to add
+ * people and users, which also let the caller edit any person.
  */
 export function createStudent(student: StudentRecord, password: string, defaultLocationUuid: string) {
-  return openmrsFetch<User>(`${restBaseUrl}/user`, {
+  return openmrsFetch<{ uuid: string; username: string }>(`${restBaseUrl}/training/student`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: {
       username: student.username,
       password,
-      person: {
-        names: [{ givenName: student.givenName, familyName: student.familyName || undefined }],
-        gender: student.gender.toUpperCase(),
-      },
-      roles: [STUDENT_ROLE_UUID],
-      userProperties: { forcePassword: 'true', ...(defaultLocationUuid && { defaultLocation: defaultLocationUuid }) },
+      givenName: student.givenName,
+      familyName: student.familyName || undefined,
+      gender: student.gender.toUpperCase(),
+      defaultLocation: defaultLocationUuid || undefined,
     },
   });
 }

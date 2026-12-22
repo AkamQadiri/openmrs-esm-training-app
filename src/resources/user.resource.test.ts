@@ -3,14 +3,31 @@ import { openmrsFetch } from '@openmrs/esm-framework';
 import { createStudent, findTakenUsernames } from './user.resource';
 
 describe('createStudent', () => {
-  it('flags the student to change the password at the next login', () => {
+  it('posts the student to the training module, with the gender in uppercase', () => {
     vi.mocked(openmrsFetch).mockResolvedValue({} as Awaited<ReturnType<typeof openmrsFetch>>);
 
-    createStudent({ username: 'nadia', givenName: 'Nadia', familyName: '', gender: 'f' } as never, 'Shared123', 'loc1');
+    createStudent({ username: 'nadia', givenName: 'Nadia', familyName: 'Haddad', gender: 'f' }, 'Shared123', 'loc1');
 
-    expect(vi.mocked(openmrsFetch).mock.calls[0][1].body).toMatchObject({
-      userProperties: { forcePassword: 'true', defaultLocation: 'loc1' },
+    const [url, init] = vi.mocked(openmrsFetch).mock.calls[0];
+    expect(url).toBe('/ws/rest/v1/training/student');
+    expect(init.body).toEqual({
+      username: 'nadia',
+      password: 'Shared123',
+      givenName: 'Nadia',
+      familyName: 'Haddad',
+      gender: 'F',
+      defaultLocation: 'loc1',
     });
+  });
+
+  it('leaves out an empty family name and default location', () => {
+    vi.mocked(openmrsFetch).mockResolvedValue({} as Awaited<ReturnType<typeof openmrsFetch>>);
+
+    createStudent({ username: 'nadia', givenName: 'Nadia', familyName: '', gender: 'F' }, 'Shared123', '');
+
+    const { body } = vi.mocked(openmrsFetch).mock.calls[0][1];
+    expect(body).not.toHaveProperty('familyName', expect.anything());
+    expect(body).not.toHaveProperty('defaultLocation', expect.anything());
   });
 });
 

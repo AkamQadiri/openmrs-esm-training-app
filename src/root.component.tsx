@@ -14,6 +14,7 @@ import Dashboard from './dashboard/dashboard.component';
 import BulkStudentCreation from './management/bulk-student-creation.component';
 import StudentMetadataPage from './management/student-metadata.component';
 import { useTrainingAccess } from './utils/training-access';
+import VerifyCertificate from './verification/verify-certificate.component';
 import styles from './root.scss';
 
 const Root: React.FC = () => {
@@ -44,6 +45,7 @@ const Root: React.FC = () => {
           <Route path="/courses/:courseUuid/complete" element={<CourseCompletion />} />
           <Route path="/courses/:courseUuid/certificate" element={<CourseCertificate />} />
           {canViewAnalytics && <Route path="/analytics" element={<AnalyticsDashboard />} />}
+          {(canViewAnalytics || canManageCourses) && <Route path="/verify" element={<VerifyCertificate />} />}
           {canManageCourses && (
             <>
               <Route path="/bulk-create-students" element={<BulkStudentCreation />} />

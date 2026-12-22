@@ -60,6 +60,17 @@
   @include type.type-style('heading-compact-01');
 }
 
+.certificate .testMark {
+  @include type.type-style('heading-compact-02');
+  padding: layout.$spacing-03 layout.$spacing-05;
+  border: 2px solid $danger;
+  color: $danger;
+}
+
+.certificate .verificationCode {
+  @include type.type-style('code-02');
+}
+
 @include mixins.print-only(certificate);
 
 // A named page, so that only the certificate prints in landscape, as the styles stay loaded after the user leaves it.

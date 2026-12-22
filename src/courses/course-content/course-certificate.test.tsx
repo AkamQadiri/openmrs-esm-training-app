@@ -12,7 +12,10 @@ vi.mock('react-router-dom', () => ({ useParams: () => ({ courseUuid: 'course-uui
 vi.mock('../../resources/course.resource', () => ({ useCourseStructure: vi.fn() }));
 vi.mock('../../resources/enrollment.resource', () => ({ useEnrollment: vi.fn() }));
 
-function mockCourse(dateCompleted?: string, result: Pick<CourseEnrollment, 'score' | 'passed'> = {}) {
+function mockCourse(
+  dateCompleted?: string,
+  result: Pick<CourseEnrollment, 'score' | 'passed' | 'verificationCode' | 'test'> = {},
+) {
   vi.mocked(useSession).mockReturnValue({ user: { person: { display: 'Nadia Rahman' } } } as ReturnType<
     typeof useSession
   >);
@@ -46,6 +49,34 @@ describe('CourseCertificate', () => {
     render(<CourseCertificate />);
 
     expect(screen.getByRole('region', { name: 'Certificate of completion' })).toHaveTextContent(/with a score of 90/);
+  });
+
+  it('gives the verification code of the completion', () => {
+    mockCourse('2026-12-01T10:00:00.000+0000', { verificationCode: 'K7QX-2M9P' });
+    render(<CourseCertificate />);
+
+    expect(screen.getByRole('region', { name: 'Certificate of completion' })).toHaveTextContent(
+      'Verification code: {{code}}',
+    );
+  });
+
+  it('leaves the verification code out of a completion without one, such as a test enrollment', () => {
+    mockCourse('2026-12-01T10:00:00.000+0000', { verificationCode: null });
+    render(<CourseCertificate />);
+
+    expect(screen.getByRole('region', { name: 'Certificate of completion' })).not.toHaveTextContent(
+      'Verification code',
+    );
+  });
+
+  it('marks the certificate of a test enrollment as not one, on the page and in print', () => {
+    mockCourse('2026-12-01T10:00:00.000+0000', { verificationCode: null, test: true });
+    render(<CourseCertificate />);
+
+    expect(screen.getAllByText('Test enrollment, not a certificate')).toHaveLength(2);
+    expect(screen.getByRole('region', { name: 'Certificate of completion' })).toHaveTextContent(
+      'Test enrollment, not a certificate',
+    );
   });
 
   it('names the issuer that the configuration gives', () => {

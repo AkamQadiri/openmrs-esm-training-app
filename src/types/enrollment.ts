@@ -1,4 +1,5 @@
 import { type OpenmrsResource } from '@openmrs/esm-framework';
+import { type UserWithPerson } from './common';
 
 export interface CourseEnrollment {
   uuid: string;
@@ -20,6 +21,23 @@ export interface CourseEnrollment {
   passMark?: number | null;
   /** Whether the score reached the pass mark; null until the course is completed and without a pass mark. */
   passed?: boolean | null;
+  /** The code that finds the completion record of the certificate; null until the course is completed. */
+  verificationCode?: string | null;
+}
+
+/**
+ * The record that a student completed a course, as their certificate shows it. A reset of the enrollment keeps it, so
+ * a student has one for each time they completed the course.
+ */
+export interface CourseCompletion {
+  uuid: string;
+  verificationCode: string;
+  user: UserWithPerson;
+  course: { uuid: string; display: string };
+  dateCompleted: string;
+  score: number | null;
+  passMark: number | null;
+  passed: boolean | null;
 }
 
 export interface ModuleProgress {

@@ -1,0 +1,29 @@
+@use '@carbon/layout';
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-06;
+}
+
+// The button beside the field, level with the field rather than with its helper text.
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: layout.$spacing-05;
+
+  :global(.cds--btn) {
+    margin-block-start: layout.$spacing-06;
+  }
+}
+
+.code {
+  flex: 0 1 25rem;
+}
+
+.result {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-05;
+}

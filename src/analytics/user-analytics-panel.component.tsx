@@ -6,6 +6,7 @@ import { InlineLoading, UserProgress } from '../components';
 import { useStudentSearch, useUserAnalytics } from '../resources/analytics.resource';
 import { type UserWithPerson } from '../types';
 import { isolate } from '../utils/helpers';
+import CompletionHistory from './completion-history.component';
 import StudentLink from './student-link.component';
 import panelStyles from './analytics-panel.scss';
 import styles from './user-analytics-panel.scss';
@@ -41,7 +42,12 @@ const UserAnalyticsPanel: React.FC<UserAnalyticsPanelProps> = ({ user, onSelectS
   } else if (error) {
     content = <ErrorState headerTitle={t('userAnalytics', 'User analytics')} error={error} />;
   } else if (userAnalytics) {
-    content = <UserProgress userAnalytics={userAnalytics} student={{ name: studentName, onChange: () => mutate() }} />;
+    content = (
+      <>
+        <UserProgress userAnalytics={userAnalytics} student={{ name: studentName, onChange: () => mutate() }} />
+        <CompletionHistory userUuid={user.uuid} />
+      </>
+    );
   }
 
   return (

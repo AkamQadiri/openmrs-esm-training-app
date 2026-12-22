@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Tabs, TabList, Tab, TabPanels, TabPanel } from '@carbon/react';
-import { PageHeader } from '@openmrs/esm-framework';
+import { Button, Tabs, TabList, Tab, TabPanels, TabPanel } from '@carbon/react';
+import { navigate, PageHeader, PageHeaderContent } from '@openmrs/esm-framework';
 import { AnalyticsPictogram } from '../components';
 import { type UserWithPerson } from '../types';
 import AssignedTrainingPanel from './assigned-training-panel.component';
@@ -26,7 +26,16 @@ const AnalyticsDashboard: React.FC = () => {
 
   return (
     <div className={styles.analyticsContainer}>
-      <PageHeader title={t('analytics', 'Analytics')} illustration={<AnalyticsPictogram />} />
+      <PageHeader className={styles.header}>
+        <PageHeaderContent title={t('analytics', 'Analytics')} illustration={<AnalyticsPictogram />} />
+        <Button
+          kind="tertiary"
+          className={styles.headerAction}
+          onClick={() => navigate({ to: `${window.spaBase}/training/verify` })}
+        >
+          {t('verifyCertificate', 'Verify a certificate')}
+        </Button>
+      </PageHeader>
 
       <Tabs selectedIndex={selectedTab} onChange={({ selectedIndex }) => setSelectedTab(selectedIndex)}>
         <TabList aria-label={t('analyticsTabList', 'Analytics tabs')}>

@@ -60,8 +60,24 @@ const CourseCertificate: React.FC = () => {
           </Button>
         )}
       </div>
+      {hasCertificate && enrollment.test && (
+        <InlineNotification
+          kind="warning"
+          lowContrast
+          hideCloseButton
+          title={t('testEnrollmentNotCertificate', 'Test enrollment, not a certificate')}
+          subtitle={t(
+            'testCertificateExplanation',
+            'This preview shows how the certificate of the course looks. A test enrollment gets no certificate.',
+          )}
+        />
+      )}
       {hasCertificate ? (
         <section className={styles.certificate} aria-labelledby="certificate-title">
+          {/* In the certificate too, so that a printed preview cannot pass for one. */}
+          {enrollment.test && (
+            <p className={styles.testMark}>{t('testEnrollmentNotCertificate', 'Test enrollment, not a certificate')}</p>
+          )}
           <h1 id="certificate-title">{title}</h1>
           {/* One sentence, so that each language puts the student, the course and the date in its own order. */}
           <p>
@@ -87,6 +103,14 @@ const CourseCertificate: React.FC = () => {
             <p className={styles.issuer}>
               {t('issuedBy', 'Issued by {{issuer}}', {
                 issuer: isolate(certificateIssuer),
+                interpolation: { escapeValue: false },
+              })}
+            </p>
+          )}
+          {enrollment.verificationCode && (
+            <p className={styles.verificationCode}>
+              {t('verificationCodeIs', 'Verification code: {{code}}', {
+                code: isolate(enrollment.verificationCode),
                 interpolation: { escapeValue: false },
               })}
             </p>

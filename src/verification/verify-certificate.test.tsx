@@ -1,0 +1,97 @@
+import React from 'react';
+import { MemoryRouter, useNavigate } from 'react-router-dom';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { useCompletionByCode } from '../resources/completion.resource';
+import VerifyCertificate from './verify-certificate.component';
+
+vi.mock('../resources/completion.resource', () => ({ useCompletionByCode: vi.fn() }));
+
+function showPage(path: string) {
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <VerifyCertificate />
+    </MemoryRouter>,
+  );
+}
+
+describe('VerifyCertificate', () => {
+  it('looks up the code the address gives and shows the completion', () => {
+    vi.mocked(useCompletionByCode).mockImplementation(
+      (code) =>
+        ({
+          completion: code
+            ? {
+                uuid: 'completion-uuid',
+                verificationCode: code,
+                user: { uuid: 'amina-uuid', display: 'adiallo', person: { display: 'Amina Diallo' } },
+                course: { uuid: 'c1', display: 'Registering patients' },
+                dateCompleted: '2026-12-01T10:00:00.000+0000',
+                score: 90,
+                passMark: 80,
+                passed: true,
+              }
+            : undefined,
+          isLoading: false,
+        }) as ReturnType<typeof useCompletionByCode>,
+    );
+    showPage('/verify?code=K7QX-2M9P');
+
+    expect(useCompletionByCode).toHaveBeenLastCalledWith('K7QX-2M9P');
+    expect(screen.getByRole('textbox', { name: 'Verification code' })).toHaveValue('K7QX-2M9P');
+    const result = screen.getByRole('region', { name: 'Certificate found' });
+    expect(result).toHaveTextContent('Amina Diallo');
+    expect(result).toHaveTextContent('adiallo');
+    expect(result).toHaveTextContent('Registering patients');
+    expect(result).toHaveTextContent('December 1, 2026');
+    expect(result).toHaveTextContent('90%');
+    expect(result).toHaveTextContent('Yes');
+  });
+
+  it('says when no certificate has the code that was entered, without its spaces and direction marks', async () => {
+    const user = userEvent.setup();
+    vi.mocked(useCompletionByCode).mockImplementation(
+      (code) => ({ completion: code ? null : undefined, isLoading: false }) as ReturnType<typeof useCompletionByCode>,
+    );
+    showPage('/verify');
+
+    expect(screen.queryByText('No certificate with this code')).not.toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: 'Verification code' }), '\u2068 WRONG CODE 1 \u2069');
+    await user.click(screen.getByRole('button', { name: 'Verify' }));
+
+    expect(useCompletionByCode).toHaveBeenLastCalledWith('WRONGCODE1');
+    expect(screen.getByText('No certificate with this code')).toBeInTheDocument();
+  });
+
+  it('follows the code in the address when the user goes back', async () => {
+    const user = userEvent.setup();
+    vi.mocked(useCompletionByCode).mockReturnValue({ completion: null, isLoading: false } as ReturnType<
+      typeof useCompletionByCode
+    >);
+    render(
+      <MemoryRouter initialEntries={['/verify?code=FIRST']}>
+        <VerifyCertificate />
+        <BackButton />
+      </MemoryRouter>,
+    );
+    const field = screen.getByRole('textbox', { name: 'Verification code' });
+
+    await user.clear(field);
+    await user.type(field, 'SECOND');
+    await user.click(screen.getByRole('button', { name: 'Verify' }));
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+
+    expect(field).toHaveValue('FIRST');
+    expect(useCompletionByCode).toHaveBeenLastCalledWith('FIRST');
+  });
+});
+
+const BackButton = () => {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => navigate(-1)}>
+      Back
+    </button>
+  );
+};

@@ -5,3 +5,15 @@
   flex-direction: column;
   gap: layout.$spacing-06;
 }
+
+// On a phone the button goes below the title, so the header grows from the framework's fixed height to hold it.
+.analyticsContainer .header {
+  flex-wrap: wrap;
+  gap: layout.$spacing-05;
+  block-size: auto;
+  min-block-size: layout.$spacing-12;
+}
+
+.headerAction {
+  align-self: center;
+}

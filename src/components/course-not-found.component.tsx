@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { InlineNotification } from '@carbon/react';
+import InlineNotification from './inline-notification.component';
 
 const CourseNotFound: React.FC = () => {
   const { t } = useTranslation();

@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { InlineLoading, InlineNotification, NumberInput, Toggle } from '@carbon/react';
+import { NumberInput, Toggle } from '@carbon/react';
 import { ErrorState, navigate, showSnackbar } from '@openmrs/esm-framework';
-import { SectionCard } from '../components';
+import { InlineLoading, InlineNotification, SectionCard } from '../components';
 import { useCourseEnrollmentCount } from '../resources/analytics.resource';
 import { showConfirmModal } from '../utils/confirm';
 import { getErrorMessage } from '../utils/helpers';

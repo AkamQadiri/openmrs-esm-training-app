@@ -3,9 +3,11 @@
 @use '@openmrs/esm-styleguide/src/vars' as *;
 @use '../../mixins';
 
-// Whether the outline fits depends on the space the page has, which the left navigation takes part of.
+// Whether the outline fits depends on the space the page has, which the left navigation takes part of. The space below
+// lets the buttons at the bottom of the page scroll clear of the help menu's button, which floats over that corner.
 .coursePageContainer {
   container-type: inline-size;
+  padding-block-end: layout.$spacing-09;
 }
 
 .coursePage {

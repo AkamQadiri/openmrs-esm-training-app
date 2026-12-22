@@ -27,6 +27,7 @@ import {
   getResumeModule,
   hasPartialEstimate,
   isNotFoundError,
+  isOptional,
 } from '../../utils/helpers';
 import { showConfirmModal } from '../../utils/confirm';
 import { useTrainingAccess } from '../../utils/training-access';
@@ -159,8 +160,10 @@ const CourseOverview: React.FC = () => {
     <article className={styles.overviewContainer}>
       <header className={styles.overviewHeader}>
         {/* The same order as on the course cards. */}
-        <h1>{courseStructure.name}</h1>
-        <p className={styles.description}>{courseStructure.description}</p>
+        <h1 dir="auto">{courseStructure.name}</h1>
+        <p className={styles.description} dir="auto">
+          {courseStructure.description}
+        </p>
         <div className={styles.details}>
           {courseStructure.estimatedMinutes > 0 && (
             <DurationDisplay
@@ -185,8 +188,9 @@ const CourseOverview: React.FC = () => {
               <EnrollButton courseUuid={courseUuid} test={!courseStructure.published} onEnroll={mutateEnrollment} />
             )
           )}
-          {/* Resetting needs the privilege that made the test enrollment, which the user may have lost since. */}
-          {enrollment?.test && canManageCourses && (
+          {/* Resetting needs the privilege that made the test enrollment, which the user may have lost since, and is
+              offered once there is progress to clear. */}
+          {enrollment?.test && canManageCourses && startedModuleUuids.size > 0 && (
             <Button kind="ghost" onClick={handleStartOver}>
               {t('startOver', 'Start over')}
             </Button>
@@ -236,11 +240,13 @@ const CourseOverview: React.FC = () => {
               >
                 <span className={styles.moduleNumber}>{index + 1}</span>
                 {enrollment && !isLocked ? (
-                  <ConfigurableLink to={getModuleUrl(courseUuid, module)} className={styles.moduleLink}>
+                  <ConfigurableLink to={getModuleUrl(courseUuid, module)} className={styles.moduleLink} dir="auto">
                     {module.display}
                   </ConfigurableLink>
                 ) : (
-                  <span className={styles.moduleName}>{module.display}</span>
+                  <span className={styles.moduleName} dir="auto">
+                    {module.display}
+                  </span>
                 )}
                 <span className={styles.moduleDetails}>
                   {isUpNext && (
@@ -254,13 +260,17 @@ const CourseOverview: React.FC = () => {
                       {exerciseTypeLabels[module.exercise.exerciseType] ?? module.exercise.exerciseType}
                     </Tag>
                   )}
-                  {!module.required && (
+                  {isOptional(modules, module) && (
                     <Tag type="gray" size="sm">
                       {t('optional', 'Optional')}
                     </Tag>
                   )}
                 </span>
-                {module.lesson?.description && <p className={styles.moduleDescription}>{module.lesson.description}</p>}
+                {module.lesson?.description && (
+                  <p className={styles.moduleDescription} dir="auto">
+                    {module.lesson.description}
+                  </p>
+                )}
                 {(module.lesson ?? module.exercise)?.estimatedMinutes > 0 && (
                   <DurationDisplay
                     minutes={(module.lesson ?? module.exercise).estimatedMinutes}

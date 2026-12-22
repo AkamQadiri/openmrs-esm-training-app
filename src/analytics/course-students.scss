@@ -12,3 +12,10 @@
 .student {
   @include mixins.text-with-tags;
 }
+
+// On a line of its own, between the name and the tags.
+.username {
+  @include type.type-style('helper-text-01');
+  flex-basis: 100%;
+  color: $text-02;
+}

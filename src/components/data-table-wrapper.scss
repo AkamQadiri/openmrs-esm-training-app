@@ -1,0 +1,5 @@
+@use '../mixins';
+
+.tableContainer {
+  @include mixins.contains-hidden-headers;
+}

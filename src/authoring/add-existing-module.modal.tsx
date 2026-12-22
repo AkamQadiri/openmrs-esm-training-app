@@ -1,17 +1,8 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  InlineLoading,
-  InlineNotification,
-  ModalBody,
-  ModalFooter,
-  ModalHeader,
-  Search,
-  Tag,
-} from '@carbon/react';
-import { showSnackbar, useDebounce } from '@openmrs/esm-framework';
-import { ModuleTypeTag } from '../components';
+import { Button, ModalBody, ModalFooter, ModalHeader, Search, Tag } from '@carbon/react';
+import { getCoreTranslation, showSnackbar, useDebounce } from '@openmrs/esm-framework';
+import { InlineLoading, InlineNotification, ModuleTypeTag } from '../components';
 import { useExerciseTypeLabels } from '../utils/exercise-types';
 import { getErrorMessage, isolate } from '../utils/helpers';
 import {
@@ -73,7 +64,11 @@ const AddExistingModuleModal: React.FC<AddExistingModuleModalProps> = ({ courseU
 
   return (
     <>
-      <ModalHeader closeModal={close} title={t('addExistingLessonOrExercise', 'Add an existing lesson or exercise')} />
+      <ModalHeader
+        closeModal={close}
+        iconDescription={getCoreTranslation('close')}
+        title={t('addExistingLessonOrExercise', 'Add an existing lesson or exercise')}
+      />
       <ModalBody>
         <p className={styles.explanation}>
           {t(
@@ -82,6 +77,7 @@ const AddExistingModuleModal: React.FC<AddExistingModuleModalProps> = ({ courseU
           )}
         </p>
         <Search
+          closeButtonLabelText={t('clearSearchInput', 'Clear search input')}
           size="md"
           labelText={t('findLessonOrExercise', 'Find a lesson or exercise by name')}
           placeholder={t('findLessonOrExercise', 'Find a lesson or exercise by name')}
@@ -106,7 +102,9 @@ const AddExistingModuleModal: React.FC<AddExistingModuleModalProps> = ({ courseU
           <ul className={styles.items} aria-label={t('matchingLessonsAndExercises', 'Matching lessons and exercises')}>
             {items.map((item) => (
               <li key={item.uuid} className={styles.item}>
-                <span className={styles.name}>{item.display}</span>
+                <span className={styles.name} dir="auto">
+                  {item.display}
+                </span>
                 <ModuleTypeTag moduleType={item.moduleType} />
                 {item.exerciseType && (
                   <Tag type="gray" size="sm">

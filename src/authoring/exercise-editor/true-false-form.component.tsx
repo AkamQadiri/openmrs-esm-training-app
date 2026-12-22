@@ -3,12 +3,13 @@ import { useTranslation } from 'react-i18next';
 import { RadioButton, RadioButtonGroup } from '@carbon/react';
 import { type TrueFalseContent } from '../../types';
 import LocalizedTextInput from '../localized-text-input.component';
-import { type ExerciseTypeFormProps } from './exercise-content';
+import { type ExerciseTypeFormProps, useEnglishTextError } from './exercise-content';
 
 type TrueFalseFormProps = ExerciseTypeFormProps<TrueFalseContent, { correctAnswer: boolean }>;
 
-const TrueFalseForm: React.FC<TrueFalseFormProps> = ({ id, content, validation, onChange }) => {
+const TrueFalseForm: React.FC<TrueFalseFormProps> = ({ id, content, validation, onChange, showErrors }) => {
   const { t } = useTranslation();
+  const englishTextError = useEnglishTextError(showErrors);
 
   return (
     <>
@@ -18,6 +19,7 @@ const TrueFalseForm: React.FC<TrueFalseFormProps> = ({ id, content, validation, 
         value={content.statement}
         onChange={(statement) => onChange({ ...content, statement }, validation)}
         multiline
+        invalidText={englishTextError(content.statement)}
       />
       <RadioButtonGroup
         name={`${id}-correct`}

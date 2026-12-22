@@ -1,7 +1,8 @@
 @use '@openmrs/esm-styleguide/src/vars' as *;
 
+// An icon that carries meaning needs a contrast of 3:1 against its background.
 .locked {
-  color: $text-03;
+  color: var(--cds-icon-secondary);
 }
 
 .completed {

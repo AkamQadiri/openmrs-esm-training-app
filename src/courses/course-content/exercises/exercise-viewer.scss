@@ -43,6 +43,10 @@
   white-space: pre-wrap;
 }
 
+.notificationText {
+  @include type.type-style('body-compact-01');
+}
+
 .answerText {
   @include type.type-style('body-compact-01');
 }

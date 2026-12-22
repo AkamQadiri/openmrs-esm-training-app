@@ -3,8 +3,6 @@ import { useTranslation } from 'react-i18next';
 import {
   Button,
   DismissibleTag,
-  InlineLoading,
-  InlineNotification,
   ModalBody,
   ModalFooter,
   ModalHeader,
@@ -15,7 +13,8 @@ import {
   SelectItem,
   Stack,
 } from '@carbon/react';
-import { OpenmrsDatePicker, showSnackbar, useDebounce } from '@openmrs/esm-framework';
+import { getCoreTranslation, OpenmrsDatePicker, showSnackbar, useDebounce } from '@openmrs/esm-framework';
+import { InlineLoading, InlineNotification } from '../../components';
 import { STUDENT_ROLE_UUID } from '../../constants/roles';
 import { assignCourse } from '../../resources/enrollment.resource';
 import { useRoles, useUserSearch } from '../../resources/user.resource';
@@ -42,6 +41,8 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({ courseUuid, cours
   const [dateDue, setDateDue] = useState<Date | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A role whose members cannot take courses assigns nobody, which the modal stays open to say.
+  const [assignedNobody, setAssignedNobody] = useState(false);
   const rolesResult = useRoles();
   // Only a role the list shows, not the default when the list could not be loaded.
   const canAssign = target === 'role' ? rolesResult.roles.some((role) => role.uuid === roleUuid) : users.length > 0;
@@ -49,12 +50,17 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({ courseUuid, cours
   const handleAssign = async () => {
     setIsSaving(true);
     setError(null);
+    setAssignedNobody(false);
     try {
       const { data } = await assignCourse(
         courseUuid,
         target === 'role' ? { role: roleUuid } : { users: users.map((user) => user.uuid) },
         dateDue && toDueDate(dateDue),
       );
+      if (data.assigned === 0) {
+        setAssignedNobody(true);
+        return;
+      }
       showSnackbar({
         kind: 'success',
         isLowContrast: true,
@@ -74,6 +80,7 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({ courseUuid, cours
   return (
     <>
       <ModalHeader
+        iconDescription={getCoreTranslation('close')}
         closeModal={close}
         title={t('assignCourseTitle', 'Assign {{course}}', {
           course: isolate(courseName),
@@ -91,11 +98,23 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({ courseUuid, cours
               subtitle={error}
             />
           )}
+          {assignedNobody && (
+            <InlineNotification
+              kind="warning"
+              lowContrast
+              hideCloseButton
+              title={t('nobodyAssigned', 'Nobody was assigned')}
+              subtitle={t('nobodyWithRoleCanTakeCourses', 'No user with this role can take courses.')}
+            />
+          )}
           <RadioButtonGroup
             legendText={t('assignTo', 'Assign to')}
             name="assign-target"
             valueSelected={target}
-            onChange={(value: 'users' | 'role') => setTarget(value)}
+            onChange={(value: 'users' | 'role') => {
+              setTarget(value);
+              setAssignedNobody(false);
+            }}
           >
             <RadioButton id="assign-users" labelText={t('chosenUsers', 'Chosen users')} value="users" />
             <RadioButton id="assign-role" labelText={t('everyoneWithRole', 'Everyone with a role')} value="role" />
@@ -103,7 +122,14 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({ courseUuid, cours
           {target === 'users' ? (
             <UserPicker users={users} onChange={setUsers} />
           ) : (
-            <RolePicker rolesResult={rolesResult} roleUuid={roleUuid} onChange={setRoleUuid} />
+            <RolePicker
+              rolesResult={rolesResult}
+              roleUuid={roleUuid}
+              onChange={(uuid) => {
+                setRoleUuid(uuid);
+                setAssignedNobody(false);
+              }}
+            />
           )}
           <OpenmrsDatePicker
             id="assign-date-due"
@@ -148,6 +174,7 @@ const UserPicker: React.FC<{ users: Array<UserWithPerson>; onChange: (users: Arr
   return (
     <div>
       <Search
+        closeButtonLabelText={t('clearSearchInput', 'Clear search input')}
         size="md"
         labelText={t('findUser', 'Find a user')}
         placeholder={t('findUserByNameOrUsername', 'Find a user by name or username')}
@@ -187,15 +214,23 @@ const UserPicker: React.FC<{ users: Array<UserWithPerson>; onChange: (users: Arr
       )}
       {users.length > 0 && (
         <div className={styles.chosen} aria-label={t('chosenUsers', 'Chosen users')} role="group">
-          {users.map((user) => (
-            <DismissibleTag
-              key={user.uuid}
-              type="blue"
-              text={userLabel(user)}
-              dismissTooltipLabel={t('remove', 'Remove')}
-              onClose={() => onChange(users.filter((chosen) => chosen.uuid !== user.uuid))}
-            />
-          ))}
+          {users.map((user) => {
+            // Names the button by the user it removes, as every tag has one.
+            const removeLabel = t('removeItem', 'Remove {{item}}', {
+              item: isolate(userLabel(user)),
+              interpolation: { escapeValue: false },
+            });
+            return (
+              <DismissibleTag
+                key={user.uuid}
+                type="blue"
+                text={userLabel(user)}
+                title={removeLabel}
+                dismissTooltipLabel={removeLabel}
+                onClose={() => onChange(users.filter((chosen) => chosen.uuid !== user.uuid))}
+              />
+            );
+          })}
         </div>
       )}
     </div>

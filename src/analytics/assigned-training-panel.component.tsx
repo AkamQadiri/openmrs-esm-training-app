@@ -1,18 +1,15 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  ComboBox,
-  DataTableSkeleton,
-  InlineNotification,
-  Layer,
-  Search,
-  Select,
-  SelectItem,
-  Tag,
-} from '@carbon/react';
+import { Button, ComboBox, DataTableSkeleton, Layer, Search, Select, SelectItem, Tag } from '@carbon/react';
 import { DownloadIcon, showSnackbar, useDebounce } from '@openmrs/esm-framework';
-import { CourseProgress, DataTableWrapper, pageSizes, SectionCard, TablePagination } from '../components';
+import {
+  CourseProgress,
+  DataTableWrapper,
+  InlineNotification,
+  pageSizes,
+  SectionCard,
+  TablePagination,
+} from '../components';
 import {
   type AssignedEnrollmentFilter,
   fetchAllAssignedEnrollments,
@@ -20,9 +17,16 @@ import {
 } from '../resources/analytics.resource';
 import { useAllCourses } from '../resources/course.resource';
 import { useRoles } from '../resources/user.resource';
-import { type Course, type EnrollmentStatus, type User } from '../types';
+import { type Course, type EnrollmentStatus, type UserWithPerson } from '../types';
 import { downloadCSV, toCSVDate, toCSVFileName } from '../utils/csv';
-import { formatOptionalDate, formatPassed, formatScore, getEnrollmentStatus, getErrorMessage } from '../utils/helpers';
+import {
+  formatOptionalDate,
+  formatPassed,
+  formatScore,
+  getEnrollmentStatus,
+  getErrorMessage,
+  translateListBox,
+} from '../utils/helpers';
 import StudentLink from './student-link.component';
 import panelStyles from './analytics-panel.scss';
 import styles from './assigned-training-panel.scss';
@@ -49,7 +53,7 @@ function useStatusLabels(): Record<EnrollmentStatus, string> {
 
 interface AssignedTrainingPanelProps {
   /** Shows the student's progress in every course. */
-  onSelectStudent: (user: User) => void;
+  onSelectStudent: (user: UserWithPerson) => void;
 }
 
 /**
@@ -80,6 +84,7 @@ const AssignedTrainingPanel: React.FC<AssignedTrainingPanelProps> = ({ onSelectS
       {/* The layer gives the fields the white background they need on the gray page. */}
       <Layer className={styles.filters}>
         <ComboBox<Course>
+          translateWithId={translateListBox(t)}
           id="assigned-course"
           titleText={t('course', 'Course')}
           placeholder={t('allCourses', 'All courses')}
@@ -91,6 +96,7 @@ const AssignedTrainingPanel: React.FC<AssignedTrainingPanelProps> = ({ onSelectS
           onChange={({ selectedItem }) => setCourse(selectedItem ?? null)}
         />
         <ComboBox<{ uuid: string; display: string }>
+          translateWithId={translateListBox(t)}
           id="assigned-role"
           titleText={t('role', 'Role')}
           placeholder={t('allRoles', 'All roles')}
@@ -115,6 +121,7 @@ const AssignedTrainingPanel: React.FC<AssignedTrainingPanelProps> = ({ onSelectS
       </Layer>
       <SectionCard title={title} headerAction={<ExportButton filter={filter} />}>
         <Search
+          closeButtonLabelText={t('clearSearchInput', 'Clear search input')}
           labelText={t('searchStudents', 'Search students')}
           placeholder={t('searchByNameOrUsername', 'Search by name or username')}
           value={query}
@@ -144,7 +151,7 @@ const ExportButton: React.FC<{ filter: AssignedEnrollmentFilter }> = ({ filter }
     setIsExporting(true);
     try {
       const enrollments = await fetchAllAssignedEnrollments(filter);
-      downloadCSV(toCSVFileName(t('assignedTraining', 'Assigned training'), 'report'), [
+      downloadCSV(toCSVFileName(t('assignedTrainingFileName', 'Assigned training report')), [
         [
           t('name', 'Name'),
           t('username', 'Username'),
@@ -232,29 +239,36 @@ const AssignedEnrollmentsTable: React.FC<AssignedEnrollmentsTableProps> = ({
   const headers = [
     { key: 'name', header: t('student', 'Student') },
     { key: 'course', header: t('course', 'Course') },
-    { key: 'status', header: t('status', 'Status') },
     { key: 'progress', header: t('progress', 'Progress') },
     { key: 'dateDue', header: t('dueDate', 'Due date') },
     { key: 'dateCompleted', header: t('completedDate', 'Completed date') },
     { key: 'score', header: t('score', 'Score') },
-    { key: 'passed', header: t('passed', 'Passed') },
   ];
   const rows = enrollments.map((enrollment) => {
     const status = getEnrollmentStatus(enrollment);
     return {
       id: enrollment.uuid,
-      name: <StudentLink student={enrollment.user} onSelect={onSelectStudent} />,
-      course: enrollment.course.display,
-      status: (
-        <Tag type={statusTagTypes[status]} size="sm">
-          {statusLabels[status]}
-        </Tag>
+      // The username goes under the name and the status under the course rather than in columns of their own, and a
+      // failed course shows in the status and the progress rather than in a Passed column, which leaves the dates room
+      // for a line of their own beside the side menu.
+      name: (
+        <span className={styles.student}>
+          <StudentLink student={enrollment.user} onSelect={onSelectStudent} />
+          <span className={styles.username}>{enrollment.user.display}</span>
+        </span>
+      ),
+      course: (
+        <span className={styles.course}>
+          <span dir="auto">{enrollment.course.display}</span>
+          <Tag type={statusTagTypes[status]} size="sm">
+            {statusLabels[status]}
+          </Tag>
+        </span>
       ),
       progress: <CourseProgress enrollment={enrollment} />,
-      dateDue: formatOptionalDate(enrollment.dateDue),
-      dateCompleted: formatOptionalDate(enrollment.dateCompleted),
+      dateDue: <span className={styles.date}>{formatOptionalDate(enrollment.dateDue)}</span>,
+      dateCompleted: <span className={styles.date}>{formatOptionalDate(enrollment.dateCompleted)}</span>,
       score: formatScore(enrollment.score),
-      passed: formatPassed(t, enrollment.passed) ?? '-',
     };
   });
 

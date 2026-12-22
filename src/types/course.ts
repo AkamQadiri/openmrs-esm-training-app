@@ -1,11 +1,14 @@
 import { type Exercise } from './exercise';
 import { type Lesson } from './lesson';
+import { type LocalizedText } from './localization';
 
 export type ModuleType = 'LESSON' | 'EXERCISE';
 
 export interface Course {
   uuid: string;
   name: string;
+  /** The name in every language it is written in, which a search for the course matches. */
+  names?: LocalizedText;
   description?: string;
   estimatedMinutes?: number;
   published?: boolean;

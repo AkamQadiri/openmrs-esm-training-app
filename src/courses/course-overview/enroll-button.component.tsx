@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, InlineLoading } from '@carbon/react';
+import { Button } from '@carbon/react';
 import { showSnackbar } from '@openmrs/esm-framework';
+import { InlineLoading } from '../../components';
 import { enrollInCourse } from '../../resources/enrollment.resource';
 import { getErrorMessage } from '../../utils/helpers';
 

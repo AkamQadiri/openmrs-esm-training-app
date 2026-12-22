@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ButtonSet, InlineLoading, Modal } from '@carbon/react';
+import { Button, ButtonSet, Modal } from '@carbon/react';
 import { ArrowLeftIcon, navigate, ViewIcon } from '@openmrs/esm-framework';
+import { InlineLoading } from '../components';
 import { ContentLanguageProvider } from '../utils/content-language';
-import { LanguageSwitcher } from './editing-language.component';
+import { LanguageSwitcher, useEditingLanguages } from './editing-language.component';
 import styles from './editor-page.scss';
 
 interface EditorPageProps {
@@ -25,6 +26,9 @@ interface EditorPageProps {
   draft: unknown;
 }
 
+/** The language last edited in, which the next editor opens in, such as a lesson's editor opened from its course's. */
+let lastLanguage = 'en';
+
 /** The frame of an authoring page: a way back, the language to edit in, the form and its save button. */
 const EditorPage: React.FC<EditorPageProps> = ({
   title,
@@ -39,13 +43,20 @@ const EditorPage: React.FC<EditorPageProps> = ({
   draft,
 }) => {
   const { t } = useTranslation();
-  const [language, setLanguage] = useState('en');
+  const [chosenLanguage, setLanguage] = useState(lastLanguage);
+  // English while the chosen language is not allowed, such as after the allowed languages changed.
+  const language = useEditingLanguages().includes(chosenLanguage) ? chosenLanguage : 'en';
+  const changeLanguage = (changed: string) => {
+    lastLanguage = changed;
+    setLanguage(changed);
+  };
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const goBack = () => navigate({ to: `${window.spaBase}/training${backTo}` });
 
-  // The app keeps the scroll position when it moves between pages, which would open a long editor halfway down.
+  // The app keeps the scroll position when it moves between pages, which would open a long editor halfway down. At
+  // once, since the page scrolls smoothly, which the content loading below would cut short.
   useEffect(() => {
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }, []);
 
   return (
@@ -58,7 +69,7 @@ const EditorPage: React.FC<EditorPageProps> = ({
           </Button>
           <h1 className={styles.title}>{title}</h1>
           <div className={styles.headerActions}>
-            <LanguageSwitcher language={language} onChange={setLanguage} draft={draft} />
+            <LanguageSwitcher language={language} onChange={changeLanguage} draft={draft} />
             {renderPreview && (
               <Button kind="tertiary" size="md" renderIcon={ViewIcon} onClick={() => setIsPreviewOpen(true)}>
                 {t('preview', 'Preview')}
@@ -100,8 +111,13 @@ const EditorPage: React.FC<EditorPageProps> = ({
           modalHeading={t('preview', 'Preview')}
           onRequestClose={() => setIsPreviewOpen(false)}
         >
-          {/* Mounted only while open, so the preview starts from the draft as it is when opened. */}
-          {isPreviewOpen && renderPreview(language)}
+          {/* Mounted only while open, so the preview starts from the draft as it is when opened. It takes the focus
+              that would otherwise go to the close button, whose tooltip would stay open over the preview. */}
+          {isPreviewOpen && (
+            <div tabIndex={-1} data-modal-primary-focus>
+              {renderPreview(language)}
+            </div>
+          )}
         </Modal>
       )}
     </ContentLanguageProvider>

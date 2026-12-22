@@ -3,22 +3,24 @@ import { formatDuration, getLocale } from '@openmrs/esm-framework';
 import { type TFunction } from 'i18next';
 import { type AssignedEnrollment, type CourseModule } from '../types';
 import {
+  countsTowardScore,
   formatFileSize,
   formatList,
-  formatNumber,
-  getTextLanguage,
-  toSearchText,
   formatMinutes,
+  formatNumber,
   formatPercentage,
-  getErrorMessage,
-  countsTowardScore,
   getEnrollmentStatus,
-  hasPartialEstimate,
+  getErrorMessage,
   getLocalizedText,
   getResumeModule,
+  getTextLanguage,
   getUploadErrorMessage,
+  hasPartialEstimate,
+  isExternalUrl,
+  isOptional,
   isValidUUID,
-  shuffle,
+  toSearchText,
+  settleWithLimit,
 } from './helpers';
 
 describe('getLocalizedText', () => {
@@ -96,6 +98,15 @@ describe('getErrorMessage', () => {
   it('says the error is unknown when it is not a REST error', () => {
     expect(getErrorMessage(t, new Error('network'))).toBe('An unknown error occurred');
   });
+
+  it('says the server could not be reached when a request got no answer', () => {
+    expect(getErrorMessage(t, new TypeError('Failed to fetch'))).toBe(
+      'The server could not be reached. Check your connection and try again.',
+    );
+    expect(getErrorMessage(t, new TypeError("Cannot read properties of undefined (reading 'uuid')"))).toBe(
+      'An unknown error occurred',
+    );
+  });
 });
 
 describe('getUploadErrorMessage', () => {
@@ -111,34 +122,6 @@ describe('getUploadErrorMessage', () => {
     const error = { response: { status: 400 }, responseBody: { error: { message: 'Invalid file type: text/html' } } };
 
     expect(getUploadErrorMessage(t, error)).toBe('Invalid file type: text/html');
-  });
-});
-
-describe('shuffle', () => {
-  it('returns the same items in another order', () => {
-    const items = ['a', 'b', 'c'];
-
-    for (let run = 0; run < 50; run++) {
-      const shuffled = shuffle(items);
-      expect(shuffled).not.toEqual(items);
-      expect([...shuffled].sort()).toEqual(items);
-    }
-  });
-
-  it('gives the same order every time for the same seed', () => {
-    const items = ['a', 'b', 'c', 'd', 'e'];
-    const seeded = shuffle(items, 'matching exercise');
-
-    expect(seeded).not.toEqual(items);
-    expect(shuffle(items, 'matching exercise')).toEqual(seeded);
-  });
-
-  it('keeps two items apart from their given order', () => {
-    expect(shuffle(['a', 'b'])).toEqual(['b', 'a']);
-  });
-
-  it('returns a single item as it is', () => {
-    expect(shuffle(['a'])).toEqual(['a']);
   });
 });
 
@@ -198,6 +181,22 @@ describe('getResumeModule', () => {
     const completed = new Set(['m1']);
     expect(getResumeModule(lessonFirst, { lastAccessedModule: { uuid: 'm1' } }, completed, new Set(['l0', 'm1']))).toBe(
       lessonFirst[0],
+    );
+  });
+
+  it('passes over an optional exercise the student opened without answering', () => {
+    const withOptional = [
+      modules[0],
+      { uuid: 'o1', moduleType: 'EXERCISE', required: false },
+      modules[2],
+    ] as Array<CourseModule>;
+    const started = new Set(['m0', 'o1', 'm2']);
+
+    expect(getResumeModule(withOptional, { lastAccessedModule: { uuid: 'm0' } }, new Set(['m0']), started)).toBe(
+      withOptional[2],
+    );
+    expect(getResumeModule(withOptional, { lastAccessedModule: { uuid: 'gone' } }, new Set(['m0']), started)).toBe(
+      withOptional[2],
     );
   });
 
@@ -272,6 +271,22 @@ describe('countsTowardScore', () => {
   });
 });
 
+describe('isOptional', () => {
+  it('calls a module optional only in a course with required modules', () => {
+    expect(isOptional([{ required: true }, { required: false }], { required: false })).toBe(true);
+    expect(isOptional([{ required: false }], { required: false })).toBe(false);
+    expect(isOptional([{ required: true }], { required: true })).toBe(false);
+  });
+});
+
+describe('isExternalUrl', () => {
+  it('tells an address on another site from one on this site or one that is not an address', () => {
+    expect(isExternalUrl('https://example.org/video.mp4')).toBe(true);
+    expect(isExternalUrl('/openmrs/ws/rest/v1/training/media/1')).toBe(false);
+    expect(isExternalUrl('http://[invalid')).toBe(false);
+  });
+});
+
 describe('hasPartialEstimate', () => {
   it('tells whether a module has no estimate', () => {
     expect(hasPartialEstimate([{ lesson: { estimatedMinutes: 5 } }, { exercise: { estimatedMinutes: 2 } }])).toBe(
@@ -289,5 +304,34 @@ describe('getEnrollmentStatus', () => {
     expect(getEnrollmentStatus({ ...completed, passed: false })).toBe('NOT_PASSED');
     expect(getEnrollmentStatus({ ...completed, passed: true })).toBe('COMPLETED');
     expect(getEnrollmentStatus({ ...completed, passed: null })).toBe('COMPLETED');
+  });
+});
+
+describe('settleWithLimit', () => {
+  it('runs at most the limit at a time and gives every result in order', async () => {
+    let running = 0;
+    let mostRunning = 0;
+    const task = async (item: number) => {
+      running++;
+      mostRunning = Math.max(mostRunning, running);
+      await new Promise((resolve) => setTimeout(resolve, item % 3));
+      running--;
+      if (item === 5) {
+        throw new Error('Item 5 failed');
+      }
+      return item * 10;
+    };
+
+    const results = await settleWithLimit(
+      Array.from({ length: 12 }, (_, index) => index),
+      4,
+      task,
+    );
+
+    expect(mostRunning).toBe(4);
+    expect(results).toHaveLength(12);
+    expect(results[0]).toEqual({ status: 'fulfilled', value: 0 });
+    expect(results[11]).toEqual({ status: 'fulfilled', value: 110 });
+    expect(results[5]).toEqual({ status: 'rejected', reason: new Error('Item 5 failed') });
   });
 });

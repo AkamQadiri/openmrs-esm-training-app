@@ -48,9 +48,9 @@ const page = (exerciseUuid: string) => (
   </MemoryRouter>
 );
 
-function showContent(exerciseUuid: string) {
+function showContent(exerciseUuid: string, courseModules = modules) {
   vi.mocked(useCourseStructure).mockReturnValue({
-    courseStructure: { name: 'Course', modules } as CourseStructure,
+    courseStructure: { name: 'Course', modules: courseModules } as CourseStructure,
     isLoading: false,
     error: undefined,
   } as ReturnType<typeof useCourseStructure>);
@@ -76,6 +76,21 @@ describe('CourseContent', () => {
     showContent('e0');
 
     expect(screen.getByRole('button', { name: 'Start exercise' })).toBeInTheDocument();
+  });
+
+  it('says that an optional exercise is optional, as the course overview does', () => {
+    showContent('e0', [{ ...modules[0], required: false }, modules[1]]);
+
+    expect(screen.getByText('Optional')).toBeInTheDocument();
+  });
+
+  it('does not call an exercise optional in a course without required modules, where every module counts', () => {
+    showContent(
+      'e0',
+      modules.map((module) => ({ ...module, required: false })),
+    );
+
+    expect(screen.queryByText('Optional')).not.toBeInTheDocument();
   });
 
   it('reports an exercise that is not part of the course instead of showing it', () => {

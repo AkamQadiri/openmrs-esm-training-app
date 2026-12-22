@@ -166,7 +166,8 @@ describe('ExerciseViewer', () => {
     await user.click(screen.getByRole('radio', { name: 'False' }));
     await user.click(screen.getByRole('button', { name: 'Submit' }));
 
-    expect(mutateEnrollment).not.toHaveBeenCalled();
+    // Answering completes an optional exercise even when the answer is wrong, so the progress is reloaded.
+    expect(mutateEnrollment).toHaveBeenCalled();
     expect(screen.getByText('Not quite')).toBeInTheDocument();
     expect(focusedText()).toContain('Not quite');
     expect(screen.getByText('Check the license.')).toBeInTheDocument();
@@ -257,7 +258,7 @@ describe('ExerciseViewer', () => {
     expect(screen.queryByText('This exercise allows one attempt.')).not.toBeInTheDocument();
   });
 
-  it('keeps the wrong answer in view, unchangeable, and retries from it', async () => {
+  it('keeps the wrong answer in view, unchangeable, and retries without it', async () => {
     const user = userEvent.setup();
     gradeNextSubmission({ correct: false, canRetry: true, correctAnswer: null, response: { answer: false } });
     showExerciseViewer();
@@ -280,14 +281,19 @@ describe('ExerciseViewer', () => {
     await user.click(screen.getByRole('button', { name: 'Retry exercise' }));
 
     expect(screen.getByRole('heading', { level: 1, name: 'Open source' })).toHaveFocus();
-    expect(screen.getByRole('radio', { name: 'False' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'False' })).not.toBeChecked();
+    expect(screen.queryByText('Wrong answer')).not.toBeInTheDocument();
+    // The hint stays, as it helps with the next answer.
+    expect(screen.getByText('Check the license.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+    await user.click(screen.getByRole('radio', { name: 'True' }));
     await user.click(screen.getByRole('button', { name: 'Submit' }));
     expect(mockSubmitExerciseAttempt).toHaveBeenLastCalledWith('enrollment-uuid', 'second-attempt-uuid', {
-      answer: false,
+      answer: true,
     });
   });
 
-  it('submits the changes made to an answer that a retry started from', async () => {
+  it("starts a retry from the exercise's order rather than the last answer", async () => {
     const user = userEvent.setup();
     mockUseExercise.mockReturnValue({
       exercise: {
@@ -319,7 +325,7 @@ describe('ExerciseViewer', () => {
     await user.click(screen.getByRole('button', { name: 'Submit' }));
 
     expect(mockSubmitExerciseAttempt).toHaveBeenLastCalledWith('enrollment-uuid', 'second-attempt-uuid', {
-      order: ['1', '2', '3'],
+      order: ['1', '3', '2'],
     });
   });
 
@@ -350,6 +356,40 @@ describe('ExerciseViewer', () => {
     await user.click(screen.getByRole('button', { name: 'Check my work' }));
 
     expect(mockSubmitExerciseAttempt).toHaveBeenLastCalledWith('enrollment-uuid', 'second-attempt-uuid', {});
+  });
+
+  it('keeps what a practical task was missing, the hint and the lesson link while the student retries it', async () => {
+    const user = userEvent.setup();
+    mockUseExercise.mockReturnValue({
+      exercise: {
+        ...exercise,
+        exerciseType: 'CONCEPT_CREATION',
+        content: { requirements: { name: { primary: { en: 'Blood pressure' } } }, hint: { en: 'Use a set.' } },
+      } as Exercise,
+      isLoading: false,
+    } as ReturnType<typeof useExercise>);
+    savedAttempts = [
+      attempt({
+        status: 'COMPLETED',
+        correct: false,
+        canRetry: true,
+        feedback: 'Not yet',
+        evaluationErrors: ['The concept is not a set.'],
+      }),
+    ];
+    mockStartExerciseAttempt.mockImplementation(async () => {
+      savedAttempts = [attempt({ uuid: 'second-attempt-uuid' }), ...savedAttempts];
+      return { data: savedAttempts[0] } as Awaited<ReturnType<typeof startExerciseAttempt>>;
+    });
+    showExerciseViewer(vi.fn(), { name: 'Concept sets', url: '/openmrs/spa/training/courses/c/lesson/l' });
+
+    await user.click(screen.getByRole('button', { name: 'Retry exercise' }));
+
+    expect(screen.getByRole('button', { name: 'Check my work' })).toBeInTheDocument();
+    expect(screen.queryByText('Not yet')).not.toBeInTheDocument();
+    expect(screen.getByText('The concept is not a set.')).toBeInTheDocument();
+    expect(screen.getByText('Use a set.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Read {{lesson}} again' })).toBeInTheDocument();
   });
 
   it('shows the uuid of the concept that was found by its name once the attempt is graded', async () => {

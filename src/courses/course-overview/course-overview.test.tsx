@@ -151,7 +151,7 @@ describe('CourseOverview', () => {
     const user = userEvent.setup();
     vi.mocked(userHasAccess).mockImplementation((privilege) => privilege === 'Manage Training Courses');
     vi.mocked(resetEnrollment).mockResolvedValue(undefined as never);
-    showCourseOverview([], { ...enrollment, test: true }, [], null, { ...courseStructure, published: false });
+    showCourseOverview([], { ...enrollment, test: true }, ['m0'], null, { ...courseStructure, published: false });
 
     expect(screen.getByText('Test enrollment')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Start over' }));
@@ -159,6 +159,16 @@ describe('CourseOverview', () => {
     const { onConfirm } = vi.mocked(showModal).mock.calls.at(-1)[1] as { onConfirm: () => Promise<void> };
     await act(() => onConfirm());
     expect(resetEnrollment).toHaveBeenCalledWith('enrollment-uuid');
+  });
+
+  it('offers no start over before a test enrollment has progress', () => {
+    vi.mocked(userHasAccess).mockImplementation((privilege) => privilege === 'Manage Training Courses');
+    showCourseOverview([], { ...enrollment, test: true, progressPercentage: 0 }, [], null, {
+      ...courseStructure,
+      published: false,
+    });
+
+    expect(screen.queryByRole('button', { name: 'Start over' })).not.toBeInTheDocument();
   });
 
   it('offers no certificate to a student below the pass mark, and says that they did not pass', () => {
@@ -170,7 +180,9 @@ describe('CourseOverview', () => {
       passed: false,
     });
     expect(screen.queryByRole('button', { name: 'View certificate' })).not.toBeInTheDocument();
-    expect(screen.getByText('Not passed')).toBeInTheDocument();
+    // In the tags and in the progress, which does not show a completed course's check.
+    expect(screen.getByRole('progressbar', { name: 'Not passed' })).toBeInTheDocument();
+    expect(screen.queryByRole('progressbar', { name: 'Completed' })).not.toBeInTheDocument();
     expect(screen.getByText('Your score is {{score}}, and the pass mark was {{passMark}}.')).toBeInTheDocument();
   });
 

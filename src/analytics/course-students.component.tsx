@@ -1,17 +1,18 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, DataTableSkeleton, InlineNotification, Search } from '@carbon/react';
+import { Button, DataTableSkeleton, Search } from '@carbon/react';
 import { DownloadIcon, showSnackbar, useDebounce } from '@openmrs/esm-framework';
 import {
   CourseProgress,
   DataTableWrapper,
   EnrollmentTags,
+  InlineNotification,
   pageSizes,
   SectionCard,
   TablePagination,
 } from '../components';
 import { fetchAllCourseStudents, useCourseStudents } from '../resources/analytics.resource';
-import { type User } from '../types';
+import { type UserWithPerson } from '../types';
 import { downloadCSV, toCSVDate, toCSVFileName } from '../utils/csv';
 import { formatOptionalDate, formatPassed, formatScore, getErrorMessage } from '../utils/helpers';
 import StudentLink from './student-link.component';
@@ -22,7 +23,7 @@ interface CourseStudentsProps {
   /** Names the exported file. */
   courseName: string;
   /** Shows the student's progress in every course. */
-  onSelectStudent: (user: User) => void;
+  onSelectStudent: (user: UserWithPerson) => void;
 }
 
 /** The students enrolled in a course and how far each of them is, so those who stopped can be found. */
@@ -36,6 +37,7 @@ const CourseStudents: React.FC<CourseStudentsProps> = ({ courseUuid, courseName,
   return (
     <SectionCard title={title} headerAction={<ExportStudentsButton courseUuid={courseUuid} courseName={courseName} />}>
       <Search
+        closeButtonLabelText={t('clearSearchInput', 'Clear search input')}
         labelText={t('searchStudents', 'Search students')}
         placeholder={t('searchByNameOrUsername', 'Search by name or username')}
         value={query}
@@ -64,32 +66,40 @@ const ExportStudentsButton: React.FC<{ courseUuid: string; courseName: string }>
     setIsExporting(true);
     try {
       const students = await fetchAllCourseStudents(courseUuid);
-      downloadCSV(toCSVFileName(courseName, 'students'), [
+      downloadCSV(
+        toCSVFileName(
+          t('courseStudentsFileName', '{{course}} students', {
+            course: courseName,
+            interpolation: { escapeValue: false },
+          }),
+        ),
         [
-          t('name', 'Name'),
-          t('username', 'Username'),
-          t('progressPercent', 'Progress (%)'),
-          t('enrolledDate', 'Enrolled date'),
-          t('lastAccessed', 'Last accessed'),
-          t('completedDate', 'Completed date'),
-          t('scorePercent', 'Score (%)'),
-          t('passed', 'Passed'),
-          t('assigned', 'Assigned'),
-          t('dueDate', 'Due date'),
+          [
+            t('name', 'Name'),
+            t('username', 'Username'),
+            t('progressPercent', 'Progress (%)'),
+            t('enrolledDate', 'Enrolled date'),
+            t('lastAccessed', 'Last accessed'),
+            t('completedDate', 'Completed date'),
+            t('scorePercent', 'Score (%)'),
+            t('passed', 'Passed'),
+            t('assigned', 'Assigned'),
+            t('dueDate', 'Due date'),
+          ],
+          ...students.map((student) => [
+            student.user.person?.display ?? '',
+            student.user.display,
+            Math.round(student.progressPercentage),
+            toCSVDate(student.dateEnrolled),
+            toCSVDate(student.dateLastAccessed),
+            toCSVDate(student.dateCompleted),
+            student.score ?? '',
+            formatPassed(t, student.passed) ?? '',
+            student.assigned ? t('yes', 'Yes') : t('no', 'No'),
+            toCSVDate(student.dateDue),
+          ]),
         ],
-        ...students.map((student) => [
-          student.user.person?.display ?? '',
-          student.user.display,
-          Math.round(student.progressPercentage),
-          toCSVDate(student.dateEnrolled),
-          toCSVDate(student.dateLastAccessed),
-          toCSVDate(student.dateCompleted),
-          student.score ?? '',
-          formatPassed(t, student.passed) ?? '',
-          student.assigned ? t('yes', 'Yes') : t('no', 'No'),
-          toCSVDate(student.dateDue),
-        ]),
-      ]);
+      );
     } catch (error) {
       showSnackbar({
         kind: 'error',
@@ -162,10 +172,8 @@ const StudentsTable: React.FC<StudentsTableProps> = ({
 
   const headers = [
     { key: 'name', header: t('student', 'Student') },
-    { key: 'username', header: t('username', 'Username') },
     { key: 'progress', header: t('progress', 'Progress') },
     { key: 'score', header: t('score', 'Score') },
-    { key: 'passed', header: t('passed', 'Passed') },
     { key: 'dateEnrolled', header: t('enrolledDate', 'Enrolled date') },
     { key: 'dateLastAccessed', header: t('lastAccessed', 'Last accessed') },
     { key: 'dateCompleted', header: t('completedDate', 'Completed date') },
@@ -173,16 +181,17 @@ const StudentsTable: React.FC<StudentsTableProps> = ({
 
   const rows = students.map((student) => ({
     id: student.uuid,
+    // The username goes under the name rather than in a column of its own, and a failed course shows as a tag and in
+    // the progress rather than in a Passed column, which leaves the dates room beside the side menu.
     name: (
       <span className={styles.student}>
         <StudentLink student={student.user} onSelect={onSelectStudent} />
+        <span className={styles.username}>{student.user.display}</span>
         <EnrollmentTags enrollment={student} />
       </span>
     ),
-    username: student.user.display,
     progress: <CourseProgress enrollment={student} />,
     score: formatScore(student.score),
-    passed: formatPassed(t, student.passed) ?? '-',
     dateEnrolled: formatOptionalDate(student.dateEnrolled),
     dateLastAccessed: formatOptionalDate(student.dateLastAccessed),
     dateCompleted: formatOptionalDate(student.dateCompleted),

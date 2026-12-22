@@ -141,6 +141,20 @@ describe('exercise forms', () => {
     expect(latest.content.options.map((option) => option.id)).toEqual(['a', 'c', 'b']);
   });
 
+  it('names each correct answer radio button by the option it marks', () => {
+    const content: MultipleChoiceContent = {
+      question: { en: 'Which?' },
+      options: [
+        { id: 'a', text: { en: 'This' } },
+        { id: 'b', text: { en: 'That' } },
+      ],
+    };
+    showForm(MultipleChoiceForm, content, { correctAnswer: 'b' });
+
+    // The test translations leave the option's name out of the label, which is the same visible label on every option.
+    expect(screen.getAllByRole('radio', { name: 'The correct answer: {{item}}' })).toHaveLength(2);
+  });
+
   it('shows the items of an ordering exercise in the order of its answer', () => {
     const exercise = withItemsInAnswerOrder({
       names: { en: 'Steps' },

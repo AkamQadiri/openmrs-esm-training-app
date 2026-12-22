@@ -1,0 +1,4 @@
+// Carbon keeps the label on one line, which in a table on a phone makes the table wider than the screen.
+.progress :global(.cds--progress-bar__label-text) {
+  white-space: normal;
+}

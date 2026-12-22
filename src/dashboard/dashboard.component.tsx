@@ -4,7 +4,7 @@ import { DataTableSkeleton } from '@carbon/react';
 import { ErrorState, PageHeader, useSession } from '@openmrs/esm-framework';
 import { ProgressPictogram, UserProgress } from '../components';
 import { useUserAnalytics } from '../resources/analytics.resource';
-import ContinueLearning, { getCoursesInProgress } from './continue-learning.component';
+import ContinueLearning, { getCoursesToContinue } from './continue-learning.component';
 import StartLearning from './start-learning.component';
 import styles from './dashboard.scss';
 
@@ -24,11 +24,11 @@ const Dashboard: React.FC<DashboardProps> = ({ title: titleProp }) => {
   } else if (error) {
     content = <ErrorState headerTitle={title} error={error} />;
   } else if (userAnalytics) {
-    const coursesInProgress = getCoursesInProgress(userAnalytics.courseDetails);
+    const coursesToContinue = getCoursesToContinue(userAnalytics.courseDetails);
     content = (
       <>
-        {coursesInProgress.length > 0 ? (
-          <ContinueLearning courseUuids={coursesInProgress} />
+        {coursesToContinue.length > 0 ? (
+          <ContinueLearning courseUuids={coursesToContinue} />
         ) : (
           <StartLearning allCompleted={userAnalytics.courseDetails.length > 0} />
         )}

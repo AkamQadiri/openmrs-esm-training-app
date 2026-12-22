@@ -90,4 +90,71 @@ describe('CourseNavigation', () => {
 
     expect(completeModule).not.toHaveBeenCalled();
   });
+
+  it('keeps the student on an optional last exercise they have not answered when every module counts', () => {
+    const optionalModules = [modules[0], modules[1]].map((module) => ({ ...module, required: false }));
+    render(
+      <CourseNavigation
+        courseUuid="course-uuid"
+        currentModule={optionalModules[1]}
+        modules={optionalModules}
+        enrollment={enrollment}
+        completedModuleUuids={new Set(['m0'])}
+        isLocked={false}
+        mutateEnrollment={vi.fn(async () => {})}
+      />,
+    );
+
+    const complete = screen.getByRole('button', { name: 'Complete course' });
+    expect(complete).toBeDisabled();
+    expect(complete).toHaveAccessibleDescription('Finish this exercise to go on.');
+  });
+
+  it('lets the student move on from an optional exercise they have not answered', () => {
+    showNavigation(modules[1], ['m0']);
+
+    expect(screen.getByRole('button', { name: /next module/i })).toBeEnabled();
+  });
+
+  it('finishes the course from an optional last exercise left unanswered without completing the exercise', async () => {
+    const user = userEvent.setup();
+    // The required lesson and quiz are done, which completed the course, and the optional exercise after them is not.
+    const lastFirst = [modules[0], modules[2], modules[1]];
+    render(
+      <CourseNavigation
+        courseUuid="course-uuid"
+        currentModule={lastFirst[2]}
+        modules={lastFirst}
+        enrollment={{ ...enrollment, dateCompleted: '2026-12-20T10:00:00.000+0000' }}
+        completedModuleUuids={new Set(['m0', 'm2'])}
+        isLocked={false}
+        mutateEnrollment={vi.fn(async () => {})}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Complete course' }));
+
+    expect(completeModule).not.toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith({ to: expect.stringContaining('/complete') });
+  });
+
+  it('completes an answered last exercise before finishing the course', async () => {
+    const user = userEvent.setup();
+    const quizLast = [modules[0], modules[2]];
+    render(
+      <CourseNavigation
+        courseUuid="course-uuid"
+        currentModule={quizLast[1]}
+        modules={quizLast}
+        enrollment={enrollment}
+        completedModuleUuids={new Set(['m0', 'm2'])}
+        isLocked={false}
+        mutateEnrollment={vi.fn(async () => {})}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Complete course' }));
+
+    expect(completeModule).toHaveBeenCalledWith('enrollment-uuid', 'm2');
+  });
 });

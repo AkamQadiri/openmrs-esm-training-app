@@ -1,0 +1,5 @@
+// The style guide turns off the container query with which Carbon keeps only the item count and the page buttons on a
+// narrow table. Without it the pagination runs off a phone's screen.
+.pagination:global(.cds--pagination) {
+  container: pagination / inline-size;
+}

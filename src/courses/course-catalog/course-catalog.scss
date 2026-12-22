@@ -19,8 +19,15 @@
   max-width: 37.5rem;
 }
 
-.filter {
-  flex: 0 1 32rem;
+// Equal columns as wide as the longest label, so that a longer translation fits where the line has room. The labels
+// are cut off only on a line narrower than that.
+.filter:global(.cds--content-switcher) {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  flex: 0 1 auto;
+  inline-size: auto;
+  min-inline-size: min(32rem, 100%);
 }
 
 .dropdown {

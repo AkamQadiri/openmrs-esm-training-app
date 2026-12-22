@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, FileUploaderButton, InlineLoading, Select, SelectItem } from '@carbon/react';
+import { Button, FileUploaderButton, Select, SelectItem } from '@carbon/react';
 import { showSnackbar, TrashCanIcon } from '@openmrs/esm-framework';
+import { InlineLoading } from '../../components';
 import { type CaptionFile } from '../../types';
 import { useLanguageName } from '../../utils/content-language';
 import { getMediaUrl, getUploadErrorMessage } from '../../utils/helpers';

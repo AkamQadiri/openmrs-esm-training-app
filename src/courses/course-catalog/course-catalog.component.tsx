@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ContentSwitcher, Dropdown, InlineLoading, Layer, Search, Switch } from '@carbon/react';
+import { Button, ContentSwitcher, Dropdown, Layer, Search, Switch } from '@carbon/react';
 import {
   AddIcon,
   ErrorState,
@@ -11,10 +11,11 @@ import {
   useLayoutType,
   useOnVisible,
 } from '@openmrs/esm-framework';
-import { CoursesPictogram } from '../../components';
+import { CoursesPictogram, InlineLoading } from '../../components';
 import { type CourseSort, useCourses } from '../../resources/course.resource';
 import { useEnrollments } from '../../resources/enrollment.resource';
 import { type Course, type CourseEnrollment } from '../../types';
+import { translateListBox } from '../../utils/helpers';
 import { useTrainingAccess } from '../../utils/training-access';
 import CourseCard from './course-card.component';
 import ImportCourseButton from './import-course-button.component';
@@ -51,10 +52,12 @@ function FilterChoice<T extends string>({
   onChange,
   isPhone,
 }: FilterChoiceProps<T>) {
+  const { t } = useTranslation();
   if (isPhone) {
     return (
       <Layer className={styles.dropdown}>
         <Dropdown<T>
+          translateWithId={translateListBox(t)}
           id={id}
           type="inline"
           titleText={label}
@@ -205,6 +208,7 @@ const CourseCatalog: React.FC = () => {
         {/* The layer gives the field the white background it needs on the gray page. */}
         <Layer className={styles.search}>
           <Search
+            closeButtonLabelText={t('clearSearchInput', 'Clear search input')}
             size="lg"
             labelText={t('searchCourses', 'Search courses')}
             placeholder={t('searchCourses', 'Search courses')}
@@ -237,6 +241,7 @@ const CourseCatalog: React.FC = () => {
         )}
         <Layer className={styles.dropdown}>
           <Dropdown<CourseSort>
+            translateWithId={translateListBox(t)}
             id="course-sort"
             type="inline"
             titleText={t('sortBy', 'Sort by')}

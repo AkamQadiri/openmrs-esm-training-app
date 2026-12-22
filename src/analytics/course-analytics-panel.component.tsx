@@ -2,31 +2,35 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ComboBox, DataTableSkeleton, Layer, SelectSkeleton, Tag } from '@carbon/react';
 import { EmptyCard, ErrorState } from '@openmrs/esm-framework';
-import { DataTableWrapper, SectionCard, StatisticsGrid, StatisticTile } from '../components';
+import { DataTableWrapper, ModuleTypeTag, SectionCard, StatisticsGrid, StatisticTile } from '../components';
 import { useCourseAnalytics } from '../resources/analytics.resource';
 import { useAllCourses } from '../resources/course.resource';
-import { type Course, type CourseAnalytics, type ModuleStatistics, type User } from '../types';
+import { type Course, type CourseAnalytics, type ModuleStatistics, type UserWithPerson } from '../types';
 import { useExerciseTypeLabels } from '../utils/exercise-types';
-import { formatMinutes, formatNumber, formatPercentage, toSearchText } from '../utils/helpers';
+import { formatMinutes, formatNumber, formatPercentage, toSearchText, translateListBox } from '../utils/helpers';
 import CourseStudents from './course-students.component';
 import panelStyles from './analytics-panel.scss';
 import styles from './course-analytics-panel.scss';
 
 interface CourseAnalyticsPanelProps {
   /** Shows a student's progress in every course. */
-  onSelectStudent: (user: User) => void;
+  onSelectStudent: (user: UserWithPerson) => void;
 }
 
 const CourseAnalyticsPanel: React.FC<CourseAnalyticsPanelProps> = ({ onSelectStudent }) => {
   const { t } = useTranslation();
-  const [selectedCourseUuid, setSelectedCourseUuid] = useState('');
+  // The first course until the user chooses one, and none once they clear the field.
+  const [selectedCourseUuid, setSelectedCourseUuid] = useState<string | null>();
   const { courses, isLoading: isLoadingCourses, error: coursesError } = useAllCourses();
   // Published courses come first, and two courses with the same name differ by the status shown with them.
   const sortedCourses = [
     ...courses.filter((course) => course.published),
     ...courses.filter((course) => !course.published),
   ];
-  const selectedCourse = sortedCourses.find((course) => course.uuid === selectedCourseUuid) ?? sortedCourses[0];
+  const selectedCourse =
+    selectedCourseUuid === undefined
+      ? sortedCourses[0]
+      : sortedCourses.find((course) => course.uuid === selectedCourseUuid);
   const courseUuid = selectedCourse?.uuid;
   const { courseAnalytics, isLoading, error } = useCourseAnalytics(courseUuid);
   const title = t('courseAnalytics', 'Course analytics');
@@ -57,30 +61,36 @@ const CourseAnalyticsPanel: React.FC<CourseAnalyticsPanelProps> = ({ onSelectStu
       {/* The layer gives the field the white background it needs on the gray page. */}
       <Layer>
         <ComboBox<Course>
+          translateWithId={translateListBox(t)}
           id="course-select"
           className={panelStyles.filter}
           titleText={t('selectCourse', 'Select course')}
           items={sortedCourses}
-          selectedItem={selectedCourse}
+          selectedItem={selectedCourse ?? null}
           itemToString={(course) => course?.name ?? ''}
           itemToElement={(course) => (
             <span className={styles.courseOption}>
-              {course.name}
+              <span dir="auto">{course.name}</span>
               <span className={styles.courseStatus}>
                 {course.published ? t('published', 'Published') : t('unpublished', 'Unpublished')}
               </span>
             </span>
           )}
-          // The field holds the chosen course's name until the user types, and then every course is offered.
+          // The field holds the chosen course's name until the user types, and then the courses with a name in any
+          // language that has the text are offered, as the catalog search finds them.
           shouldFilterItem={({ item, inputValue }) =>
-            inputValue === selectedCourse.name || toSearchText(item.name).includes(toSearchText(inputValue ?? ''))
+            inputValue === selectedCourse?.name ||
+            [item.name, ...Object.values(item.names ?? {})].some((name) =>
+              toSearchText(name).includes(toSearchText(inputValue ?? '')),
+            )
           }
-          // Clearing the field keeps the course shown until another is chosen.
-          onChange={({ selectedItem }) => selectedItem && setSelectedCourseUuid(selectedItem.uuid)}
+          onChange={({ selectedItem }) => setSelectedCourseUuid(selectedItem?.uuid ?? null)}
         />
       </Layer>
       {content}
-      <CourseStudents courseUuid={courseUuid} courseName={selectedCourse.name} onSelectStudent={onSelectStudent} />
+      {selectedCourse && (
+        <CourseStudents courseUuid={courseUuid} courseName={selectedCourse.name} onSelectStudent={onSelectStudent} />
+      )}
     </div>
   );
 };
@@ -99,7 +109,6 @@ const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ cour
 
   const moduleStatisticsHeaders = [
     { key: 'name', header: t('module', 'Module') },
-    { key: 'type', header: t('type', 'Type') },
     { key: 'studentsStarted', header: t('startedCount', 'Started') },
     { key: 'studentsCompleted', header: t('completedCount', 'Completed') },
     { key: 'studentsAnswered', header: t('answered', 'Answered') },
@@ -108,12 +117,19 @@ const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ cour
     { key: 'medianTimeSpent', header: t('medianTime', 'Median time') },
   ];
 
-  // A lesson has no answers, and an exercise nobody answered has no answer statistics.
+  // A lesson has no answers, and an exercise nobody answered has no answer statistics. The type is in tags beside the
+  // name, as on the course page, which leaves the numbers room beside the side menu.
   const moduleStatisticsRows = moduleStatistics.map((stat) => ({
     id: stat.moduleUuid,
     name: (
       <span className={styles.textWithTags}>
-        {stat.name}
+        <span dir="auto">{stat.name}</span>
+        <ModuleTypeTag moduleType={stat.moduleType} />
+        {stat.moduleType === 'EXERCISE' && (
+          <Tag type="gray" size="sm">
+            {exerciseTypeLabels[stat.exerciseType] ?? stat.exerciseType}
+          </Tag>
+        )}
         {!stat.required && (
           <Tag type="gray" size="sm">
             {t('optional', 'Optional')}
@@ -121,10 +137,6 @@ const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ cour
         )}
       </span>
     ),
-    type:
-      stat.moduleType === 'LESSON'
-        ? t('lesson', 'Lesson')
-        : (exerciseTypeLabels[stat.exerciseType] ?? stat.exerciseType),
     studentsStarted: formatNumber(stat.studentsStarted),
     studentsCompleted: formatNumber(stat.studentsCompleted),
     studentsAnswered: stat.studentsAnswered != null ? formatNumber(stat.studentsAnswered) : '-',
@@ -216,7 +228,9 @@ const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ cour
               <ul>
                 {/* Comments are plain strings without ids. */}
                 {feedbackSummary.comments.map((comment, index) => (
-                  <li key={index}>{comment}</li>
+                  <li key={index} dir="auto">
+                    {comment}
+                  </li>
                 ))}
               </ul>
             </section>
@@ -266,7 +280,7 @@ const AnswerDistributions: React.FC<{ moduleStatistics: Array<ModuleStatistics> 
         }));
         return (
           <section key={stat.moduleUuid} className={styles.answerDistribution}>
-            <h5>{stat.name}</h5>
+            <h5 dir="auto">{stat.name}</h5>
             <DataTableWrapper ariaLabel={stat.name} rows={rows} headers={headers} />
           </section>
         );

@@ -1,11 +1,11 @@
 import React from 'react';
 import { Link } from '@carbon/react';
-import { type CourseStudent, type User } from '../types';
+import { type CourseStudent, type UserWithPerson } from '../types';
 import styles from './student-link.scss';
 
 interface StudentLinkProps {
   student: CourseStudent['user'];
-  onSelect: (student: User) => void;
+  onSelect: (student: UserWithPerson) => void;
 }
 
 /** A student's name that shows the student's analytics when chosen. */

@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@carbon/react';
-import { ConfigurableLink, DownloadIcon, EmptyCard } from '@openmrs/esm-framework';
+import { ConfigurableLink, DownloadIcon, EmptyCard, useLayoutType } from '@openmrs/esm-framework';
 import { type UserAnalytics } from '../types';
 import { downloadCSV, toCSVDate, toCSVFileName } from '../utils/csv';
 import { formatOptionalDate, formatPassed, formatScore } from '../utils/helpers';
@@ -31,40 +31,55 @@ interface UserProgressProps {
 /** Shows a user's course totals and the progress in each course they are enrolled in. */
 const UserProgress: React.FC<UserProgressProps> = ({ userAnalytics, linkCourses = false, student }) => {
   const { t } = useTranslation();
+  // A phone has room only for the course, its progress and the score. The progress and the tags beside the course
+  // already say whether a completed course was passed.
+  const isPhone = useLayoutType() === 'phone';
   const title = t('courseDetails', 'Course details');
 
   const exportCourses = () =>
-    downloadCSV(toCSVFileName(student.name, 'courses'), [
+    downloadCSV(
+      toCSVFileName(
+        t('studentCoursesFileName', '{{student}} courses', {
+          student: student.name,
+          interpolation: { escapeValue: false },
+        }),
+      ),
       [
-        t('courseName', 'Course name'),
-        t('progressPercent', 'Progress (%)'),
-        t('scorePercent', 'Score (%)'),
-        t('passed', 'Passed'),
-        t('enrolledDate', 'Enrolled date'),
-        t('lastAccessed', 'Last accessed'),
-        t('completedDate', 'Completed date'),
-        t('dueDate', 'Due date'),
+        [
+          t('courseName', 'Course name'),
+          t('progressPercent', 'Progress (%)'),
+          t('scorePercent', 'Score (%)'),
+          t('passed', 'Passed'),
+          t('enrolledDate', 'Enrolled date'),
+          t('lastAccessed', 'Last accessed'),
+          t('completedDate', 'Completed date'),
+          t('dueDate', 'Due date'),
+        ],
+        ...userAnalytics.courseDetails.map((detail) => [
+          detail.courseName,
+          Math.round(detail.progressPercentage),
+          detail.score ?? '',
+          formatPassed(t, detail.passed) ?? '',
+          toCSVDate(detail.dateEnrolled),
+          toCSVDate(detail.dateLastAccessed),
+          toCSVDate(detail.dateCompleted),
+          toCSVDate(detail.dateDue),
+        ]),
       ],
-      ...userAnalytics.courseDetails.map((detail) => [
-        detail.courseName,
-        Math.round(detail.progressPercentage),
-        detail.score ?? '',
-        formatPassed(t, detail.passed) ?? '',
-        toCSVDate(detail.dateEnrolled),
-        toCSVDate(detail.dateLastAccessed),
-        toCSVDate(detail.dateCompleted),
-        toCSVDate(detail.dateDue),
-      ]),
-    ]);
+    );
 
   const headers = [
     { key: 'courseName', header: t('courseName', 'Course name') },
     { key: 'progress', header: t('progress', 'Progress') },
     { key: 'score', header: t('score', 'Score') },
-    { key: 'passed', header: t('passed', 'Passed') },
-    { key: 'dateEnrolled', header: t('enrolledDate', 'Enrolled date') },
-    { key: 'dateLastAccessed', header: t('lastAccessed', 'Last accessed') },
-    { key: 'dateCompleted', header: t('completedDate', 'Completed date') },
+    ...(isPhone
+      ? []
+      : [
+          { key: 'passed', header: t('passed', 'Passed') },
+          { key: 'dateEnrolled', header: t('enrolledDate', 'Enrolled date') },
+          { key: 'dateLastAccessed', header: t('lastAccessed', 'Last accessed') },
+          { key: 'dateCompleted', header: t('completedDate', 'Completed date') },
+        ]),
     ...(student ? [{ key: 'details', header: t('actions', 'Actions'), isHidden: true }] : []),
   ];
 
@@ -76,11 +91,12 @@ const UserProgress: React.FC<UserProgressProps> = ({ userAnalytics, linkCourses 
           <ConfigurableLink
             to={`${window.spaBase}/training/courses/${detail.courseUuid}`}
             className={styles.courseLink}
+            dir="auto"
           >
             {detail.courseName}
           </ConfigurableLink>
         ) : (
-          detail.courseName
+          <span dir="auto">{detail.courseName}</span>
         )}
         <EnrollmentTags enrollment={detail} />
       </span>
@@ -122,6 +138,16 @@ const UserProgress: React.FC<UserProgressProps> = ({ userAnalytics, linkCourses 
           value={userAnalytics.totalCoursesEnrolled}
         />
         <StatisticTile label={t('coursesCompleted', 'Courses completed')} value={userAnalytics.coursesCompleted} />
+        {/* Only once a course with a pass mark is completed, as without one completing a course passes it. */}
+        {userAnalytics.courseDetails.some((detail) => detail.passed != null) && (
+          <StatisticTile
+            label={t('coursesPassed', 'Courses passed')}
+            value={
+              userAnalytics.courseDetails.filter((detail) => detail.passed !== false && detail.dateCompleted != null)
+                .length
+            }
+          />
+        )}
         <StatisticTile label={t('coursesInProgress', 'Courses in progress')} value={userAnalytics.coursesInProgress} />
       </StatisticsGrid>
 

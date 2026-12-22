@@ -129,6 +129,31 @@ describe('LessonEditor', () => {
     );
   });
 
+  it('warns about an image without text for screen readers, and saves it all the same', async () => {
+    const user = userEvent.setup();
+    vi.mocked(saveLesson).mockResolvedValue({ data: { uuid: 'l1' } } as never);
+    vi.mocked(useEditableLesson).mockReturnValue({
+      lesson: { uuid: 'l1', names: { en: 'Forms' }, content: [] },
+      mutate: vi.fn(),
+    } as never);
+    vi.mocked(useEditableCourse).mockReturnValue({ course: { modules: [] }, mutate: vi.fn() } as never);
+    render(
+      <MemoryRouter>
+        <LessonEditor />
+      </MemoryRouter>,
+    );
+    const warning = /Screen readers skip an image without this text/;
+
+    await user.click(screen.getByRole('button', { name: /^Add block/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'Image' }));
+    expect(screen.queryByText(warning)).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('Or link to a file'), 'https://example.org/form.png');
+    expect(screen.getByText(warning)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(saveLesson).toHaveBeenCalled();
+  });
+
   it('marks what keeps a lesson from being saved instead of sending it', async () => {
     const user = userEvent.setup();
     vi.mocked(useEditableLesson).mockReturnValue({

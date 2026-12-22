@@ -10,7 +10,7 @@ import {
 import { useNumericLimits } from '../../utils/exercise-types';
 import ListEditor from '../list-editor.component';
 import LocalizedTextInput from '../localized-text-input.component';
-import { type ExerciseTypeFormProps } from './exercise-content';
+import { type ExerciseTypeFormProps, useEnglishTextError } from './exercise-content';
 import styles from '../editor-page.scss';
 
 type ConceptCreationFormProps = ExerciseTypeFormProps<ConceptCreationContent>;
@@ -44,8 +44,9 @@ function withoutEmpty<T extends object>(value: T): T {
  * The concept the student must create. A field left empty means the concept must not have it, except the class and
  * datatype, which are then not checked.
  */
-const ConceptCreationForm: React.FC<ConceptCreationFormProps> = ({ id, content, onChange }) => {
+const ConceptCreationForm: React.FC<ConceptCreationFormProps> = ({ id, content, onChange, showErrors }) => {
   const { t } = useTranslation();
+  const englishTextError = useEnglishTextError(showErrors);
   const requirements = content.requirements;
   const name = requirements.name ?? {};
   const numeric = requirements.numericProperties ?? {};
@@ -73,6 +74,7 @@ const ConceptCreationForm: React.FC<ConceptCreationFormProps> = ({ id, content, 
             labelText={itemLabel(index + 1)}
             value={item}
             onChange={onItemChange}
+            invalidText={englishTextError(item)}
           />
         )}
       </ListEditor>
@@ -99,6 +101,7 @@ const ConceptCreationForm: React.FC<ConceptCreationFormProps> = ({ id, content, 
             )}
             value={item.conceptName}
             onChange={(conceptName) => onItemChange({ conceptName })}
+            invalidText={englishTextError(item.conceptName)}
           />
         )}
       </ListEditor>
@@ -112,6 +115,7 @@ const ConceptCreationForm: React.FC<ConceptCreationFormProps> = ({ id, content, 
         labelText={t('instructions', 'Instructions')}
         value={content.instructions}
         onChange={(instructions) => onChange({ ...content, instructions }, undefined)}
+        invalidText={englishTextError(content.instructions, { optional: true })}
         multiline
       />
       <LocalizedTextInput
@@ -119,6 +123,7 @@ const ConceptCreationForm: React.FC<ConceptCreationFormProps> = ({ id, content, 
         labelText={t('hintOptional', 'Hint (optional)')}
         value={content.hint}
         onChange={(hint) => onChange({ ...content, hint }, undefined)}
+        invalidText={englishTextError(content.hint, { optional: true })}
       />
       <p className="cds--label">
         {t(
@@ -132,12 +137,14 @@ const ConceptCreationForm: React.FC<ConceptCreationFormProps> = ({ id, content, 
           labelText={t('fullySpecifiedName', 'Fully specified name')}
           value={name.primary}
           onChange={(primary) => changeName({ primary })}
+          invalidText={englishTextError(name.primary, { optional: true })}
         />
         <LocalizedTextInput
           id={`${id}-short-name`}
           labelText={t('shortName', 'Short name')}
           value={name.shortName}
           onChange={(shortName) => changeName({ shortName })}
+          invalidText={englishTextError(name.shortName, { optional: true })}
         />
       </div>
       {textList('synonyms', t('synonymsLabel', 'Synonyms'), (number) => t('synonym', 'Synonym {{number}}', { number }))}
@@ -149,6 +156,7 @@ const ConceptCreationForm: React.FC<ConceptCreationFormProps> = ({ id, content, 
         labelText={t('description', 'Description')}
         value={requirements.description}
         onChange={(description) => change({ description })}
+        invalidText={englishTextError(requirements.description, { optional: true })}
         multiline
       />
       <div className={styles.row}>

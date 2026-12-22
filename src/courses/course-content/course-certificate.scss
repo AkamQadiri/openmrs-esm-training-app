@@ -61,3 +61,20 @@
 }
 
 @include mixins.print-only(certificate);
+
+// A named page, so that only the certificate prints in landscape, as the styles stay loaded after the user leaves it.
+// The certificate fills the page rather than keeping the ratio of A4, which the page's margins leave too short for it.
+@media print {
+  :global(body):has(.certificate) {
+    page: certificate;
+
+    .certificate {
+      inset-block-end: 0;
+      aspect-ratio: auto;
+    }
+  }
+}
+
+@page certificate {
+  size: A4 landscape;
+}

@@ -1,8 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, FileUploaderDropContainer, InlineLoading } from '@carbon/react';
+import { Button, FileUploaderDropContainer } from '@carbon/react';
 import { DownloadIcon } from '@openmrs/esm-framework';
-import { DataTableWrapper, SectionCard } from '../components';
+import { DataTableWrapper, InlineLoading, SectionCard } from '../components';
 import { downloadCSV } from '../utils/csv';
 import styles from './bulk-student-creation.scss';
 

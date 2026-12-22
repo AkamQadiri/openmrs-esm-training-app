@@ -4,7 +4,7 @@ import { type OrderingContent } from '../../types';
 import ListEditor from '../list-editor.component';
 import { type EditableExercise } from '../authoring.resource';
 import LocalizedTextInput from '../localized-text-input.component';
-import { type ExerciseTypeFormProps, randomNumberId } from './exercise-content';
+import { type ExerciseTypeFormProps, randomNumberId, useEnglishTextError } from './exercise-content';
 
 type OrderingFormProps = ExerciseTypeFormProps<OrderingContent, { correctOrder: string[] }>;
 
@@ -26,8 +26,9 @@ export function withItemsInAnswerOrder(exercise: EditableExercise): EditableExer
 }
 
 /** The items are written in the right order, which is the answer; students get them shuffled. */
-const OrderingForm: React.FC<OrderingFormProps> = ({ id, content, onChange }) => {
+const OrderingForm: React.FC<OrderingFormProps> = ({ id, content, onChange, showErrors }) => {
   const { t } = useTranslation();
+  const englishTextError = useEnglishTextError(showErrors);
   const itemLabel = (index: number) => t('itemNumber', 'Item {{number}}', { number: index + 1 });
 
   return (
@@ -40,6 +41,7 @@ const OrderingForm: React.FC<OrderingFormProps> = ({ id, content, onChange }) =>
           onChange({ ...content, instructions }, { correctOrder: content.items.map((item) => item.id) })
         }
         multiline
+        invalidText={englishTextError(content.instructions)}
       />
       <fieldset>
         <legend className="cds--label">
@@ -58,6 +60,7 @@ const OrderingForm: React.FC<OrderingFormProps> = ({ id, content, onChange }) =>
               labelText={itemLabel(index)}
               value={item.text}
               onChange={(text) => onItemChange({ ...item, text })}
+              invalidText={englishTextError(item.text)}
             />
           )}
         </ListEditor>

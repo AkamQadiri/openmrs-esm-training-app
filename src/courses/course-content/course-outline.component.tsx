@@ -51,7 +51,7 @@ const CourseOutline: React.FC<CourseOutlineProps> = ({
               <span className={styles.moduleNumber}>{index + 1}</span>
               {isLocked ? (
                 // A locked module is the current one when the student opened it directly.
-                <span className={styles.moduleName} aria-current={isCurrent ? 'page' : undefined}>
+                <span className={styles.moduleName} aria-current={isCurrent ? 'page' : undefined} dir="auto">
                   {module.display}
                 </span>
               ) : (
@@ -59,6 +59,7 @@ const CourseOutline: React.FC<CourseOutlineProps> = ({
                   to={getModuleUrl(courseUuid, module)}
                   className={styles.moduleLink}
                   aria-current={isCurrent ? 'page' : undefined}
+                  dir="auto"
                 >
                   {module.display}
                 </ConfigurableLink>

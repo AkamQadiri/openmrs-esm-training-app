@@ -3,6 +3,7 @@ import classNames from 'classnames';
 import { useTranslation } from 'react-i18next';
 import { BrowserRouter, useLocation } from 'react-router-dom';
 import { ConfigurableLink } from '@openmrs/esm-framework';
+import styles from './side-nav-link.scss';
 
 interface LinkConfig {
   /** The translation key of the link text. */
@@ -24,7 +25,7 @@ const LinkExtension: React.FC<{ config: LinkConfig }> = ({ config }) => {
   return (
     <ConfigurableLink
       to={`${window.spaBase}/training/${path}`}
-      className={classNames('cds--side-nav__link', { 'active-left-nav-link': path === section })}
+      className={classNames('cds--side-nav__link', styles.link, { 'active-left-nav-link': path === section })}
     >
       {t(name, title)}
     </ConfigurableLink>

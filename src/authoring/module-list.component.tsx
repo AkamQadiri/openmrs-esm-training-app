@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox, IconButton, InlineNotification, Tag } from '@carbon/react';
+import { Button, Checkbox, IconButton, Tag } from '@carbon/react';
 import {
   AddIcon,
   ArrowDownIcon,
@@ -10,7 +10,7 @@ import {
   showSnackbar,
   TrashCanIcon,
 } from '@openmrs/esm-framework';
-import { ModuleTypeTag, SectionCard } from '../components';
+import { InlineNotification, ModuleTypeTag, SectionCard } from '../components';
 import { showConfirmModal } from '../utils/confirm';
 import { useExerciseTypeLabels } from '../utils/exercise-types';
 import { getErrorMessage, isolate } from '../utils/helpers';
@@ -51,8 +51,28 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
     }
   };
 
+  // The controls are disabled while a change saves, which takes the focus from the one used. It goes back once the
+  // modules are loaded again.
+  const moveButtons = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [focusAfterSave, setFocusAfterSave] = useState<{ focus: () => void } | null>(null);
+  useEffect(() => {
+    if (!isBusy && focusAfterSave) {
+      focusAfterSave.focus();
+      setFocusAfterSave(null);
+    }
+  }, [isBusy, focusAfterSave]);
+
   // Every module gets its position as its sort weight, since the weights a course already has can have gaps or ties.
   const move = (index: number, offset: number) => {
+    const { uuid } = modules[index];
+    // The pressed button, or the module's other one where the pressed one is disabled, at the end of the list.
+    setFocusAfterSave({
+      focus: () => {
+        const pressed = moveButtons.current[`${uuid}-${offset < 0 ? 'up' : 'down'}`];
+        const other = moveButtons.current[`${uuid}-${offset < 0 ? 'down' : 'up'}`];
+        (pressed?.disabled ? other : pressed)?.focus();
+      },
+    });
     const order = [...modules];
     [order[index], order[index + offset]] = [order[index + offset], order[index]];
     return run(() =>
@@ -107,7 +127,9 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
             return (
               <li key={module.uuid} className={styles.module}>
                 <span className={styles.number}>{index + 1}</span>
-                <h5 className={styles.name}>{module.display}</h5>
+                <h5 className={styles.name} dir="auto">
+                  {module.display}
+                </h5>
                 <div className={styles.tags}>
                   <ModuleTypeTag moduleType={module.moduleType} />
                   {module.exercise && (
@@ -154,6 +176,7 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
                       interpolation: { escapeValue: false },
                     })}
                     disabled={isBusy || index === 0}
+                    ref={(element: HTMLButtonElement | null) => (moveButtons.current[`${module.uuid}-up`] = element)}
                     onClick={() => move(index, -1)}
                   >
                     <ArrowUpIcon size={16} />
@@ -166,6 +189,7 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
                       interpolation: { escapeValue: false },
                     })}
                     disabled={isBusy || index === modules.length - 1}
+                    ref={(element: HTMLButtonElement | null) => (moveButtons.current[`${module.uuid}-down`] = element)}
                     onClick={() => move(index, 1)}
                   >
                     <ArrowDownIcon size={16} />

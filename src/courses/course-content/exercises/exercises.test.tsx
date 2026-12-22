@@ -208,14 +208,13 @@ describe('Ordering', () => {
   const shownItems = () =>
     screen.getAllByText(/Register the patient|Start a visit|Record vitals/).map((item) => item.textContent);
 
-  it('shows the items in another order than the one they were written in', () => {
+  // The server stores the items out of the right order; a shuffle here could put them back in it.
+  it('shows the items in the order the server gives', () => {
     const onResponseChange = vi.fn();
     render(<Ordering content={orderingContent} onResponseChange={onResponseChange} />);
 
-    expect(shownItems()).not.toEqual(['Register the patient', 'Start a visit', 'Record vitals']);
-    expect(onResponseChange).toHaveBeenLastCalledWith({
-      order: shownItems().map((text) => orderingContent.items.find((item) => item.text.en === text).id),
-    });
+    expect(shownItems()).toEqual(['Register the patient', 'Start a visit', 'Record vitals']);
+    expect(onResponseChange).toHaveBeenLastCalledWith({ order: ['1', '2', '3'] });
   });
 
   it('reports the order the learner arranges', async () => {
@@ -249,22 +248,34 @@ describe('Ordering', () => {
     expect(screen.getAllByRole('button', { name: 'Move {{item}} down' })[2]).toBeDisabled();
   });
 
-  it('keeps the focus on the moved item, on its other button once it reaches the end', async () => {
+  it('keeps the focus on the button of an item moved by keyboard, on its other button once it reaches the end', async () => {
+    const user = userEvent.setup();
+    render(
+      <Ordering content={orderingContent} initialResponse={{ order: ['1', '2', '3'] }} onResponseChange={vi.fn()} />,
+    );
+
+    screen.getAllByRole('button', { name: 'Move {{item}} down' })[0].focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getAllByRole('button', { name: 'Move {{item}} down' })[1]).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(screen.getAllByRole('button', { name: 'Move {{item}} up' })[2]).toHaveFocus();
+    expect(screen.getByText('{{item}} moved to position {{position}} of {{total}}')).toBeInTheDocument();
+  });
+
+  it('gives the focus to an item moved by a click, so that no button shows its tooltip', async () => {
     const user = userEvent.setup();
     render(
       <Ordering content={orderingContent} initialResponse={{ order: ['1', '2', '3'] }} onResponseChange={vi.fn()} />,
     );
 
     await user.click(screen.getAllByRole('button', { name: 'Move {{item}} down' })[0]);
-    expect(screen.getAllByRole('button', { name: 'Move {{item}} down' })[1]).toHaveFocus();
-    await user.keyboard('{Enter}');
-    expect(screen.getAllByRole('button', { name: 'Move {{item}} up' })[2]).toHaveFocus();
-    expect(screen.getByText('{{item}} moved to position {{position}} of {{total}}')).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')[1]).toHaveFocus();
   });
 });
 
 describe('Matching', () => {
-  it('shows the right-hand items in another order than the one they were written in', () => {
+  // The server stores the right items so that none sits beside its match; a shuffle here could undo that.
+  it('shows the right-hand items in the order the server gives', () => {
     render(<Matching content={matchingContent} onResponseChange={vi.fn()} />);
 
     const rightColumn = screen.getAllByRole('list')[1];
@@ -272,7 +283,7 @@ describe('Matching', () => {
       within(rightColumn)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).not.toEqual(['Amina', '12 March 1990', '+234 803 555 0199']);
+    ).toEqual(['Amina', '12 March 1990', '+234 803 555 0199']);
   });
 
   it('shows the matches the learner submitted', () => {

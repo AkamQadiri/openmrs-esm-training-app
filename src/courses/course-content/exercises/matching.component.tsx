@@ -3,7 +3,7 @@ import classNames from 'classnames';
 import { useTranslation } from 'react-i18next';
 import { type MatchingContent, type MatchingResponse } from '../../../types';
 import { useContentLanguage, useTextLanguageAttributes } from '../../../utils/content-language';
-import { getLocalizedText, isolate, shuffle } from '../../../utils/helpers';
+import { getLocalizedText, isolate } from '../../../utils/helpers';
 import styles from './matching.scss';
 
 interface MatchingProps {
@@ -34,8 +34,6 @@ const Matching: React.FC<MatchingProps> = ({ content, onResponseChange, initialR
       ),
     ),
   );
-  // Seeded by the exercise, so the right items keep their places after a submission and on a retry.
-  const [rightItems] = useState(() => shuffle(content.rightItems, JSON.stringify(content)));
   const [selectedLeft, setSelectedLeft] = useState<string | null>(null);
   const [itemPositions, setItemPositions] = useState<Record<string, Position>>({});
 
@@ -113,7 +111,7 @@ const Matching: React.FC<MatchingProps> = ({ content, onResponseChange, initialR
     } else {
       setSelectedLeft(itemId);
       const matchedIds = Object.values(matches);
-      const firstFree = rightItems.find((item) => !matchedIds.includes(item.id)) ?? rightItems[0];
+      const firstFree = content.rightItems.find((item) => !matchedIds.includes(item.id)) ?? content.rightItems[0];
       rightRefs.current[firstFree?.id]?.focus();
     }
   };
@@ -195,7 +193,8 @@ const Matching: React.FC<MatchingProps> = ({ content, onResponseChange, initialR
         </svg>
 
         <ul className={styles.rightColumn}>
-          {rightItems.map((item) => {
+          {/* In the order the server stores them, which puts none beside its match. */}
+          {content.rightItems.map((item) => {
             const isMatched = Object.values(matches).includes(item.id);
 
             return (

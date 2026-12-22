@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, DataTableSkeleton, ModalBody, ModalFooter, ModalHeader, Tag } from '@carbon/react';
-import { ErrorState, showSnackbar } from '@openmrs/esm-framework';
+import { ErrorState, getCoreTranslation, showSnackbar } from '@openmrs/esm-framework';
 import { DataTableWrapper, ModuleTypeTag } from '../components';
 import { useRevalidateCourseAnalytics } from '../resources/analytics.resource';
 import { useCourseStructure } from '../resources/course.resource';
@@ -150,7 +150,7 @@ const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, student
         id: module.uuid,
         module: (
           <span className={styles.module}>
-            {module.display}
+            <span dir="auto">{module.display}</span>
             <ModuleTypeTag moduleType={module.moduleType} />
           </span>
         ),
@@ -195,7 +195,12 @@ const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, student
 
   return (
     <>
-      <ModalHeader closeModal={close} label={studentName} title={detail.courseName} />
+      <ModalHeader
+        closeModal={close}
+        iconDescription={getCoreTranslation('close')}
+        label={studentName}
+        title={<span dir="auto">{detail.courseName}</span>}
+      />
       <ModalBody>{content}</ModalBody>
       {pendingReset ? (
         <ModalFooter>

@@ -7,7 +7,13 @@ import ListEditor from './list-editor.component';
 function Host() {
   const [items, setItems] = useState([{ name: 'a' }, { name: 'b' }, { name: 'c' }]);
   return (
-    <ListEditor items={items} onChange={setItems} itemLabel={(index) => `Item ${index + 1}`}>
+    <ListEditor
+      items={items}
+      onChange={setItems}
+      createItem={() => ({ name: '' })}
+      addLabel="Add item"
+      itemLabel={(index) => `Item ${index + 1}`}
+    >
       {(item, onItemChange) => (
         <input aria-label="Name" value={item.name} onChange={(event) => onItemChange({ name: event.target.value })} />
       )}
@@ -25,6 +31,15 @@ describe('ListEditor', () => {
     await user.keyboard('{Enter}');
 
     expect(screen.getAllByLabelText('Name').map((input) => (input as HTMLInputElement).value)).toEqual(['b', 'c', 'a']);
+  });
+
+  it('moves the focus to the field of an added item', async () => {
+    const user = userEvent.setup();
+    render(<Host />);
+
+    await user.click(screen.getByRole('button', { name: /Add item/ }));
+
+    expect(screen.getAllByLabelText('Name')[3]).toHaveFocus();
   });
 
   it('keeps the focus in the field of an item while it is edited', async () => {

@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, InlineNotification, SkeletonText } from '@carbon/react';
+import { Button, SkeletonText } from '@carbon/react';
 import { ConfigurableLink, ErrorState, showSnackbar } from '@openmrs/esm-framework';
+import { InlineNotification } from '../../../components';
 import { startExerciseAttempt, submitExerciseAttempt, useExerciseAttempts } from '../../../resources/attempt.resource';
 import { useExercise } from '../../../resources/exercise.resource';
 import {
@@ -87,6 +88,9 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
   const gradedAttempt = submission?.uuid === lastCompleted?.uuid ? submission : lastCompleted;
   const isFinished = gradedAttempt != null && (gradedAttempt.correct || !gradedAttempt.canRetry);
   const hasFailedAttempt = gradedAttempt != null && !gradedAttempt.correct;
+  // A retry starts without the last answer's result, but keeps what helps with the next answer: the hint, the lesson
+  // to read again and, for a practical task the student fixes outside this page, what it was missing.
+  const showsLastResult = hasFailedAttempt && !openAttemptUuid;
 
   if (isLoading) {
     return (
@@ -143,9 +147,8 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
       setResponse(null);
       await mutateAttempts();
       setFocusTarget('result');
-      if (data.correct || !data.canRetry) {
-        mutateEnrollment();
-      }
+      // A graded answer can complete the module, which the server decides.
+      mutateEnrollment();
     } catch (error) {
       // The attempt may have been graded or closed meanwhile, such as by a submission from another tab.
       mutateAttempts();
@@ -170,7 +173,7 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
 
   return (
     <article className={styles.exerciseContainer}>
-      <h1 ref={headingRef} tabIndex={-1}>
+      <h1 ref={headingRef} tabIndex={-1} dir="auto">
         {exercise.name}
       </h1>
 
@@ -193,13 +196,12 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
       {shownAttemptUuid && (
         <div className={styles.exerciseSection}>
           <ExerciseInputs
-            // Each attempt, its grading, and changed content start the inputs over from the last answer.
+            // Each attempt, its grading, and changed content start the inputs over.
             key={`${shownAttemptUuid}:${Boolean(openAttemptUuid)}:${contentKey}`}
             exercise={exercise}
             onResponseChange={setResponse}
-            // A practical task's last answer names the concept or form that was graded, which the
-            // student may have replaced since, so a retry finds it by its name again.
-            initialResponse={openAttemptUuid && isPractical ? undefined : lastCompleted?.response}
+            // A graded attempt shows its answer, and a retry starts from an empty one.
+            initialResponse={openAttemptUuid ? undefined : lastCompleted?.response}
             readOnly={!openAttemptUuid || isBusy}
           />
         </div>
@@ -212,14 +214,15 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
       )}
 
       <div ref={resultRef} tabIndex={-1} className={styles.feedbackSection}>
-        {hasFailedAttempt && (
-          <InlineNotification
-            kind="error"
-            title={t('wrongAnswer', 'Wrong answer')}
-            subtitle={gradedAttempt.feedback}
-            lowContrast
-            hideCloseButton
-          />
+        {showsLastResult && (
+          <InlineNotification kind="error" title={t('wrongAnswer', 'Wrong answer')} lowContrast hideCloseButton>
+            {/* As children rather than the subtitle, which takes only plain text, so that it gets its direction. */}
+            {gradedAttempt.feedback && (
+              <p className={styles.notificationText} dir="auto">
+                {gradedAttempt.feedback}
+              </p>
+            )}
+          </InlineNotification>
         )}
 
         {/* Beside the notification, which takes no links. */}
@@ -232,7 +235,7 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
           </ConfigurableLink>
         )}
 
-        {hasFailedAttempt && gradedAttempt.evaluationErrors?.length > 0 && (
+        {(showsLastResult || (hasFailedAttempt && isPractical)) && gradedAttempt.evaluationErrors?.length > 0 && (
           <InlineNotification
             kind="error"
             title={t('feedback', 'Feedback')}
@@ -243,7 +246,7 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
           />
         )}
 
-        {hasFailedAttempt && gradedAttempt.correctAnswer != null && (
+        {showsLastResult && gradedAttempt.correctAnswer != null && (
           <InlineNotification
             kind="info"
             title={t('theCorrectAnswer', 'The correct answer')}
@@ -255,10 +258,14 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
         )}
 
         {hint && hasFailedAttempt && (
-          <InlineNotification kind="info" title={t('hint', 'Hint')} subtitle={hint} lowContrast hideCloseButton />
+          <InlineNotification kind="info" title={t('hint', 'Hint')} lowContrast hideCloseButton>
+            <p className={styles.notificationText} {...languageOf(exercise.content.hint)}>
+              {hint}
+            </p>
+          </InlineNotification>
         )}
 
-        {isFinished && hasFailedAttempt && (
+        {isFinished && showsLastResult && (
           <InlineNotification
             kind="info"
             title={t('noAttemptsLeft', 'No attempts left')}
@@ -269,13 +276,13 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
         )}
 
         {gradedAttempt?.correct && (
-          <InlineNotification
-            kind="success"
-            title={t('correctAnswer', 'Correct answer!')}
-            subtitle={gradedAttempt.feedback}
-            lowContrast
-            hideCloseButton
-          />
+          <InlineNotification kind="success" title={t('correctAnswer', 'Correct answer!')} lowContrast hideCloseButton>
+            {gradedAttempt.feedback && (
+              <p className={styles.notificationText} dir="auto">
+                {gradedAttempt.feedback}
+              </p>
+            )}
+          </InlineNotification>
         )}
       </div>
 
@@ -298,7 +305,7 @@ export const ExercisePreview: React.FC<{ exercise: Exercise }> = ({ exercise }) 
 
   return (
     <article className={styles.exerciseContainer}>
-      <h1>{exercise.name}</h1>
+      <h1 dir="auto">{exercise.name}</h1>
       {instructions && (
         <p className={styles.instructions} {...languageOf(exercise.content.instructions)}>
           {instructions}

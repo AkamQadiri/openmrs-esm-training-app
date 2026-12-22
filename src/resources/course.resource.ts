@@ -23,7 +23,7 @@ export function useCourseStructure(courseUuid: string) {
 
 /** The fields of a course the app reads; searches would otherwise return only uuid and display. */
 const courseRepresentation =
-  'custom:(uuid,name,description,estimatedMinutes,published,retired,languages,' +
+  'custom:(uuid,name,names,description,estimatedMinutes,published,retired,languages,' +
   'modules:(uuid,lesson:(estimatedMinutes),exercise:(estimatedMinutes)))';
 
 /** The order courses are listed in: as they were created, newest first, or by name. */

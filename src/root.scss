@@ -1,4 +1,5 @@
 @use '@carbon/layout';
+@use 'mixins';
 @use '@openmrs/esm-styleguide/src/vars' as *;
 
 .container {
@@ -7,6 +8,7 @@
   padding: layout.$spacing-05;
   background-color: $ui-01;
   min-height: calc(100vh - var(--omrs-navbar-height));
+  @include mixins.auto-direction-aligned-with-page;
 }
 
 :global(.omrs-breakpoint-gt-tablet) .container {

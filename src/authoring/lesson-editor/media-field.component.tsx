@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FileUploaderButton, InlineLoading, TextInput } from '@carbon/react';
+import { FileUploaderButton, TextInput } from '@carbon/react';
 import { showSnackbar } from '@openmrs/esm-framework';
+import { InlineLoading } from '../../components';
 import FileBlock from '../../courses/course-content/lessons/file-block.component';
-import { getMediaUrl, getUploadErrorMessage } from '../../utils/helpers';
+import { getMediaUrl, getUploadErrorMessage, isExternalUrl } from '../../utils/helpers';
 import { uploadMedia } from '../authoring.resource';
 import styles from './lesson-editor.scss';
 
@@ -65,7 +66,8 @@ function MediaField<P extends { uuid?: string; url?: string }>({
 
   return (
     <div className={styles.media}>
-      {src && <MediaPreview kind={kind} src={src} uuid={uuid} />}
+      {/* Keyed by the address, so that a new file gets another chance to load. */}
+      {src && <MediaPreview key={src} kind={kind} src={src} uuid={uuid} />}
       <div className={styles.mediaSource}>
         {isUploading ? (
           <InlineLoading description={t('uploading', 'Uploading...')} />
@@ -97,6 +99,11 @@ function MediaField<P extends { uuid?: string; url?: string }>({
             value={uuid ? '' : (url ?? '')}
             invalid={Boolean(invalidText)}
             invalidText={invalidText}
+            warn={!uuid && Boolean(url) && isExternalUrl(url)}
+            warnText={t(
+              'externalFileWarning',
+              'This file is on another site, so the Content Security Policy may keep students from seeing it. Upload the file instead if you can.',
+            )}
             onChange={(event) => onChange({ ...texts, ...(event.target.value && { url: event.target.value }) } as P)}
           />
         )}
@@ -105,14 +112,28 @@ function MediaField<P extends { uuid?: string; url?: string }>({
   );
 }
 
+/** The file as students see it, or a message in its place when it does not load, such as from a blocked site. */
 const MediaPreview: React.FC<{ kind: MediaKind; src: string; uuid?: string }> = ({ kind, src, uuid }) => {
+  const { t } = useTranslation();
+  const [failed, setFailed] = useState(false);
+  const onError = () => setFailed(true);
+
+  if (failed && kind !== 'file') {
+    const messages = {
+      image: t('imageNotLoaded', 'The image could not be loaded'),
+      video: t('videoNotLoaded', 'The video could not be loaded'),
+      audio: t('audioNotLoaded', 'The audio could not be loaded'),
+    };
+    return <p className={styles.blockError}>{messages[kind]}</p>;
+  }
+
   switch (kind) {
     case 'image':
-      return <img className={styles.preview} src={src} alt="" />;
+      return <img className={styles.preview} src={src} alt="" onError={onError} />;
     case 'video':
-      return <video className={styles.preview} src={src} controls />;
+      return <video className={styles.preview} src={src} controls onError={onError} />;
     case 'audio':
-      return <audio className={styles.audioPreview} src={src} controls />;
+      return <audio className={styles.audioPreview} src={src} controls onError={onError} />;
     case 'file':
       return (
         <div className={styles.filePreview}>

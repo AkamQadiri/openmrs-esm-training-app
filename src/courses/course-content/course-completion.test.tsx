@@ -1,7 +1,9 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { useCourseFeedback, useCourseStructure } from '../../resources/course.resource';
+import { navigate } from '@openmrs/esm-framework';
+import { submitCourseFeedback, useCourseFeedback, useCourseStructure } from '../../resources/course.resource';
 import { useEnrollment } from '../../resources/enrollment.resource';
 import { type CourseEnrollment, type CourseStructure } from '../../types';
 import CourseCompletion from './course-completion.component';
@@ -23,9 +25,11 @@ function mockCourse(dateCompleted?: string, result: Pick<CourseEnrollment, 'scor
     enrollment: { uuid: 'enrollment-uuid', dateCompleted, ...result } as CourseEnrollment,
     isLoading: false,
   } as ReturnType<typeof useEnrollment>);
-  vi.mocked(useCourseFeedback).mockReturnValue({ feedback: null, isLoading: false } as ReturnType<
-    typeof useCourseFeedback
-  >);
+  vi.mocked(useCourseFeedback).mockReturnValue({
+    feedback: null,
+    isLoading: false,
+    mutate: vi.fn(),
+  } as unknown as ReturnType<typeof useCourseFeedback>);
 }
 
 describe('CourseCompletion', () => {
@@ -41,7 +45,23 @@ describe('CourseCompletion', () => {
     mockCourse('2026-12-01T10:00:00.000+0000', { score: 50, passed: false });
     render(<CourseCompletion />);
 
+    expect(screen.getByRole('heading', { name: 'Course not passed' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Course completed' })).not.toBeInTheDocument();
     expect(screen.getByText(/below the pass mark/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'View certificate' })).not.toBeInTheDocument();
+  });
+
+  it('sends the student to their dashboard after they give feedback', async () => {
+    const user = userEvent.setup();
+    vi.mocked(submitCourseFeedback).mockResolvedValue(undefined);
+    mockCourse('2026-12-01T10:00:00.000+0000');
+    render(<CourseCompletion />);
+
+    for (const rating of ['Clarity rating', 'Difficulty rating', 'Usefulness rating', 'Overall rating']) {
+      await user.click(within(screen.getByRole('group', { name: rating })).getByRole('radio', { name: '4' }));
+    }
+    await user.click(screen.getByRole('button', { name: 'Submit feedback' }));
+
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: '/spa/training/dashboard' }));
   });
 });

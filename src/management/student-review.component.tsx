@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ContentSwitcher, InlineNotification, ProgressBar, Switch, Tag } from '@carbon/react';
-import { DataTableWrapper, SectionCard } from '../components';
+import { Button, ContentSwitcher, ProgressBar, Switch, Tag } from '@carbon/react';
+import { DataTableWrapper, InlineNotification, SectionCard } from '../components';
 import { type CheckedStudentRow } from '../types';
 import { getStudentCells, getStudentHeaders } from './student-columns';
 import styles from './bulk-student-creation.scss';

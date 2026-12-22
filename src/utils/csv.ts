@@ -125,13 +125,16 @@ export function toCSVDate(date: string | number | undefined): string {
   return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
 }
 
-/** A file name from a course or user name, in lowercase words joined by hyphens, in any script. */
-export function toCSVFileName(name: string, suffix: string) {
+/**
+ * A file name from a translated title, such as "Registering patients students", in lowercase words joined by hyphens,
+ * in any script.
+ */
+export function toCSVFileName(title: string) {
   // Marks stay, since Khmer vowels, Arabic vowel signs and composed Vietnamese letters are written with them.
-  const words = name
+  const words = title
     .normalize('NFC')
     .toLocaleLowerCase(getLocale())
     .replace(/[^\p{L}\p{M}\p{N}]+/gu, '-')
     .replace(/^-|-$/g, '');
-  return `${words || 'export'}-${suffix}.csv`;
+  return `${words || 'export'}.csv`;
 }

@@ -2,6 +2,7 @@ import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { showSnackbar } from '@openmrs/esm-framework';
 import { assignCourse } from '../../resources/enrollment.resource';
 import { useRoles, useUserSearch } from '../../resources/user.resource';
 import AssignCourseModal from './assign-course.modal';
@@ -95,5 +96,20 @@ describe('AssignCourseModal', () => {
     await user.click(screen.getByRole('button', { name: 'Assign' }));
 
     await waitFor(() => expect(assignCourse).toHaveBeenCalledWith('c1', { role: 'nurse' }, null));
+  });
+
+  it('warns and stays open when the role reaches nobody who can take courses', async () => {
+    const user = userEvent.setup();
+    mockLookups();
+    vi.mocked(assignCourse).mockResolvedValue({ data: { assigned: 0 } } as Awaited<ReturnType<typeof assignCourse>>);
+    const close = vi.fn();
+    render(<AssignCourseModal courseUuid="c1" courseName="Forms" close={close} />);
+
+    await user.click(screen.getByLabelText('Everyone with a role'));
+    await user.click(screen.getByRole('button', { name: 'Assign' }));
+
+    expect(await screen.findByText('Nobody was assigned')).toBeInTheDocument();
+    expect(close).not.toHaveBeenCalled();
+    expect(showSnackbar).not.toHaveBeenCalled();
   });
 });

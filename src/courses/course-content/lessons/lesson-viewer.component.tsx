@@ -1,8 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, InlineNotification, SkeletonText } from '@carbon/react';
+import { Button, SkeletonText } from '@carbon/react';
 import { ErrorState, PrinterIcon } from '@openmrs/esm-framework';
-import { DurationDisplay } from '../../../components';
+import { DurationDisplay, InlineNotification } from '../../../components';
 import { useLesson } from '../../../resources/lesson.resource';
 import { type Lesson } from '../../../types';
 import LessonContentBlock from './lesson-content-block.component';
@@ -51,7 +51,7 @@ export const LessonBody: React.FC<LessonBodyProps> = ({ lesson, printable = fals
   return (
     <article className={styles.lessonContainer}>
       <header className={styles.lessonHeader}>
-        <h1>{lesson.name}</h1>
+        <h1 dir="auto">{lesson.name}</h1>
         <div className={styles.headerDetails}>
           {lesson.estimatedMinutes > 0 && <DurationDisplay minutes={lesson.estimatedMinutes} />}
           {printable && (

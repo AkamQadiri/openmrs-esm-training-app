@@ -2,6 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pagination } from '@carbon/react';
 import { isDesktop, useLayoutType } from '@openmrs/esm-framework';
+import styles from './table-pagination.scss';
 
 /** The page sizes that a paged table offers, the first one by default. */
 export const pageSizes = [10, 25, 50];
@@ -20,6 +21,7 @@ const TablePagination: React.FC<TablePaginationProps> = ({ page, pageSize, total
 
   return (
     <Pagination
+      className={styles.pagination}
       size={isDesktop(layout) ? 'sm' : 'lg'}
       forwardText={t('nextPage', 'Next page')}
       backwardText={t('previousPage', 'Previous page')}
@@ -28,6 +30,12 @@ const TablePagination: React.FC<TablePaginationProps> = ({ page, pageSize, total
         t('paginationItemRange', '{{min}}–{{max}} of {{count}} items', { min, max, count: total })
       }
       pageRangeText={(_, total) => t('paginationPageRange', 'of {{count}} pages', { count: total })}
+      pageSelectLabelText={(total) =>
+        t('paginationPageSelect', 'Page of {{count}} pages', {
+          count: total,
+          defaultValue_one: 'Page of {{count}} page',
+        })
+      }
       page={page}
       pageSize={pageSize}
       pageSizes={pageSizes}

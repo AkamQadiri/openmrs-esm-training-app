@@ -1,0 +1,9 @@
+@use '@carbon/layout';
+
+// The style guide gives a side menu link the height of one line, so a translation that takes two lines would run into
+// the next link.
+:global(.omrs-breakpoint-gt-tablet) .link:global(.cds--side-nav__link) {
+  block-size: auto;
+  min-block-size: layout.$spacing-07;
+  padding-block: layout.$spacing-02;
+}

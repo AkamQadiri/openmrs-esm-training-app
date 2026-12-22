@@ -18,9 +18,10 @@
   border: 1px solid $color-gray-30;
   counter-increment: item-counter;
 
+  // The number alone, without a period, which a right-to-left page would put before it.
   &::before {
     @include type.type-style('heading-compact-01');
-    content: counter(item-counter) '.';
+    content: counter(item-counter);
     min-width: layout.$spacing-07;
     margin-inline-end: layout.$spacing-04;
     color: $text-02;

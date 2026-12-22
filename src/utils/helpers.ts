@@ -16,6 +16,11 @@ export function toDate(date: string | number): Date {
   return typeof date === 'number' ? new Date(date) : parseDate(date);
 }
 
+/** Whether a text has an English version, which the content schemas require and other languages fall back to. */
+export function hasEnglish(text: LocalizedText | undefined): boolean {
+  return Boolean(text?.en?.trim());
+}
+
 /** Formats a date from the server without its time, or a dash when there is none. */
 export function formatOptionalDate(date: string | number | undefined): string {
   if (!date) {
@@ -35,6 +40,33 @@ export function formatNumber(value: number, options?: Intl.NumberFormatOptions):
  */
 export function isolate(text: string): string {
   return `\u2068${text}\u2069`;
+}
+
+/** Names the buttons of a Carbon dropdown or combo box in the user's language, as its translateWithId. */
+export function translateListBox(t: TFunction): (id: string) => string {
+  const labels: Record<string, string> = {
+    'open.menu': t('openMenu', 'Open menu'),
+    'close.menu': t('closeMenu', 'Close menu'),
+    'clear.selection': t('clearSelection', 'Clear selection'),
+  };
+  return (id) => labels[id];
+}
+
+/** Words the character counter of a Carbon text area in the user's language, as its translateWithId. */
+export function translateCharacterCounter(t: TFunction) {
+  return (id: string, args?: { count: number; maxCount: number }): string => {
+    switch (id) {
+      case 'carbon.text-area.counter.characters.remaining':
+        return t('charactersLeft', '{{count}} characters left', {
+          count: args?.count,
+          defaultValue_one: '{{count}} character left',
+        });
+      case 'carbon.text-area.counter.characters.max-reached':
+        return t('characterLimitReached', 'Character limit reached');
+      case 'carbon.text-area.counter.characters.limit':
+        return t('characterLimit', 'Character limit: {{limit}}', { limit: formatNumber(args?.maxCount) });
+    }
+  };
 }
 
 /** Joins items as the user's language writes a list: "A, B, and C", "A، B و C", "A、B和C". */
@@ -161,6 +193,19 @@ export function getMediaUrl({ uuid, url }: { uuid?: string; url?: string }) {
   return uuid ? `${window.openmrsBase}${restBaseUrl}/training/media/${uuid}` : url;
 }
 
+/**
+ * Whether an address is on another site than this OpenMRS, which the server's Content Security Policy may keep the
+ * browser from loading.
+ */
+export function isExternalUrl(url: string): boolean {
+  // URL.canParse is missing in browsers from before 2023.
+  try {
+    return new URL(url, window.location.href).origin !== window.location.origin;
+  } catch {
+    return false;
+  }
+}
+
 export function isValidUUID(value: string): boolean {
   return /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(value);
 }
@@ -174,10 +219,14 @@ interface RestErrorBody {
 }
 
 /**
- * Returns the message of a REST error response, with the reasons a validation error gives, or a message that the
- * error is unknown for any other error.
+ * Returns the message of a REST error response, with the reasons a validation error gives, a message that the server
+ * could not be reached when the request never got an answer, or a message that the error is unknown for any other
+ * error.
  */
 export function getErrorMessage(t: TFunction, error: unknown): string {
+  if (isNetworkError(error)) {
+    return t('networkError', 'The server could not be reached. Check your connection and try again.');
+  }
   const restError = (error as { responseBody?: RestErrorBody })?.responseBody?.error;
   if (!restError?.message) {
     return t('unknownError', 'An unknown error occurred');
@@ -187,6 +236,14 @@ export function getErrorMessage(t: TFunction, error: unknown): string {
   );
   // Core reports some service errors as a list, such as "[Username admin is already in use.]".
   return reasons.length > 0 ? reasons.join(' ') : restError.message.replace(/^\[(.*)\]$/s, '$1');
+}
+
+/**
+ * Whether a request failed without an answer, such as when the connection is lost. fetch then rejects with a TypeError,
+ * whose message each browser words differently.
+ */
+function isNetworkError(error: unknown): boolean {
+  return error instanceof TypeError && (/fetch|network|load failed/i.test(error.message) || !navigator.onLine);
 }
 
 /** The HTTP status of a failed request, if the server answered. */
@@ -224,37 +281,6 @@ export function getUploadErrorMessage(t: TFunction, error: unknown): string {
   return getErrorMessage(t, error);
 }
 
-/**
- * Returns the items in a random order other than the given one, so the order they were written in gives nothing away.
- * With a seed, the order is the same every time for that seed, so that items shown again keep their places.
- */
-export function shuffle<T>(items: T[], seed?: string): T[] {
-  const random = seed === undefined ? Math.random : seededRandom(seed);
-  const shuffled = [...items];
-  for (let index = shuffled.length - 1; index > 0; index--) {
-    const otherIndex = Math.floor(random() * (index + 1));
-    [shuffled[index], shuffled[otherIndex]] = [shuffled[otherIndex], shuffled[index]];
-  }
-  if (shuffled.length > 1 && shuffled.every((item, index) => item === items[index])) {
-    shuffled.push(shuffled.shift());
-  }
-  return shuffled;
-}
-
-/** A generator of numbers from 0 to 1 that repeats for the same seed (mulberry32 on a hash of the seed). */
-function seededRandom(seed: string): () => number {
-  let state = 0;
-  for (let index = 0; index < seed.length; index++) {
-    state = Math.imul(31, state) + seed.charCodeAt(index);
-  }
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 /** The label of the button that opens a course the student is enrolled in. */
 export function getCourseActionLabel(
   t: TFunction,
@@ -273,9 +299,10 @@ export function getModuleUrl(courseUuid: string, module: CourseModule) {
 
 /**
  * The module a student continues a course with: the one they opened last while it is not completed. Once it is, the
- * next one after it that they started or must do, without the optional ones they skipped, if it is open. Otherwise,
- * as when the module opened last has left the course or is locked again, the first one they have not completed. A
- * review of a completed course starts at the first module.
+ * next one after it that they must do or are reading, without the optional ones they skipped, if it is open. Otherwise,
+ * as when the module opened last has left the course or is locked again, the first required one they have not
+ * completed, or else the first one. An optional exercise opened but not answered stays incomplete, so it counts as
+ * skipped. A review of a completed course starts at the first module.
  */
 export function getResumeModule(
   modules: CourseModule[],
@@ -295,18 +322,20 @@ export function getResumeModule(
     }
     const nextIndex = modules.findIndex(
       (module, index) =>
-        index > lastIndex && isIncomplete(module) && (module.required || startedModuleUuids.has(module.uuid)),
+        index > lastIndex &&
+        isIncomplete(module) &&
+        (module.required || (module.moduleType === 'LESSON' && startedModuleUuids.has(module.uuid))),
     );
     if (nextIndex !== -1 && canOpenModule(modules, nextIndex, completedModuleUuids, startedModuleUuids)) {
       return modules[nextIndex];
     }
   }
-  return modules.find(isIncomplete) ?? modules[0];
+  return modules.find((module) => module.required && isIncomplete(module)) ?? modules.find(isIncomplete) ?? modules[0];
 }
 
 /**
  * Tells whether the server opens the module at the index: every required module before it must be completed, and a
- * started lesson or optional module just before it completes when the student leaves it.
+ * started lesson just before it completes when the student leaves it. An exercise completes only once answered.
  */
 export function canOpenModule(
   modules: CourseModule[],
@@ -316,9 +345,7 @@ export function canOpenModule(
 ) {
   const previous = modules[index - 1];
   const previousCompletesWhenLeft =
-    previous != null &&
-    startedModuleUuids.has(previous.uuid) &&
-    (previous.moduleType === 'LESSON' || !previous.required);
+    previous != null && previous.moduleType === 'LESSON' && startedModuleUuids.has(previous.uuid);
   return modules
     .slice(0, index)
     .every(
@@ -346,9 +373,39 @@ export function countsTowardScore(modules: Array<Pick<CourseModule, 'required'>>
   return module.moduleType === 'EXERCISE' && (module.required || !modules.some((other) => other.required));
 }
 
+/** Whether the module is optional: the course has required modules and this is not one, as without any all count. */
+export function isOptional(modules: Array<Pick<CourseModule, 'required'>>, module: Pick<CourseModule, 'required'>) {
+  return !module.required && modules.some((other) => other.required);
+}
+
 /** Whether some of the modules have no time estimate, which the course's estimate then leaves out. */
 export function hasPartialEstimate(
   modules: Array<{ lesson?: { estimatedMinutes?: number }; exercise?: { estimatedMinutes?: number } }> = [],
 ): boolean {
   return modules.some((module) => (module.lesson ?? module.exercise)?.estimatedMinutes == null);
+}
+
+/**
+ * Runs the task for each item, at most `limit` at a time, and gives each result in the items' order as
+ * Promise.allSettled does. Each request to the server holds one of its database connections while it waits.
+ */
+export async function settleWithLimit<T, R>(
+  items: Array<T>,
+  limit: number,
+  task: (item: T) => Promise<R>,
+): Promise<Array<PromiseSettledResult<R>>> {
+  const results: Array<PromiseSettledResult<R>> = new Array(items.length);
+  let next = 0;
+  const work = async () => {
+    while (next < items.length) {
+      const index = next++;
+      try {
+        results[index] = { status: 'fulfilled', value: await task(items[index]) };
+      } catch (reason) {
+        results[index] = { status: 'rejected', reason };
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, work));
+  return results;
 }

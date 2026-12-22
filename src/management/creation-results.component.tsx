@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type TFunction } from 'i18next';
-import { Button, InlineNotification, Tag } from '@carbon/react';
+import { Button, Tag } from '@carbon/react';
 import { DownloadIcon } from '@openmrs/esm-framework';
-import { DataTableWrapper, SectionCard } from '../components';
+import { DataTableWrapper, InlineNotification, SectionCard } from '../components';
 import { type StudentCreationResult } from '../types';
 import { downloadCSV } from '../utils/csv';
 import { confirmDiscard, type LeavePrompt, useUnsavedChangesPrompt } from '../utils/unsaved-changes';

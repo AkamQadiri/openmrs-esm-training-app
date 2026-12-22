@@ -1,7 +1,8 @@
 import React from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { Checkbox, Select, SelectItem } from '@carbon/react';
 import { type AlertKind, type ContentBlock, type HeadingProperties, type LocalizedText } from '../../types';
+import { hasEnglish } from '../../utils/helpers';
 import ListEditor from '../list-editor.component';
 import LocalizedTextInput from '../localized-text-input.component';
 import CaptionFilesField from './caption-files-field.component';
@@ -30,11 +31,6 @@ export function createBlock(type: BlockType): ContentBlock {
     default:
       return { type: 'paragraph', content: {} };
   }
-}
-
-/** Whether a text has an English version, which the lesson content schema requires and other languages fall back to. */
-export function hasEnglish(text: LocalizedText | undefined): boolean {
-  return Boolean(text?.en?.trim());
 }
 
 /** Whether an optional text is left out or has an English version. */
@@ -112,9 +108,13 @@ interface BlockFieldsProps {
 const BlockFields: React.FC<BlockFieldsProps> = ({ id, block, onChange, onUploadingChange, showErrors = false }) => {
   const { t } = useTranslation();
   const textLabel = t('text', 'Text');
-  const formattingHint = t(
-    'formattingHint',
-    'Format with **bold**, *italic*, `code` and [link text](https://example.org).',
+  // The examples are written left to right, as they are typed, so that a right-to-left page does not reorder them.
+  const formattingHint = (
+    <Trans
+      i18nKey="formattingHint"
+      defaults="Format with <syntax>**bold**</syntax>, <syntax>*italic*</syntax>, <syntax>`code`</syntax> and <syntax>[link text](https://example.org)</syntax>."
+      components={{ syntax: <span dir="ltr" /> }}
+    />
   );
   const requiredTextError = (text: LocalizedText | undefined) =>
     showErrors && !hasEnglish(text) ? t('enterEnglishText', 'Enter the text in English') : undefined;
@@ -255,6 +255,15 @@ const BlockFields: React.FC<BlockFieldsProps> = ({ id, block, onChange, onUpload
               value={properties.alt}
               onChange={(alt) => onChange({ ...block, properties: { ...properties, alt } })}
               invalidText={optionalTextError(properties.alt)}
+              // A warning rather than an error, since an image that only decorates the lesson needs no text.
+              warnText={
+                hasMedia(properties) && !properties.alt
+                  ? t(
+                      'altTextMissing',
+                      'Screen readers skip an image without this text. Leave it empty only for an image that adds nothing to the lesson.',
+                    )
+                  : undefined
+              }
             />
           )}
           <LocalizedTextInput

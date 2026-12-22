@@ -24,8 +24,12 @@ const CourseCard: React.FC<CourseCardProps> = ({ course, enrollment }) => {
   return (
     <article className={styles.card}>
       <Tile className={styles.tile}>
-        <h2 className={styles.title}>{course.name}</h2>
-        <p className={styles.description}>{course.description}</p>
+        <h2 className={styles.title} dir="auto">
+          {course.name}
+        </h2>
+        <p className={styles.description} dir="auto">
+          {course.description}
+        </p>
 
         <footer className={styles.cardFooter}>
           <div className={styles.details}>

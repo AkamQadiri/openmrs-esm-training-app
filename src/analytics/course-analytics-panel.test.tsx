@@ -167,4 +167,31 @@ describe('CourseAnalyticsPanel', () => {
     await user.click(screen.getByRole('option', { name: /Designing forms/ }));
     expect(useCourseAnalytics).toHaveBeenLastCalledWith('forms');
   });
+
+  it('finds a course by its name in another language than the one shown', async () => {
+    const user = userEvent.setup();
+    mockAnalytics([
+      { uuid: 'forms', name: 'تصميم النماذج', names: { en: 'Designing forms', ar: 'تصميم النماذج' }, published: true },
+      { uuid: 'vitals', name: 'العلامات الحيوية', names: { en: 'Vital signs' }, published: true },
+    ]);
+    render(<CourseAnalyticsPanel onSelectStudent={vi.fn()} />);
+
+    const field = screen.getByRole('combobox', { name: 'Select course' });
+    await user.clear(field);
+    await user.type(field, 'design');
+
+    expect(within(screen.getByRole('listbox', { name: 'Select course' })).getAllByRole('option')).toHaveLength(1);
+    expect(screen.getByRole('option', { name: /تصميم النماذج/ })).toBeInTheDocument();
+  });
+
+  it('shows no course once the field is cleared', async () => {
+    const user = userEvent.setup();
+    showPanel();
+    expect(screen.getByText('Why registration matters')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Clear selection' }));
+
+    expect(useCourseAnalytics).toHaveBeenLastCalledWith(undefined);
+    expect(screen.queryByRole('searchbox', { name: 'Search students' })).not.toBeInTheDocument();
+  });
 });

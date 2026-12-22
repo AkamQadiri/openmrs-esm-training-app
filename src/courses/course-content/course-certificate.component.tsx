@@ -1,8 +1,9 @@
 import React from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
-import { Button, InlineNotification, SkeletonText } from '@carbon/react';
+import { Button, SkeletonText } from '@carbon/react';
 import { ConfigurableLink, ErrorState, PrinterIcon, useConfig, useSession } from '@openmrs/esm-framework';
+import { InlineNotification } from '../../components';
 import { type Config } from '../../config-schema';
 import { useCourseStructure } from '../../resources/course.resource';
 import { useEnrollment } from '../../resources/enrollment.resource';

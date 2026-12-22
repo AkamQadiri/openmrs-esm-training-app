@@ -18,13 +18,15 @@ const CourseLanguagesTag: React.FC<{ languages: Array<string> | undefined }> = (
 
   return (
     <Tag type="outline" size="sm">
-      <span aria-hidden="true">{formatList(languages.map(languageName), { type: 'unit' })}</span>
+      {/* First, at the start of the label: after a cut-off list it would sit past the card's edge and let the page
+          scroll sideways. */}
       <span className="cds--visually-hidden">
         {t('translatedInto', 'Translated into {{languages}}', {
           languages: formatList(languages.map(languageName)),
           interpolation: { escapeValue: false },
         })}
       </span>
+      <span aria-hidden="true">{formatList(languages.map(languageName), { type: 'unit' })}</span>
     </Tag>
   );
 };

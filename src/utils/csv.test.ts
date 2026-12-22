@@ -45,7 +45,7 @@ describe('getCSVDelimiter', () => {
 
 describe('toCSVFileName', () => {
   it('keeps the vowel signs of scripts that write them as marks', () => {
-    expect(toCSVFileName('ការចុះឈ្មោះអ្នកជំងឺ', 'students')).toBe('ការចុះឈ្មោះអ្នកជំងឺ-students.csv');
-    expect(toCSVFileName('Ghi nhận dấu hiệu sinh tồn', 'students')).toBe('ghi-nhận-dấu-hiệu-sinh-tồn-students.csv');
+    expect(toCSVFileName('សិស្ស ការចុះឈ្មោះអ្នកជំងឺ')).toBe('សិស្ស-ការចុះឈ្មោះអ្នកជំងឺ.csv');
+    expect(toCSVFileName('Học viên Ghi nhận dấu hiệu sinh tồn')).toBe('học-viên-ghi-nhận-dấu-hiệu-sinh-tồn.csv');
   });
 });

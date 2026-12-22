@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ModalBody, ModalFooter, ModalHeader } from '@carbon/react';
+import { getCoreTranslation } from '@openmrs/esm-framework';
 
 export interface ConfirmModalProps {
   title: string;
@@ -27,7 +28,7 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
 
   return (
     <>
-      <ModalHeader closeModal={close} title={title} />
+      <ModalHeader closeModal={close} iconDescription={getCoreTranslation('close')} title={title} />
       <ModalBody>
         <p>{explanation}</p>
       </ModalBody>

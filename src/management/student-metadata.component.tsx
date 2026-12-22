@@ -4,7 +4,7 @@ import {
   Button,
   DataTable,
   DataTableSkeleton,
-  InlineNotification,
+  IconButton,
   Search,
   Table,
   TableBody,
@@ -17,8 +17,8 @@ import {
   TableSelectRow,
   Tag,
 } from '@carbon/react';
-import { isDesktop, PageHeader, showSnackbar, useDebounce, useLayoutType } from '@openmrs/esm-framework';
-import { CoursesPictogram, pageSizes, SectionCard, TablePagination } from '../components';
+import { isDesktop, PageHeader, showSnackbar, TrashCanIcon, useDebounce, useLayoutType } from '@openmrs/esm-framework';
+import { CoursesPictogram, InlineNotification, pageSizes, SectionCard, TablePagination } from '../components';
 import {
   retireStudentMetadata,
   type StudentMetadata,
@@ -26,7 +26,7 @@ import {
   useStudentMetadata,
 } from '../resources/student-metadata.resource';
 import { showConfirmModal } from '../utils/confirm';
-import { formatOptionalDate, getErrorMessage, isolate } from '../utils/helpers';
+import { formatOptionalDate, getErrorMessage, isolate, settleWithLimit } from '../utils/helpers';
 import styles from './student-metadata.scss';
 
 /** The selected concepts and forms, by uuid, with their names for the messages. */
@@ -64,7 +64,7 @@ const StudentMetadataPage: React.FC = () => {
       confirmLabel: t('retire', 'Retire'),
       onConfirm: async () => {
         setIsRetiring(true);
-        const results = await Promise.allSettled(uuids.map((uuid) => retireStudentMetadata(uuid)));
+        const results = await settleWithLimit(uuids, 4, retireStudentMetadata);
         const failed = uuids.filter((_, index) => results[index].status === 'rejected');
         const retiredCount = uuids.length - failed.length;
         if (retiredCount > 0) {
@@ -109,6 +109,7 @@ const StudentMetadataPage: React.FC = () => {
         </p>
         <div className={styles.toolbar}>
           <Search
+            closeButtonLabelText={t('clearSearchInput', 'Clear search input')}
             labelText={t('searchStudentMetadata', 'Search by name, student, exercise or course')}
             placeholder={t('searchStudentMetadata', 'Search by name, student, exercise or course')}
             value={query}
@@ -208,35 +209,45 @@ const StudentMetadataTable: React.FC<StudentMetadataTableProps> = ({
 
   const headers = [
     { key: 'name', header: t('name', 'Name') },
-    { key: 'type', header: t('type', 'Type') },
     { key: 'student', header: t('student', 'Student') },
     { key: 'exercise', header: t('exercise', 'Exercise') },
     { key: 'course', header: t('course', 'Course') },
     { key: 'dateSubmitted', header: t('submitted', 'Submitted') },
     { key: 'action', header: t('actions', 'Actions') },
   ];
+  // The type and the retired state are tags beside the name, and the action an icon, so that the table fits beside
+  // the side menu in languages with long words.
   const rows = metadata.map((item) => ({
     id: item.uuid,
-    name: item.name,
-    type: item.type === 'CONCEPT' ? t('concept', 'Concept') : t('form', 'Form'),
+    name: (
+      <span className={styles.name}>
+        {item.name}
+        <Tag type="cool-gray" size="sm">
+          {item.type === 'CONCEPT' ? t('concept', 'Concept') : t('form', 'Form')}
+        </Tag>
+        {item.retired && (
+          <Tag type="warm-gray" size="sm">
+            {t('retired', 'Retired')}
+          </Tag>
+        )}
+      </span>
+    ),
     student: item.studentName,
     exercise: item.exerciseName,
     course: item.courseName,
     dateSubmitted: formatOptionalDate(item.dateSubmitted),
-    action: item.retired ? (
-      <Tag type="warm-gray" size="sm">
-        {t('retired', 'Retired')}
-      </Tag>
-    ) : (
-      <Button
+    action: item.retired ? null : (
+      <IconButton
         kind="ghost"
         size="sm"
-        aria-label={t('retireItem', 'Retire: {{name}}', { name: item.name, interpolation: { escapeValue: false } })}
+        // Placed on the screen rather than in the table, whose scrolling area would cut it off.
+        autoAlign
+        label={t('retireItem', 'Retire: {{name}}', { name: item.name, interpolation: { escapeValue: false } })}
         disabled={isRetiring}
         onClick={() => onRetire(item)}
       >
-        {t('retire', 'Retire')}
-      </Button>
+        <TrashCanIcon size={16} />
+      </IconButton>
     ),
   }));
   const itemsByUuid = new Map(metadata.map((item) => [item.uuid, item]));
@@ -245,7 +256,7 @@ const StudentMetadataTable: React.FC<StudentMetadataTableProps> = ({
     <>
       <DataTable rows={rows} headers={headers} size={isDesktop(layout) ? 'sm' : 'lg'} useZebraStyles>
         {({ rows, headers, getTableProps, getHeaderProps, getRowProps }) => (
-          <TableContainer>
+          <TableContainer className={styles.tableContainer}>
             <Table {...getTableProps()} aria-label={title}>
               <TableHead>
                 <TableRow>

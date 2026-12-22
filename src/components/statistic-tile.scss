@@ -19,9 +19,12 @@
   color: $text-02;
 }
 
+// A value may be a name, such as a student's on a verified certificate, whose longer words break rather than run out
+// of the tile.
 .value {
   @include type.type-style('heading-04');
   color: $ui-05;
+  overflow-wrap: break-word;
 }
 
 .detail {

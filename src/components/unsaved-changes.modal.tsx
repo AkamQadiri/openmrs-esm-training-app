@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ModalBody, ModalFooter, ModalHeader } from '@carbon/react';
+import { getCoreTranslation } from '@openmrs/esm-framework';
 import { type LeavePrompt } from '../utils/unsaved-changes';
 
 interface UnsavedChangesModalProps extends LeavePrompt {
@@ -22,7 +23,11 @@ const UnsavedChangesModal: React.FC<UnsavedChangesModalProps> = ({
 
   return (
     <>
-      <ModalHeader closeModal={close} title={title ?? t('discardUnsavedChanges', 'Discard unsaved changes?')} />
+      <ModalHeader
+        closeModal={close}
+        iconDescription={getCoreTranslation('close')}
+        title={title ?? t('discardUnsavedChanges', 'Discard unsaved changes?')}
+      />
       <ModalBody>
         <p>{message ?? t('unsavedChangesLost', 'The changes you have not saved will be lost.')}</p>
       </ModalBody>

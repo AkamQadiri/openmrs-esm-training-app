@@ -190,4 +190,67 @@ describe('ExerciseEditor', () => {
     onClose();
     expect(props).toMatchObject({ title: 'Change the correct answer?' });
   });
+
+  it('marks the empty items of an ordering exercise instead of sending them', async () => {
+    const user = userEvent.setup();
+    vi.mocked(useParams).mockReturnValue({ courseUuid: 'c1', exerciseUuid: 'e1' });
+    vi.mocked(useEditableExercise).mockReturnValue({
+      exercise: {
+        uuid: 'e1',
+        names: { en: 'Visit steps' },
+        exerciseType: 'ORDERING',
+        content: {
+          instructions: { en: 'Put the steps in order.' },
+          items: [
+            { id: '12', text: { en: 'Start a visit' } },
+            { id: '34', text: { fr: 'Terminer la visite' } },
+          ],
+        },
+        validation: { correctOrder: ['12', '34'] },
+      },
+      mutate: vi.fn(),
+    } as never);
+    vi.mocked(useEditableCourse).mockReturnValue({ course: { modules: [] }, mutate: vi.fn() } as never);
+    render(
+      <MemoryRouter>
+        <ExerciseEditor />
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(saveExercise).not.toHaveBeenCalled();
+    expect(screen.getByText('Fix the marked fields, then save again.')).toBeInTheDocument();
+    expect(screen.getAllByText('Enter the text in English')).toHaveLength(1);
+
+    await user.type(screen.getAllByLabelText('Item {{number}}')[1], 'End the visit');
+    expect(screen.queryByText('Fix the marked fields, then save again.')).not.toBeInTheDocument();
+  });
+
+  it('marks an optional text that was entered without English, and leaves the empty ones alone', async () => {
+    const user = userEvent.setup();
+    vi.mocked(useParams).mockReturnValue({ courseUuid: 'c1', exerciseUuid: 'e1' });
+    vi.mocked(useEditableExercise).mockReturnValue({
+      exercise: {
+        uuid: 'e1',
+        names: { en: 'Statement' },
+        exerciseType: 'TRUE_FALSE',
+        content: { statement: { en: 'A concept has a name' } },
+        validation: { correctAnswer: true },
+        feedback: { correct: { fr: 'Bravo' } },
+      },
+      mutate: vi.fn(),
+    } as never);
+    vi.mocked(useEditableCourse).mockReturnValue({ course: { modules: [] }, mutate: vi.fn() } as never);
+    render(
+      <MemoryRouter>
+        <ExerciseEditor />
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(saveExercise).not.toHaveBeenCalled();
+    expect(screen.getAllByText('Enter the text in English')).toHaveLength(1);
+  });
 });

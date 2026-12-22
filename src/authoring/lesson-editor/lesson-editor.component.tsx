@@ -2,12 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import classNames from 'classnames';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { InlineLoading, InlineNotification, MenuButton, MenuItem, NumberInput } from '@carbon/react';
+import { MenuButton, MenuItem, NumberInput } from '@carbon/react';
 import { ErrorState, navigate, showSnackbar } from '@openmrs/esm-framework';
-import { SectionCard } from '../../components';
+import { InlineLoading, InlineNotification, SectionCard } from '../../components';
 import { type ContentBlock } from '../../types';
 import { LessonBody } from '../../courses/course-content/lessons/lesson-viewer.component';
-import { getErrorMessage, getLocalizedText } from '../../utils/helpers';
+import { getErrorMessage, getLocalizedText, hasEnglish } from '../../utils/helpers';
 import { useUnsavedChangesPrompt } from '../../utils/unsaved-changes';
 import {
   addModule,
@@ -24,7 +24,6 @@ import LocalizedTextInput from '../localized-text-input.component';
 import BlockFields, {
   type BlockType,
   createBlock,
-  hasEnglish,
   isBlockComplete,
   useBlockTypeLabels,
 } from './block-fields.component';

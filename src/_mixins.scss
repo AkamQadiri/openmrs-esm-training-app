@@ -81,3 +81,22 @@
     }
   }
 }
+
+// For a table container: keeps the positioned text of a hidden header inside the table's scrolling area. Past its edge
+// it would let the whole page scroll sideways when the table is wider than the screen.
+@mixin contains-hidden-headers {
+  :global(.cds--data-table-content) {
+    position: relative;
+  }
+}
+
+// Text in another script than the page, such as an English course name on an Arabic page, keeps its own direction
+// with dir="auto" but lines up with the page like the text around it. Students' comments, as list items, line up by
+// their own language, which is easier to read over several lines.
+@mixin auto-direction-aligned-with-page {
+  :global([dir='auto']:not(li)) {
+    // Chrome knows only the prefixed value.
+    text-align: -webkit-match-parent;
+    text-align: match-parent;
+  }
+}

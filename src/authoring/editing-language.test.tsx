@@ -1,5 +1,24 @@
-import { describe, expect, it } from 'vitest';
-import { countUntranslated } from './editing-language.component';
+import React from 'react';
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { useSession } from '@openmrs/esm-framework';
+import { countUntranslated, LanguageSwitcher } from './editing-language.component';
+
+describe('LanguageSwitcher', () => {
+  it('lists English first, then the other languages by their names in the user language', () => {
+    vi.mocked(useSession).mockReturnValue({ allowedLocales: ['es', 'de_DE', 'fr', 'en'] } as ReturnType<
+      typeof useSession
+    >);
+    render(<LanguageSwitcher language="en" onChange={vi.fn()} draft={{}} />);
+
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'English',
+      'French',
+      'German',
+      'Spanish',
+    ]);
+  });
+});
 
 describe('countUntranslated', () => {
   it('counts the texts with English but not the language, leaving out empty cells and other objects', () => {

@@ -6,7 +6,7 @@ import { type FillInBlankContent, type LocalizedText } from '../../types';
 import { isSameAnswer } from '../../utils/helpers';
 import ListEditor from '../list-editor.component';
 import LocalizedTextInput from '../localized-text-input.component';
-import { type ExerciseTypeFormProps } from './exercise-content';
+import { type ExerciseTypeFormProps, useEnglishTextError } from './exercise-content';
 
 type Answers = { correctAnswers: Record<string, string> };
 type FillInBlankFormProps = ExerciseTypeFormProps<FillInBlankContent, Answers>;
@@ -60,8 +60,9 @@ export function withAnswersForBlanks(content: FillInBlankContent, { correctAnswe
  * The correct answer of a blank is the English text of an option, which the backend grades against. Answers are kept
  * only for options that still exist.
  */
-const FillInBlankForm: React.FC<FillInBlankFormProps> = ({ id, content, validation, onChange }) => {
+const FillInBlankForm: React.FC<FillInBlankFormProps> = ({ id, content, validation, onChange, showErrors }) => {
   const { t } = useTranslation();
+  const englishTextError = useEnglishTextError(showErrors);
   const optionLabel = (index: number) => t('optionNumber', 'Option {{number}}', { number: index + 1 });
   const blankIds = getBlankIds(content);
   const optionTexts = content.options.map((option) => option.en).filter(Boolean);
@@ -92,6 +93,7 @@ const FillInBlankForm: React.FC<FillInBlankFormProps> = ({ id, content, validati
         labelText={t('instructionsOptional', 'Instructions (optional)')}
         value={content.instructions}
         onChange={(instructions) => update({ ...content, instructions }, validation.correctAnswers)}
+        invalidText={englishTextError(content.instructions, { optional: true })}
       />
       <LocalizedTextInput
         id={`${id}-text`}
@@ -100,6 +102,7 @@ const FillInBlankForm: React.FC<FillInBlankFormProps> = ({ id, content, validati
         value={content.text}
         onChange={(text) => update({ ...content, text }, validation.correctAnswers)}
         multiline
+        invalidText={englishTextError(content.text)}
       />
       <fieldset>
         <legend className="cds--label">{t('blankOptions', 'Options students choose from')}</legend>
@@ -119,7 +122,7 @@ const FillInBlankForm: React.FC<FillInBlankFormProps> = ({ id, content, validati
               invalidText={
                 repeatedOptions.includes(index)
                   ? t('optionTextRepeated', 'Another option has this English text')
-                  : undefined
+                  : englishTextError(option)
               }
             />
           )}
@@ -154,6 +157,7 @@ const FillInBlankForm: React.FC<FillInBlankFormProps> = ({ id, content, validati
         labelText={t('hintOptional', 'Hint (optional)')}
         value={content.hint}
         onChange={(hint) => update({ ...content, hint }, validation.correctAnswers)}
+        invalidText={englishTextError(content.hint, { optional: true })}
       />
     </>
   );

@@ -20,7 +20,8 @@ const RequirementField: React.FC<RequirementFieldProps> = ({ label, value, copya
     <div className={classNames(styles.requirementField, className)}>
       <dt>{label}</dt>
       <dd>
-        {value}
+        {/* Isolated, so that the period of an English description on a right-to-left page stays at its end. */}
+        <span dir="auto">{value}</span>
         {/* Browsers offer the clipboard only on HTTPS and localhost, so a server on plain HTTP gets no button. */}
         {copyable && navigator.clipboard && (
           <CopyButton

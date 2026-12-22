@@ -6,7 +6,7 @@ import { useContentLanguage } from '../../utils/content-language';
 import { getLocalizedText } from '../../utils/helpers';
 import ListEditor from '../list-editor.component';
 import LocalizedTextInput from '../localized-text-input.component';
-import { type ExerciseTypeFormProps, nextLetterId, nextNumberId } from './exercise-content';
+import { type ExerciseTypeFormProps, nextLetterId, nextNumberId, useEnglishTextError } from './exercise-content';
 
 type Matches = { correctMatches: Record<string, string> };
 type MatchingFormProps = ExerciseTypeFormProps<MatchingContent, Matches>;
@@ -23,8 +23,9 @@ export function hasMatchForEveryLeftItem(
 }
 
 /** Each item on the left is matched to an item on the right; a right item can match several or none. */
-const MatchingForm: React.FC<MatchingFormProps> = ({ id, content, validation, onChange }) => {
+const MatchingForm: React.FC<MatchingFormProps> = ({ id, content, validation, onChange, showErrors }) => {
   const { t } = useTranslation();
+  const englishTextError = useEnglishTextError(showErrors);
   const language = useContentLanguage();
   const leftLabel = (index: number) =>
     t('firstColumnItemNumber', 'First-column item {{number}}', { number: index + 1 });
@@ -49,6 +50,7 @@ const MatchingForm: React.FC<MatchingFormProps> = ({ id, content, validation, on
         value={content.instructions}
         onChange={(instructions) => update({ ...content, instructions }, validation.correctMatches)}
         multiline
+        invalidText={englishTextError(content.instructions)}
       />
       <fieldset>
         <legend className="cds--label">{t('secondColumnItems', 'Items in the second column')}</legend>
@@ -69,6 +71,7 @@ const MatchingForm: React.FC<MatchingFormProps> = ({ id, content, validation, on
               labelText={rightLabel(index)}
               value={item.text}
               onChange={(text) => onItemChange({ ...item, text })}
+              invalidText={englishTextError(item.text)}
             />
           )}
         </ListEditor>
@@ -91,6 +94,7 @@ const MatchingForm: React.FC<MatchingFormProps> = ({ id, content, validation, on
                 labelText={leftLabel(index)}
                 value={item.text}
                 onChange={(text) => onItemChange({ ...item, text })}
+                invalidText={englishTextError(item.text)}
               />
               <Select
                 id={`${id}-match-${index}`}

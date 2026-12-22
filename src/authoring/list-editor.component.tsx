@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, IconButton } from '@carbon/react';
 import { AddIcon, ArrowDownIcon, ArrowUpIcon, TrashCanIcon } from '@openmrs/esm-framework';
@@ -49,6 +49,16 @@ function ListEditor<T>({
   }
   keyedItems.current = items;
 
+  // An added item takes the focus to its first field, where the author goes on to fill it in.
+  const list = useRef<HTMLOListElement>(null);
+  const hasAdded = useRef(false);
+  useEffect(() => {
+    if (hasAdded.current) {
+      hasAdded.current = false;
+      list.current?.lastElementChild?.querySelector<HTMLElement>('input, textarea, select')?.focus();
+    }
+  });
+
   const replace = (index: number, item: T) => onChange(items.map((current, i) => (i === index ? item : current)));
   const move = (index: number, offset: number) => {
     const moved = [...items];
@@ -64,6 +74,7 @@ function ListEditor<T>({
     onItemRemoved?.(items[index], index);
   };
   const add = (item: T) => {
+    hasAdded.current = true;
     keys.current = [...keys.current, nextKey.current++];
     onChange([...items, item]);
   };
@@ -71,7 +82,7 @@ function ListEditor<T>({
   return (
     <>
       {items.length > 0 && (
-        <ol className={styles.list}>
+        <ol ref={list} className={styles.list}>
           {items.map((item, index) => (
             <li key={keys.current[index]} className={styles.item}>
               <div className={styles.fields}>{children(item, (changed) => replace(index, changed), index)}</div>

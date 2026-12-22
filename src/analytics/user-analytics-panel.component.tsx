@@ -1,18 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { InlineLoading, Layer, Search } from '@carbon/react';
+import { Layer, Search } from '@carbon/react';
 import { ErrorState, useDebounce } from '@openmrs/esm-framework';
-import { UserProgress } from '../components';
+import { InlineLoading, UserProgress } from '../components';
 import { useStudentSearch, useUserAnalytics } from '../resources/analytics.resource';
-import { type User } from '../types';
+import { type UserWithPerson } from '../types';
 import { isolate } from '../utils/helpers';
 import StudentLink from './student-link.component';
 import panelStyles from './analytics-panel.scss';
 import styles from './user-analytics-panel.scss';
 
 interface UserAnalyticsPanelProps {
-  user: User | null;
-  onSelectStudent: (user: User) => void;
+  user: UserWithPerson | null;
+  onSelectStudent: (user: UserWithPerson) => void;
 }
 
 /** The progress in every course of a student, found here or chosen in the students of a course. */
@@ -24,6 +24,14 @@ const UserAnalyticsPanel: React.FC<UserAnalyticsPanelProps> = ({ user, onSelectS
   useEffect(() => {
     headingRef.current?.focus();
   }, [user]);
+  // With the username, which students can share a name without.
+  const studentName = user?.person
+    ? t('nameWithUsername', '{{name}} ({{username}})', {
+        name: isolate(user.person.display),
+        username: isolate(user.display),
+        interpolation: { escapeValue: false },
+      })
+    : user?.display;
 
   let content: React.ReactNode;
   if (!user) {
@@ -33,7 +41,7 @@ const UserAnalyticsPanel: React.FC<UserAnalyticsPanelProps> = ({ user, onSelectS
   } else if (error) {
     content = <ErrorState headerTitle={t('userAnalytics', 'User analytics')} error={error} />;
   } else if (userAnalytics) {
-    content = <UserProgress userAnalytics={userAnalytics} student={{ name: user.display, onChange: () => mutate() }} />;
+    content = <UserProgress userAnalytics={userAnalytics} student={{ name: studentName, onChange: () => mutate() }} />;
   }
 
   return (
@@ -42,7 +50,7 @@ const UserAnalyticsPanel: React.FC<UserAnalyticsPanelProps> = ({ user, onSelectS
       {user && (
         <h2 ref={headingRef} tabIndex={-1} className={styles.userName}>
           {t('analyticsFor', 'Analytics for {{name}}', {
-            name: isolate(user.display),
+            name: isolate(studentName),
             interpolation: { escapeValue: false },
           })}
         </h2>
@@ -52,13 +60,13 @@ const UserAnalyticsPanel: React.FC<UserAnalyticsPanelProps> = ({ user, onSelectS
   );
 };
 
-const StudentSearch: React.FC<{ onSelectStudent: (user: User) => void }> = ({ onSelectStudent }) => {
+const StudentSearch: React.FC<{ onSelectStudent: (user: UserWithPerson) => void }> = ({ onSelectStudent }) => {
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebounce(query);
   const { students, isLoading, error } = useStudentSearch(debouncedQuery);
 
-  const choose = (student: User) => {
+  const choose = (student: UserWithPerson) => {
     setQuery('');
     onSelectStudent(student);
   };
@@ -90,6 +98,7 @@ const StudentSearch: React.FC<{ onSelectStudent: (user: User) => void }> = ({ on
       {/* The layer gives the field the white background it needs on the gray page. */}
       <Layer>
         <Search
+          closeButtonLabelText={t('clearSearchInput', 'Clear search input')}
           labelText={t('findStudent', 'Find a student')}
           placeholder={t('findStudentByNameOrUsername', 'Find a student by name or username')}
           value={query}

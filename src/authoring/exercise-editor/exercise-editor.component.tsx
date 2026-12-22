@@ -1,9 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Checkbox, InlineLoading, InlineNotification, NumberInput, Select, SelectItem } from '@carbon/react';
+import { Checkbox, NumberInput, Select, SelectItem } from '@carbon/react';
 import { ErrorState, getLocale, navigate, showSnackbar } from '@openmrs/esm-framework';
-import { SectionCard } from '../../components';
+import { InlineLoading, InlineNotification, SectionCard } from '../../components';
 import { ExercisePreview } from '../../courses/course-content/exercises/exercise-viewer.component';
 import {
   type Exercise,
@@ -29,7 +29,7 @@ import {
 import EditorPage from '../editor-page.component';
 import LocalizedTextInput from '../localized-text-input.component';
 import ConceptCreationForm from './concept-creation-form.component';
-import { createExerciseContent } from './exercise-content';
+import { createExerciseContent, getPreviewContent, hasEnglishTexts, useEnglishTextError } from './exercise-content';
 import FillInBlankForm, {
   getRepeatedOptions,
   getTranslationsWithOtherBlanks,
@@ -88,6 +88,12 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
       : { names: {}, allowRetry: true, ...createExerciseContent('MULTIPLE_CHOICE') },
   );
   const initialGradingKey = useRef(getGradingKey(draft));
+  // Kept while the content is unchanged, so that a preview opened again shows the same shuffle.
+  const { exerciseType, content, validation } = draft;
+  const previewContent = useMemo(
+    () => getPreviewContent({ exerciseType, content, validation }, exercise),
+    [exerciseType, content, validation, exercise],
+  );
   const [isSaving, setIsSaving] = useState(false);
   const [blockedSaves, setBlockedSaves] = useState(0);
   const unpassableNotice = useRef<HTMLDivElement>(null);
@@ -141,11 +147,15 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
         'Enter the encounter type and the English description of the form. The form builder requires both, so students cannot leave them empty.',
       );
     }
+    if (!hasEnglishTexts(draft)) {
+      return t('lessonIncompleteDetail', 'Fix the marked fields, then save again.');
+    }
     return undefined;
   };
 
   // Once a save was refused, the reason stays in the form until the exercise is fixed.
   const unpassableReason = blockedSaves > 0 ? getUnpassableReason() : undefined;
+  const englishTextError = useEnglishTextError(blockedSaves > 0);
   useEffect(() => {
     if (blockedSaves > 0) {
       unpassableNotice.current?.scrollIntoView({ block: 'center' });
@@ -207,6 +217,7 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
     content: draft.content as never,
     validation: draft.validation as never,
     onChange: changeAnswer,
+    showErrors: blockedSaves > 0,
   };
   const typeForms: Record<ExerciseType, React.ReactNode> = {
     MULTIPLE_CHOICE: <MultipleChoiceForm {...formProps} />,
@@ -233,7 +244,7 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
               uuid: draft.uuid,
               name: getLocalizedText(language, draft.names),
               exerciseType: draft.exerciseType,
-              content: draft.content,
+              content: previewContent,
             } as Exercise
           }
         />
@@ -245,6 +256,7 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
           labelText={t('name', 'Name')}
           value={draft.names}
           onChange={(names) => change({ names: names ?? {} })}
+          invalidText={englishTextError(draft.names)}
         />
         <div className={styles.row}>
           <Select
@@ -294,6 +306,7 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
           labelText={t('feedbackCorrect', 'Message for a correct answer (optional)')}
           value={draft.feedback?.correct}
           onChange={(correct) => change({ feedback: { ...draft.feedback, correct } })}
+          invalidText={englishTextError(draft.feedback?.correct, { optional: true })}
           multiline
         />
         <LocalizedTextInput
@@ -301,6 +314,7 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
           labelText={t('feedbackIncorrect', 'Message for a wrong answer (optional)')}
           value={draft.feedback?.incorrect}
           onChange={(incorrect) => change({ feedback: { ...draft.feedback, incorrect } })}
+          invalidText={englishTextError(draft.feedback?.incorrect, { optional: true })}
           multiline
         />
         <Checkbox

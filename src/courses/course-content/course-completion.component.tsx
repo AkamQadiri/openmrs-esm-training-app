@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
-import { Button, Form, TextArea, InlineNotification, RadioButtonGroup, RadioButton, SkeletonText } from '@carbon/react';
+import { Button, Form, TextArea, RadioButtonGroup, RadioButton, SkeletonText } from '@carbon/react';
 import { ConfigurableLink, ErrorState, navigate, showSnackbar } from '@openmrs/esm-framework';
+import { InlineNotification } from '../../components';
 import { submitCourseFeedback, useCourseFeedback, useCourseStructure } from '../../resources/course.resource';
 import { useEnrollment } from '../../resources/enrollment.resource';
-import { formatLongDate, formatPercentage, getErrorMessage } from '../../utils/helpers';
+import { formatLongDate, formatPercentage, getErrorMessage, translateCharacterCounter } from '../../utils/helpers';
 import styles from './course-completion.scss';
 
 type RatingName = 'clarityRating' | 'difficultyRating' | 'usefulnessRating' | 'overallRating';
@@ -103,7 +104,7 @@ const CourseCompletion: React.FC = () => {
         isLowContrast: true,
       });
 
-      navigate({ to: `${window.spaBase}/training/courses` });
+      navigate({ to: `${window.spaBase}/training/dashboard` });
     } catch (err) {
       setSubmitError(getErrorMessage(t, err));
     } finally {
@@ -111,7 +112,8 @@ const CourseCompletion: React.FC = () => {
     }
   };
 
-  const title = t('courseCompleted', 'Course completed');
+  const title =
+    enrollment?.passed === false ? t('courseNotPassed', 'Course not passed') : t('courseCompleted', 'Course completed');
 
   if (isLoadingCourse || isLoadingEnrollment || isLoadingFeedback) {
     return (
@@ -129,7 +131,11 @@ const CourseCompletion: React.FC = () => {
     // Laid out like a lesson or an exercise: the course name above the title, on a card.
     <div className={styles.completionCard}>
       <header className={styles.completionHeader}>
-        <ConfigurableLink to={`${window.spaBase}/training/courses/${courseUuid}`} className={styles.courseLink}>
+        <ConfigurableLink
+          to={`${window.spaBase}/training/courses/${courseUuid}`}
+          className={styles.courseLink}
+          dir="auto"
+        >
           {course?.name}
         </ConfigurableLink>
         <h1>{title}</h1>
@@ -232,6 +238,7 @@ const CourseCompletion: React.FC = () => {
                 rows={4}
                 maxCount={maxCommentLength}
                 enableCounter
+                translateWithId={translateCharacterCounter(t)}
               />
 
               <Button type="submit" kind="primary" disabled={!isFormValid || isSubmitting}>

@@ -6,7 +6,7 @@ import { SectionCard } from '../components';
 import styles from './continue-learning.scss';
 
 interface StartLearningProps {
-  /** Whether the student completed every course they are enrolled in, rather than being enrolled in none. */
+  /** Whether the student completed and passed every course they are enrolled in, rather than being enrolled in none. */
   allCompleted?: boolean;
 }
 

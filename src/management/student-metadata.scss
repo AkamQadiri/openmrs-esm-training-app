@@ -1,5 +1,6 @@
 @use '@carbon/layout';
 @use '@carbon/type';
+@use '../mixins';
 @use '@openmrs/esm-styleguide/src/vars' as *;
 
 .container {
@@ -15,13 +16,27 @@
   color: $text-02;
 }
 
-// The search and the button for the selected rows in one line, as a table toolbar.
+// The search and the button for the selected rows in one line, as a table toolbar. On a phone the button goes below
+// the search, which would otherwise be too narrow for its placeholder.
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
+
+  > :first-child {
+    flex: 1 1 16rem;
+  }
 }
 
 .empty {
   @include type.type-style('body-01');
   padding: layout.$spacing-05;
   color: $text-02;
+}
+
+.name {
+  @include mixins.text-with-tags;
+}
+
+.tableContainer {
+  @include mixins.contains-hidden-headers;
 }

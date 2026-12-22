@@ -10,7 +10,7 @@ import {
 } from '../../types';
 import ListEditor from '../list-editor.component';
 import LocalizedTextInput from '../localized-text-input.component';
-import { type ExerciseTypeFormProps } from './exercise-content';
+import { emptyEnglishText, type ExerciseTypeFormProps, useEnglishTextError } from './exercise-content';
 import styles from '../editor-page.scss';
 
 type FormCreationFormProps = ExerciseTypeFormProps<FormCreationContent>;
@@ -30,15 +30,17 @@ const newQuestion = (): FormQuestion => ({
   label: {},
   type: 'obs',
   required: false,
-  questionOptions: { rendering: 'text', concept: { id: '', name: {} }, min: '', max: '' },
+  questionOptions: { rendering: 'text', concept: { id: '', name: emptyEnglishText }, min: '', max: '' },
 });
 
 /**
- * The form the student must build: its details, and its pages, sections and questions in order. A field left empty
- * means the form must not have it, except the form's name, which is then not checked.
+ * The form the student must build: its details, and its pages, sections and questions in order. The grader finds the
+ * form, pages, sections and questions by their names and ids, which are therefore required. Another field left empty
+ * means the form must not have it, except a question's type and concept name, which are then not checked.
  */
-const FormCreationForm: React.FC<FormCreationFormProps> = ({ id, content, onChange }) => {
+const FormCreationForm: React.FC<FormCreationFormProps> = ({ id, content, onChange, showErrors }) => {
   const { t } = useTranslation();
+  const englishTextError = useEnglishTextError(showErrors);
   const requirements = content.requirements;
   const change = (changes: Partial<FormRequirements>) =>
     onChange({ ...content, requirements: { ...requirements, ...changes } }, undefined);
@@ -55,12 +57,14 @@ const FormCreationForm: React.FC<FormCreationFormProps> = ({ id, content, onChan
             labelText={t('label', 'Label')}
             value={question.label}
             onChange={(label) => onQuestionChange({ ...question, label })}
+            invalidText={englishTextError(question.label)}
           />
           <LocalizedTextInput
             id={`${key}-id`}
             labelText={t('questionId', 'Question ID')}
             value={question.id}
             onChange={(questionId) => onQuestionChange({ ...question, id: questionId })}
+            invalidText={englishTextError(question.id)}
           />
         </div>
         <div className={styles.row}>
@@ -93,7 +97,8 @@ const FormCreationForm: React.FC<FormCreationFormProps> = ({ id, content, onChan
             id={`${key}-concept-name`}
             labelText={t('conceptName', 'Concept name')}
             value={options.concept.name}
-            onChange={(name) => changeOptions({ concept: { ...options.concept, name } })}
+            onChange={(name) => changeOptions({ concept: { ...options.concept, name: name ?? emptyEnglishText } })}
+            invalidText={englishTextError(options.concept.name, { optional: true })}
           />
         </div>
         <div className={styles.row}>
@@ -127,6 +132,7 @@ const FormCreationForm: React.FC<FormCreationFormProps> = ({ id, content, onChan
         labelText={t('sectionTitle', 'Section title')}
         value={section.label}
         onChange={(label) => onSectionChange({ ...section, label })}
+        invalidText={englishTextError(section.label)}
       />
       <Checkbox
         id={`${key}-expanded`}
@@ -158,6 +164,7 @@ const FormCreationForm: React.FC<FormCreationFormProps> = ({ id, content, onChan
         labelText={t('pageTitle', 'Page title')}
         value={page.label}
         onChange={(label) => onPageChange({ ...page, label })}
+        invalidText={englishTextError(page.label)}
       />
       <fieldset>
         <legend className="cds--label">{t('sections', 'Sections')}</legend>
@@ -181,6 +188,7 @@ const FormCreationForm: React.FC<FormCreationFormProps> = ({ id, content, onChan
         labelText={t('instructions', 'Instructions')}
         value={content.instructions}
         onChange={(instructions) => onChange({ ...content, instructions }, undefined)}
+        invalidText={englishTextError(content.instructions, { optional: true })}
         multiline
       />
       <LocalizedTextInput
@@ -188,11 +196,12 @@ const FormCreationForm: React.FC<FormCreationFormProps> = ({ id, content, onChan
         labelText={t('hintOptional', 'Hint (optional)')}
         value={content.hint}
         onChange={(hint) => onChange({ ...content, hint }, undefined)}
+        invalidText={englishTextError(content.hint, { optional: true })}
       />
       <p className="cds--label">
         {t(
           'formToCreate',
-          "The form the student must build. A field left empty means the form must not have it, except the form's name, which is then not checked.",
+          "The form the student must build. Its name, description and encounter type, the titles of its pages and sections, and each question's label and id are required. Another field left empty means the form must not have it, except a question's type and concept name, which are then not checked.",
         )}
       </p>
       <LocalizedTextInput
@@ -200,12 +209,14 @@ const FormCreationForm: React.FC<FormCreationFormProps> = ({ id, content, onChan
         labelText={t('name', 'Name')}
         value={requirements.name}
         onChange={(name) => change({ name })}
+        invalidText={englishTextError(requirements.name)}
       />
       <LocalizedTextInput
         id={`${id}-form-description`}
         labelText={t('description', 'Description')}
         value={requirements.description}
         onChange={(description) => change({ description })}
+        invalidText={englishTextError(requirements.description)}
         multiline
       />
       <div className={styles.row}>

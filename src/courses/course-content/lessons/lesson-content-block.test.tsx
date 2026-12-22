@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { useMediaFile } from '../../../resources/media.resource';
 import { type ContentBlock } from '../../../types';
@@ -26,6 +26,35 @@ describe('LessonContentBlock', () => {
     render(<LessonContentBlock block={block} />);
 
     expect(screen.getByRole('img', { name: 'Diagram' })).toHaveAttribute('src', 'HTTPS://example.org/diagram.png');
+  });
+
+  it('says when an image does not load, with what it shows', () => {
+    const block = {
+      type: 'image',
+      properties: { url: 'https://example.org/diagram.png', alt: { en: 'Diagram' } },
+    } as ContentBlock;
+    render(<LessonContentBlock block={block} />);
+
+    fireEvent.error(screen.getByRole('img', { name: 'Diagram' }));
+
+    expect(screen.queryByRole('img', { name: 'Diagram' })).not.toBeInTheDocument();
+    expect(screen.getByText('The image could not be loaded')).toBeInTheDocument();
+    expect(screen.getByText('Diagram')).toBeInTheDocument();
+  });
+
+  it('says when a video does not load, in place of a player that cannot play', () => {
+    vi.mocked(useMediaFile).mockReturnValue({ size: 2048 } as ReturnType<typeof useMediaFile>);
+    const block = {
+      type: 'video',
+      properties: { uuid: 'media-uuid', caption: { en: 'Registering a patient' } },
+    } as ContentBlock;
+    render(<LessonContentBlock block={block} />);
+
+    fireEvent.error(screen.getByLabelText('Registering a patient'));
+
+    expect(screen.queryByLabelText('Registering a patient')).not.toBeInTheDocument();
+    expect(screen.getByText('The video could not be loaded')).toBeInTheDocument();
+    expect(screen.getByText('Registering a patient')).toBeInTheDocument();
   });
 
   it('shows a table, including cells beyond the headers', () => {
@@ -81,6 +110,30 @@ describe('LessonContentBlock', () => {
 
     rerender(<LessonContentBlock block={{ type: 'audio', properties: { uuid: 'audio-uuid', captionFiles } }} />);
     expect(screen.getByText('Your browser does not support the audio tag').tagName).toBe('VIDEO');
+  });
+
+  it("turns on the captions in the student's language, and no others", () => {
+    vi.mocked(useMediaFile).mockReturnValue({} as ReturnType<typeof useMediaFile>);
+    const captionFiles = [
+      { language: 'fr', uuid: 'french-uuid' },
+      { language: 'en', uuid: 'english-uuid' },
+    ];
+    const { container, rerender } = render(
+      <LessonContentBlock block={{ type: 'video', properties: { uuid: 'video-uuid', captionFiles } }} />,
+    );
+    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
+    const tracks = () => Array.from(container.querySelectorAll('track')).map((track) => [track.srclang, track.default]);
+    expect(tracks()).toEqual([
+      ['fr', false],
+      ['en', true],
+    ]);
+
+    rerender(
+      <LessonContentBlock
+        block={{ type: 'video', properties: { uuid: 'video-uuid', captionFiles: [captionFiles[0]] } }}
+      />,
+    );
+    expect(tracks()).toEqual([['fr', false]]);
   });
 
   it("names a player by its caption, in the caption's language, while its own text stays in the page's", () => {

@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useParams } from 'react-router-dom';
-import { Button, InlineNotification, SkeletonText } from '@carbon/react';
+import { Button, SkeletonText, Tag } from '@carbon/react';
 import { ArrowRightIcon, ConfigurableLink, ErrorState, navigate } from '@openmrs/esm-framework';
-import { CourseNotFound, ModuleTypeTag } from '../../components';
+import { CourseNotFound, InlineNotification, ModuleTypeTag } from '../../components';
 import { useCourseStructure } from '../../resources/course.resource';
 import { startModule, useEnrollment } from '../../resources/enrollment.resource';
 import {
@@ -13,6 +13,7 @@ import {
   getModuleUrl,
   isNotFoundError,
   isolate,
+  isOptional,
   isRefusal,
 } from '../../utils/helpers';
 import CourseNavigation from './course-navigation.component';
@@ -151,7 +152,16 @@ const CourseContent: React.FC = () => {
           <section className={styles.viewerSection} ref={viewerRef}>
             <header className={styles.courseContext}>
               <ModuleTypeTag moduleType={isLesson ? 'LESSON' : 'EXERCISE'} />
-              <ConfigurableLink to={`${window.spaBase}/training/courses/${courseUuid}`} className={styles.courseLink}>
+              {currentModule && isOptional(courseStructure.modules, currentModule) && (
+                <Tag type="gray" size="sm">
+                  {t('optional', 'Optional')}
+                </Tag>
+              )}
+              <ConfigurableLink
+                to={`${window.spaBase}/training/courses/${courseUuid}`}
+                className={styles.courseLink}
+                dir="auto"
+              >
                 {courseStructure.name}
               </ConfigurableLink>
             </header>
@@ -164,7 +174,7 @@ const CourseContent: React.FC = () => {
               />
             ) : blockingModule ? (
               <div className={styles.locked}>
-                <h1>{currentModule.display}</h1>
+                <h1 dir="auto">{currentModule.display}</h1>
                 <p>
                   {t('moduleLockedExplanation', 'This module opens once you finish {{module}}.', {
                     module: isolate(blockingModule.display),

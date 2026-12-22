@@ -1,18 +1,22 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Select, SelectItem } from '@carbon/react';
-import { useSession } from '@openmrs/esm-framework';
+import { getLocale, useSession } from '@openmrs/esm-framework';
 import { useLanguageName } from '../utils/content-language';
 
 /**
- * The two-letter languages the server allows, without regions, English first. Course texts are keyed by language, and exercise
- * content must have an English text, which is the one blanks are graded against.
+ * The two-letter languages the server allows, without regions, English first and the others by their names in the
+ * user's language. Course texts are keyed by language, and exercise content must have an English text, which is the
+ * one blanks are graded against.
  */
 export function useEditingLanguages() {
   const allowedLocales = useSession()?.allowedLocales ?? [];
+  const languageName = useLanguageName();
+  const collator = new Intl.Collator(getLocale());
   const languages = allowedLocales.map((locale) => locale.split(/[-_]/)[0].toLowerCase());
   // The lesson and exercise schemas take two-letter languages only.
-  return [...new Set(['en', ...languages.filter((language) => /^[a-z]{2}$/.test(language))])];
+  const others = new Set(languages.filter((language) => language !== 'en' && /^[a-z]{2}$/.test(language)));
+  return ['en', ...[...others].sort((a, b) => collator.compare(languageName(a), languageName(b)))];
 }
 
 const languageKey = /^[a-z]{2}$/;

@@ -1,6 +1,7 @@
 @use '@carbon/layout';
 @use '@carbon/type';
 @use '@openmrs/esm-styleguide/src/vars' as *;
+@use '../mixins';
 
 // The course on the left and the button on the right, as in the course header; the button wraps below on phones.
 .course {
@@ -8,6 +9,7 @@
   grid-template-columns: minmax(0, 1fr) max-content;
   align-items: end;
   gap: layout.$spacing-03 layout.$spacing-07;
+  @include mixins.auto-direction-aligned-with-page;
 
   h5 {
     @include type.type-style('heading-03');

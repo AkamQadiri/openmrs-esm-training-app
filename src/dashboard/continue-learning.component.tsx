@@ -6,34 +6,41 @@ import { CourseProgress, SectionCard } from '../components';
 import { useCourseStructure } from '../resources/course.resource';
 import { useEnrollment } from '../resources/enrollment.resource';
 import { type CourseDetail } from '../types';
-import { getModuleUrl, getResumeModule, isolate } from '../utils/helpers';
+import { formatPercentage, getModuleUrl, getResumeModule, isolate } from '../utils/helpers';
 import styles from './continue-learning.scss';
 
 /**
- * The courses in progress: those due first, the one due soonest (or overdue longest) first, then the others, the one
- * the student opened last (or enrolled in last, if they opened none) first.
+ * The courses in progress, without the test enrollments an author makes to try a draft: those due first, the one due
+ * soonest (or overdue longest) first, then the others, the one the student opened last (or enrolled in last, if they
+ * opened none) first. After them come the courses the student completed below the pass mark, the one completed last
+ * first, which a reset lets them take again.
  */
-export function getCoursesInProgress(courseDetails: Array<CourseDetail>) {
+export function getCoursesToContinue(courseDetails: Array<CourseDetail>) {
   const lastActivity = (detail: CourseDetail) => detail.dateLastAccessed ?? detail.dateEnrolled;
-  return courseDetails
+  const realCourses = courseDetails.filter((detail) => !detail.test);
+  const inProgress = realCourses
     .filter((detail) => detail.dateCompleted == null)
     .sort((a, b) => {
       if (a.dateDue != null || b.dateDue != null) {
         return (a.dateDue ?? Infinity) - (b.dateDue ?? Infinity);
       }
       return lastActivity(b) - lastActivity(a);
-    })
-    .map((detail) => detail.courseUuid);
+    });
+  const notPassed = realCourses
+    .filter((detail) => detail.dateCompleted != null && detail.passed === false)
+    .sort((a, b) => b.dateCompleted - a.dateCompleted);
+  return [...inProgress, ...notPassed].map((detail) => detail.courseUuid);
 }
 
 interface ContinueLearningProps {
-  /** The courses in progress, the one to continue first. */
+  /** The courses in progress and those not passed, the one to continue first. */
   courseUuids: Array<string>;
 }
 
 /**
- * The course the student worked on last, with a button back to where they left it. A course with nothing to continue
- * gives way to the next one, and without any course in progress it shows nothing.
+ * The course the student worked on last, with a button back to where they left it, or a course they did not pass, with
+ * how to take it again. A course with nothing to continue gives way to the next one, and without any course it shows
+ * nothing.
  */
 const ContinueLearning: React.FC<ContinueLearningProps> = ({ courseUuids }) => {
   const { t } = useTranslation();
@@ -65,9 +72,40 @@ const ContinueLearning: React.FC<ContinueLearningProps> = ({ courseUuids }) => {
   }
 
   const modules = courseStructure?.modules ?? [];
-  // The analytics may still list a course the student has just completed.
-  if (!enrollment || enrollment.dateCompleted != null || modules.length === 0) {
+  const isNotPassed = enrollment?.dateCompleted != null && enrollment.passed === false;
+  // The analytics may still list a course the student has just completed, or one a supervisor has just reset.
+  if (!enrollment || (enrollment.dateCompleted != null && !isNotPassed) || modules.length === 0) {
     return <ContinueLearning courseUuids={otherCourseUuids} />;
+  }
+
+  if (isNotPassed) {
+    return (
+      <SectionCard title={title} padded>
+        <article className={styles.course}>
+          <h5 dir="auto">{courseStructure.name}</h5>
+          <p>
+            {t('belowPassMark', 'Your score is below the pass mark of {{passMark}}', {
+              passMark: formatPercentage(enrollment.passMark),
+            })}
+          </p>
+          <p>
+            {t(
+              'belowPassMarkHelp',
+              'You get a certificate once you pass. Ask your supervisor to reset the course so that you can take it again.',
+            )}
+          </p>
+          <CourseProgress enrollment={enrollment} className={styles.progress} />
+          <Button
+            className={styles.continueButton}
+            kind="secondary"
+            renderIcon={(props) => <ArrowRightIcon size={16} {...props} />}
+            onClick={() => navigate({ to: `${window.spaBase}/training/courses/${courseUuid}` })}
+          >
+            {t('viewCourse', 'View course')}
+          </Button>
+        </article>
+      </SectionCard>
+    );
   }
 
   const resumeModule = getResumeModule(modules, enrollment, completedModuleUuids, startedModuleUuids);
@@ -75,7 +113,7 @@ const ContinueLearning: React.FC<ContinueLearningProps> = ({ courseUuids }) => {
   return (
     <SectionCard title={title} padded>
       <article className={styles.course}>
-        <h5>{courseStructure.name}</h5>
+        <h5 dir="auto">{courseStructure.name}</h5>
         <p>
           {t('continueWith', 'Continue with {{module}}', {
             module: isolate(resumeModule.display),

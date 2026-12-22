@@ -3,6 +3,7 @@ import classNames from 'classnames';
 import { useTranslation } from 'react-i18next';
 import { BrowserRouter, useLocation } from 'react-router-dom';
 import { ConfigurableLink } from '@openmrs/esm-framework';
+import styles from './side-nav-link.scss';
 
 /** The dashboard's name in routes.json, which is also its path under the home page. */
 const homeDashboardName = 'training';
@@ -15,7 +16,7 @@ const HomeDashboardLink: React.FC = () => {
   return (
     <ConfigurableLink
       to={`${window.spaBase}/home/${homeDashboardName}`}
-      className={classNames('cds--side-nav__link', { 'active-left-nav-link': isActive })}
+      className={classNames('cds--side-nav__link', styles.link, { 'active-left-nav-link': isActive })}
     >
       {t('training', 'Training')}
     </ConfigurableLink>

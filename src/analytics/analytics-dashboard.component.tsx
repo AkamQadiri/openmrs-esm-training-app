@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Tabs, TabList, Tab, TabPanels, TabPanel } from '@carbon/react';
 import { PageHeader } from '@openmrs/esm-framework';
 import { AnalyticsPictogram } from '../components';
-import { type User } from '../types';
+import { type UserWithPerson } from '../types';
 import AssignedTrainingPanel from './assigned-training-panel.component';
 import CourseAnalyticsPanel from './course-analytics-panel.component';
 import UserAnalyticsPanel from './user-analytics-panel.component';
@@ -12,14 +12,14 @@ import styles from './analytics-dashboard.scss';
 const AnalyticsDashboard: React.FC = () => {
   const { t } = useTranslation();
   const [selectedTab, setSelectedTab] = useState(0);
-  const [student, setStudent] = useState<User | null>(null);
+  const [student, setStudent] = useState<UserWithPerson | null>(null);
   // The report loads once opened, as it fetches across every course, and then stays to keep its filters.
   const [hasOpenedReport, setHasOpenedReport] = useState(false);
   if (selectedTab === 2 && !hasOpenedReport) {
     setHasOpenedReport(true);
   }
 
-  const showStudent = (user: User) => {
+  const showStudent = (user: UserWithPerson) => {
     setStudent(user);
     setSelectedTab(1);
   };

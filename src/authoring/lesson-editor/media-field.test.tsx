@@ -1,0 +1,37 @@
+import React from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import MediaField from './media-field.component';
+
+vi.mock('../authoring.resource', () => ({ uploadMedia: vi.fn() }));
+
+function renderField(properties: { uuid?: string; url?: string }) {
+  return render(
+    <MediaField id="block-1" kind="image" properties={properties} onChange={vi.fn()} onUploadingChange={vi.fn()} />,
+  );
+}
+
+const externalWarning = /This file is on another site/;
+
+describe('MediaField', () => {
+  it('warns that a file on another site may be blocked', () => {
+    renderField({ url: 'https://example.org/diagram.png' });
+
+    expect(screen.getByText(externalWarning)).toBeInTheDocument();
+  });
+
+  it('does not warn about a file on this server', () => {
+    renderField({ url: `${window.location.origin}/openmrs/images/diagram.png` });
+
+    expect(screen.queryByText(externalWarning)).not.toBeInTheDocument();
+  });
+
+  it('says when the preview does not load', () => {
+    renderField({ url: 'https://example.org/diagram.png' });
+
+    fireEvent.error(screen.getByRole('presentation'));
+
+    expect(screen.queryByRole('presentation')).not.toBeInTheDocument();
+    expect(screen.getByText('The image could not be loaded')).toBeInTheDocument();
+  });
+});

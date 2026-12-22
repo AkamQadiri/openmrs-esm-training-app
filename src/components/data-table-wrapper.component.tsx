@@ -10,6 +10,7 @@ import {
   TableContainer,
 } from '@carbon/react';
 import { isDesktop, useLayoutType } from '@openmrs/esm-framework';
+import styles from './data-table-wrapper.scss';
 
 interface DataTableWrapperProps {
   /** The table's accessible name. */
@@ -27,7 +28,7 @@ const DataTableWrapper: React.FC<DataTableWrapperProps> = ({ ariaLabel, rows, he
   return (
     <DataTable rows={rows} headers={headers} size={isDesktop(layout) ? 'sm' : 'lg'} useZebraStyles>
       {({ rows, headers, getTableProps, getHeaderProps, getRowProps }) => (
-        <TableContainer>
+        <TableContainer className={styles.tableContainer}>
           <Table {...getTableProps()} aria-label={ariaLabel}>
             {/* A lesson table may have no headers. */}
             {headers.some((header) => header.header) && (

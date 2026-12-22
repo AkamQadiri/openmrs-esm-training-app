@@ -21,12 +21,21 @@ import styles from './module-list.scss';
 interface ModuleListProps {
   courseUuid: string;
   modules: EditableModule[];
+  /**
+   * How many students are enrolled in the course, if the user may know it. An unpublished course keeps the students
+   * enrolled before it was unpublished.
+   */
+  enrollmentCount?: number;
   /** Called after a change is saved, to load the modules again. */
   onChange: () => Promise<unknown>;
 }
 
-/** The lessons and exercises of a course, which this list saves as soon as they are moved, removed or changed. */
-const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }) => {
+/**
+ * The lessons and exercises of a course, which this list saves as soon as they are moved, removed or changed. A change
+ * to what is required in a course that students may be enrolled in is confirmed first, as it changes the progress of
+ * those still working on it. Those who completed the course keep their result.
+ */
+const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, enrollmentCount, onChange }) => {
   const { t } = useTranslation();
   const exerciseTypeLabels = useExerciseTypeLabels();
   const [isBusy, setIsBusy] = useState(false);
@@ -99,6 +108,43 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
       onConfirm: () => run(() => removeModule(courseUuid, module.uuid)),
     });
 
+  const saveRequired = (module: EditableModule, required: boolean) => {
+    setFocusAfterSave({ focus: () => document.getElementById(`required-${module.uuid}`)?.focus() });
+    return run(() => updateModule(courseUuid, module.uuid, { required }));
+  };
+
+  // Whether a module is required decides when students still working on the course complete it, possibly at once.
+  const changeRequired = (module: EditableModule, required: boolean) => {
+    if (enrollmentCount === 0) {
+      saveRequired(module, required);
+      return;
+    }
+    const item = isolate(module.display);
+    showConfirmModal({
+      title: required
+        ? t('makeRequiredQuestion', 'Make {{item}} required?', { item, interpolation: { escapeValue: false } })
+        : t('makeOptionalQuestion', 'Make {{item}} optional?', { item, interpolation: { escapeValue: false } }),
+      explanation:
+        enrollmentCount != null
+          ? t(
+              'requiredChangeExplanationCount',
+              "{{count}} students are enrolled. For those who haven't finished the course, this changes what they must do to complete it, and so their progress. Students who already completed it keep their result and certificate.",
+              {
+                count: enrollmentCount,
+                defaultValue_one:
+                  "{{count}} student is enrolled. If they haven't finished the course, this changes what they must do to complete it, and so their progress. A student who already completed it keeps their result and certificate.",
+              },
+            )
+          : t(
+              'requiredChangeExplanation',
+              "For enrolled students who haven't finished the course, this changes what they must do to complete it, and so their progress. Students who already completed it keep their result and certificate.",
+            ),
+      confirmLabel: required ? t('makeRequired', 'Make required') : t('makeOptional', 'Make optional'),
+      isDanger: false,
+      onConfirm: () => saveRequired(module, required),
+    });
+  };
+
   const withoutEstimate = modules.filter((module) => !hasEstimate(module)).length;
 
   return (
@@ -154,7 +200,7 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, onChange }
                   })}
                   checked={module.required}
                   disabled={isBusy}
-                  onChange={(_, { checked }) => run(() => updateModule(courseUuid, module.uuid, { required: checked }))}
+                  onChange={(_, { checked }) => changeRequired(module, checked)}
                 />
                 <div className={styles.actions}>
                   <IconButton

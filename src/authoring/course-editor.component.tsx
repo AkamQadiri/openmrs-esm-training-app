@@ -40,6 +40,9 @@ const CourseForm: React.FC<CourseFormProps> = ({ course, onSaved }) => {
   const [draft, setDraft] = useState<EditableCourse>(course ?? { names: {} });
   const [isSaving, setIsSaving] = useState(false);
   const setHasUnsavedChanges = useUnsavedChangesPrompt();
+  const { canViewAnalytics } = useTrainingAccess();
+  // Only analysts may list the enrollments of other users.
+  const { count: enrollmentCount } = useCourseEnrollmentCount(course && canViewAnalytics ? course.uuid : null);
   const change = (changes: Partial<EditableCourse>) => {
     setHasUnsavedChanges(true);
     setDraft((current) => ({ ...current, ...changes }));
@@ -98,9 +101,18 @@ const CourseForm: React.FC<CourseFormProps> = ({ course, onSaved }) => {
       isSaving={isSaving}
       draft={draft}
       onSave={handleSave}
-      after={course && <ModuleList courseUuid={course.uuid} modules={course.modules ?? []} onChange={onSaved} />}
+      after={
+        course && (
+          <ModuleList
+            courseUuid={course.uuid}
+            modules={course.modules ?? []}
+            enrollmentCount={enrollmentCount}
+            onChange={onSaved}
+          />
+        )
+      }
     >
-      {course?.published && <PublishedCourseNotice courseUuid={course.uuid} />}
+      {course?.published && <PublishedCourseNotice enrollmentCount={enrollmentCount} />}
       <SectionCard title={t('details', 'Details')} padded>
         <LocalizedTextInput
           id="course-name"
@@ -150,11 +162,8 @@ const CourseForm: React.FC<CourseFormProps> = ({ course, onSaved }) => {
 };
 
 /** Tells that students see changes to a published course at once, and how many of them, for those who may know. */
-const PublishedCourseNotice: React.FC<{ courseUuid: string }> = ({ courseUuid }) => {
+const PublishedCourseNotice: React.FC<{ enrollmentCount: number | undefined }> = ({ enrollmentCount }) => {
   const { t } = useTranslation();
-  const { canViewAnalytics } = useTrainingAccess();
-  // Only analysts may list the enrollments of other users.
-  const { count } = useCourseEnrollmentCount(canViewAnalytics ? courseUuid : null);
 
   return (
     <InlineNotification
@@ -163,12 +172,12 @@ const PublishedCourseNotice: React.FC<{ courseUuid: string }> = ({ courseUuid })
       hideCloseButton
       title={t('courseIsPublished', 'This course is published')}
       subtitle={
-        count != null
+        enrollmentCount != null
           ? t(
               'publishedChangesVisibleToEnrolled',
               'Students see changes to its lessons and exercises right away. {{count}} students are enrolled.',
               {
-                count,
+                count: enrollmentCount,
                 defaultValue_one:
                   'Students see changes to its lessons and exercises right away. {{count}} student is enrolled.',
               },

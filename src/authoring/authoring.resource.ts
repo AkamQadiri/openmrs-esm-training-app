@@ -51,6 +51,9 @@ export interface EditableExercise {
   estimatedMinutes?: number | null;
   /** Whether a student has had an answer graded, which a change to the correct answer does not regrade. Read-only. */
   answered?: boolean;
+  /** Who last regraded the students' answers, and when. Read-only. */
+  regradedBy?: { display: string; person?: { display: string } } | null;
+  dateRegraded?: string | null;
 }
 
 const courseRepresentation =
@@ -74,7 +77,7 @@ export function useEditableLesson(lessonUuid: string | undefined) {
 
 export function useEditableExercise(exerciseUuid: string | undefined) {
   const url = exerciseUuid
-    ? `${restBaseUrl}/training/exercise/${exerciseUuid}?v=custom:(uuid,names,exerciseType,content,validation,feedback,allowRetry,estimatedMinutes,answered)`
+    ? `${restBaseUrl}/training/exercise/${exerciseUuid}?v=custom:(uuid,names,exerciseType,content,validation,feedback,allowRetry,estimatedMinutes,answered,regradedBy:(display,person:(display)),dateRegraded)`
     : null;
   const { data, ...rest } = useOpenmrsSWR<EditableExercise>(url);
   return { exercise: data?.data, ...rest };
@@ -97,8 +100,19 @@ export function saveLesson(lesson: EditableLesson) {
   return save('lesson', lesson);
 }
 
-export function saveExercise({ answered, ...exercise }: EditableExercise) {
+export function saveExercise({ answered, regradedBy, dateRegraded, ...exercise }: EditableExercise) {
   return save('exercise', exercise);
+}
+
+/**
+ * Grades the students' counted answers to the exercise again against its saved answer key, and recalculates their
+ * course scores.
+ */
+export function regradeExercise(exerciseUuid: string) {
+  return openmrsFetch<{ regraded: number; changed: number }>(
+    `${restBaseUrl}/training/exercise/${exerciseUuid}/regrade`,
+    { method: 'POST' },
+  );
 }
 
 /** A lesson or exercise that another course may use too. */

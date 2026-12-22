@@ -4,7 +4,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { showModal, showSnackbar } from '@openmrs/esm-framework';
-import { saveExercise, useEditableCourse, useEditableExercise } from '../authoring.resource';
+import { regradeExercise, saveExercise, useEditableCourse, useEditableExercise } from '../authoring.resource';
 import ExerciseEditor from './exercise-editor.component';
 
 vi.mock('react-router-dom', async (importOriginal) => ({
@@ -14,6 +14,7 @@ vi.mock('react-router-dom', async (importOriginal) => ({
 
 vi.mock('../authoring.resource', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../authoring.resource')>()),
+  regradeExercise: vi.fn(),
   saveExercise: vi.fn(),
   useEditableCourse: vi.fn(),
   useEditableExercise: vi.fn(),
@@ -189,6 +190,126 @@ describe('ExerciseEditor', () => {
     const [, props, onClose] = vi.mocked(showModal).mock.lastCall;
     onClose();
     expect(props).toMatchObject({ title: 'Change the correct answer?' });
+  });
+
+  it('regrades the answers of a saved exercise once confirmed, and says when they were last regraded', async () => {
+    const user = userEvent.setup();
+    const mutateExercise = vi.fn();
+    vi.mocked(regradeExercise).mockResolvedValue({ data: { regraded: 12, changed: 3 } } as never);
+    vi.mocked(useParams).mockReturnValue({ courseUuid: 'c1', exerciseUuid: 'e1' });
+    vi.mocked(useEditableExercise).mockReturnValue({
+      exercise: {
+        uuid: 'e1',
+        names: { en: 'Statement' },
+        exerciseType: 'TRUE_FALSE',
+        content: { statement: { en: 'A concept has a name' } },
+        validation: { correctAnswer: true },
+        answered: true,
+        regradedBy: { display: 'Grace Hopper' },
+        dateRegraded: '2026-12-01T10:00:00.000+0000',
+      },
+      mutate: mutateExercise,
+    } as never);
+    vi.mocked(useEditableCourse).mockReturnValue({ course: { modules: [] }, mutate: vi.fn() } as never);
+    render(
+      <MemoryRouter>
+        <ExerciseEditor />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText('Last regraded by {{user}} on {{date}}')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Regrade answers' }));
+
+    expect(regradeExercise).not.toHaveBeenCalled();
+    const [, props, onClose] = vi.mocked(showModal).mock.lastCall;
+    onClose();
+    expect(props).toMatchObject({ title: 'Regrade answers?' });
+    await (props as { onConfirm: () => Promise<void> }).onConfirm();
+    expect(regradeExercise).toHaveBeenCalledWith('e1');
+    expect(showSnackbar).toHaveBeenCalledWith(expect.objectContaining({ kind: 'success' }));
+    expect(mutateExercise).toHaveBeenCalled();
+  });
+
+  it('offers no regrade for an exercise that is not saved yet', () => {
+    vi.mocked(useParams).mockReturnValue({ courseUuid: 'c1', exerciseUuid: 'new' });
+    vi.mocked(useEditableExercise).mockReturnValue({ exercise: undefined, mutate: vi.fn() } as never);
+    vi.mocked(useEditableCourse).mockReturnValue({ course: { modules: [] }, mutate: vi.fn() } as never);
+    render(
+      <MemoryRouter>
+        <ExerciseEditor />
+      </MemoryRouter>,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Regrade answers' })).not.toBeInTheDocument();
+  });
+
+  it('offers no regrade while the form has unsaved changes, which the regrade would not use', async () => {
+    const user = userEvent.setup();
+    vi.mocked(useParams).mockReturnValue({ courseUuid: 'c1', exerciseUuid: 'e1' });
+    vi.mocked(useEditableExercise).mockReturnValue({
+      exercise: {
+        uuid: 'e1',
+        names: { en: 'Statement' },
+        exerciseType: 'TRUE_FALSE',
+        content: { statement: { en: 'A concept has a name' } },
+        validation: { correctAnswer: true },
+        answered: true,
+      },
+      mutate: vi.fn(),
+    } as never);
+    vi.mocked(useEditableCourse).mockReturnValue({ course: { modules: [] }, mutate: vi.fn() } as never);
+    render(
+      <MemoryRouter>
+        <ExerciseEditor />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Regrade answers' })).toBeEnabled();
+    await user.click(screen.getByRole('radio', { name: 'False' }));
+
+    const regrade = screen.getByRole('button', { name: 'Regrade answers' });
+    expect(regrade).toBeDisabled();
+    expect(regrade).toHaveAccessibleDescription('Save your changes to regrade the answers against them.');
+  });
+
+  it('offers to regrade the answers from the snackbar of a save that changed the correct answer', async () => {
+    const user = userEvent.setup();
+    vi.mocked(saveExercise).mockResolvedValue({ data: { uuid: 'e1' } } as never);
+    vi.mocked(regradeExercise).mockResolvedValue({ data: { regraded: 3, changed: 1 } } as never);
+    vi.mocked(useParams).mockReturnValue({ courseUuid: 'c1', exerciseUuid: 'e1' });
+    vi.mocked(useEditableExercise).mockReturnValue({
+      exercise: {
+        uuid: 'e1',
+        names: { en: 'Statement' },
+        exerciseType: 'TRUE_FALSE',
+        content: { statement: { en: 'A concept has a name' } },
+        validation: { correctAnswer: true },
+        answered: true,
+      },
+      mutate: vi.fn(),
+    } as never);
+    vi.mocked(useEditableCourse).mockReturnValue({ course: { modules: [] }, mutate: vi.fn() } as never);
+    render(
+      <MemoryRouter>
+        <ExerciseEditor />
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByRole('radio', { name: 'False' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    const [, saveConfirm, closeSaveConfirm] = vi.mocked(showModal).mock.lastCall;
+    closeSaveConfirm();
+    await (saveConfirm as { onConfirm: () => Promise<void> }).onConfirm();
+
+    const saved = vi.mocked(showSnackbar).mock.lastCall[0];
+    expect(saved).toMatchObject({ title: 'Exercise saved', actionButtonLabel: 'Regrade answers' });
+    saved.onActionButtonClick();
+    expect(regradeExercise).not.toHaveBeenCalled();
+    const [, regradeConfirm, closeRegradeConfirm] = vi.mocked(showModal).mock.lastCall;
+    closeRegradeConfirm();
+    expect(regradeConfirm).toMatchObject({ title: 'Regrade answers?' });
+    await (regradeConfirm as { onConfirm: () => Promise<void> }).onConfirm();
+    expect(regradeExercise).toHaveBeenCalledWith('e1');
   });
 
   it('marks the empty items of an ordering exercise instead of sending them', async () => {

@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import classNames from 'classnames';
 import { useParams } from 'react-router-dom';
+import { type TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { Checkbox, NumberInput, Select, SelectItem } from '@carbon/react';
+import { Button, Checkbox, NumberInput, Select, SelectItem } from '@carbon/react';
 import { ErrorState, getLocale, navigate, showSnackbar } from '@openmrs/esm-framework';
 import { InlineLoading, InlineNotification, SectionCard } from '../../components';
 import { ExercisePreview } from '../../courses/course-content/exercises/exercise-viewer.component';
@@ -15,13 +17,14 @@ import {
 import { showConfirmModal } from '../../utils/confirm';
 import { useLanguageName } from '../../utils/content-language';
 import { useExerciseTypeLabels } from '../../utils/exercise-types';
-import { formatList, getErrorMessage, getLocalizedText } from '../../utils/helpers';
+import { formatList, formatLongDate, getErrorMessage, getLocalizedText, isolate } from '../../utils/helpers';
 import { useUnsavedChangesPrompt } from '../../utils/unsaved-changes';
 import {
   addModule,
   type EditableExercise,
   type EditableModule,
   nextSortWeight,
+  regradeExercise,
   saveExercise,
   useEditableCourse,
   useEditableExercise,
@@ -95,12 +98,16 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
     [exerciseType, content, validation, exercise],
   );
   const [isSaving, setIsSaving] = useState(false);
+  const [isRegrading, setIsRegrading] = useState(false);
+  // A regrade uses the saved answer key, which unsaved edits in the form may differ from.
+  const [hasChanges, setHasChanges] = useState(false);
   const [blockedSaves, setBlockedSaves] = useState(0);
   const unpassableNotice = useRef<HTMLDivElement>(null);
   const moduleAdded = useRef(false);
   const setHasUnsavedChanges = useUnsavedChangesPrompt();
   const change = (changes: Partial<EditableExercise>) => {
     setHasUnsavedChanges(true);
+    setHasChanges(true);
     setDraft((current) => ({ ...current, ...changes }));
   };
   const changeAnswer = (content: unknown, validation: unknown) =>
@@ -172,7 +179,7 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
         title: t('changeCorrectAnswerQuestion', 'Change the correct answer?'),
         explanation: t(
           'changeCorrectAnswerExplanation',
-          'Students have already answered this exercise. Their answers keep the grades they got, and only new answers are graded against the changed answer.',
+          'Students have already answered this exercise. Their answers keep the grades they got until you use Regrade answers, and new answers are graded against the changed answer.',
         ),
         confirmLabel: t('save', 'Save'),
         isDanger: false,
@@ -200,7 +207,19 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
       }
       await onSaved();
       setHasUnsavedChanges(false);
-      showSnackbar({ kind: 'success', isLowContrast: true, title: t('exerciseSaved', 'Exercise saved') });
+      // Students' answers keep their grades from the old answer key, which the author can regrade from here.
+      const canRegrade = exercise?.answered && getGradingKey(draft) !== initialGradingKey.current;
+      showSnackbar({
+        kind: 'success',
+        isLowContrast: true,
+        title: t('exerciseSaved', 'Exercise saved'),
+        ...(canRegrade && {
+          subtitle: t('regradeAfterSave', 'Answers given before keep their grades until you regrade them.'),
+          actionButtonLabel: t('regradeAnswers', 'Regrade answers'),
+          onActionButtonClick: () => confirmRegrade(t, () => regradeAnswers(t, data.uuid)),
+          autoClose: false,
+        }),
+      });
       navigate({ to: `${window.spaBase}/training/courses/${courseUuid}/edit` });
     } catch (error) {
       showSnackbar({
@@ -209,6 +228,17 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
         subtitle: getErrorMessage(t, error),
       });
       setIsSaving(false);
+    }
+  };
+
+  const regrade = async () => {
+    setIsRegrading(true);
+    try {
+      if (await regradeAnswers(t, exercise.uuid)) {
+        await onSaved();
+      }
+    } finally {
+      setIsRegrading(false);
     }
   };
 
@@ -285,7 +315,38 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
           />
         </div>
       </SectionCard>
-      <SectionCard title={t('questionAndAnswer', 'Question and answer')} padded>
+      <SectionCard
+        title={t('questionAndAnswer', 'Question and answer')}
+        padded
+        headerAction={
+          exercise && (
+            <Button
+              kind="ghost"
+              size="sm"
+              onClick={() => confirmRegrade(t, regrade)}
+              disabled={isRegrading || hasChanges}
+              aria-describedby={hasChanges ? 'regrade-reason' : undefined}
+            >
+              {t('regradeAnswers', 'Regrade answers')}
+            </Button>
+          )
+        }
+      >
+        {/* Hidden rather than left out until the form changes, so that the fields below do not move. */}
+        {exercise && (
+          <p id="regrade-reason" className={classNames(styles.note, { [styles.hidden]: !hasChanges })}>
+            {t('saveBeforeRegrading', 'Save your changes to regrade the answers against them.')}
+          </p>
+        )}
+        {exercise?.dateRegraded && (
+          <p className={styles.note}>
+            {t('lastRegraded', 'Last regraded by {{user}} on {{date}}', {
+              user: isolate(exercise.regradedBy?.person?.display ?? exercise.regradedBy?.display ?? ''),
+              date: formatLongDate(exercise.dateRegraded),
+              interpolation: { escapeValue: false },
+            })}
+          </p>
+        )}
         {unpassableReason && (
           <div ref={unpassableNotice}>
             <InlineNotification
@@ -329,6 +390,50 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
 };
 
 export default ExerciseEditor;
+
+/** Asks the author to confirm a regrade, which can lower grades. */
+function confirmRegrade(t: TFunction, regrade: () => Promise<unknown>) {
+  showConfirmModal({
+    title: t('regradeAnswersQuestion', 'Regrade answers?'),
+    explanation: t(
+      'regradeAnswersExplanation',
+      "Each student's answer that counts toward their score is graded again against the saved answer key, and their course scores are recalculated. Grades can go up or down.",
+    ),
+    confirmLabel: t('regradeAnswers', 'Regrade answers'),
+    isDanger: false,
+    onConfirm: regrade,
+  });
+}
+
+/**
+ * Regrades the students' answers to the exercise and says how many grades changed, or why it failed. Runs on its own,
+ * since it can be started from the snackbar of a save, after the editor has closed.
+ */
+async function regradeAnswers(t: TFunction, exerciseUuid: string) {
+  try {
+    const { data } = await regradeExercise(exerciseUuid);
+    showSnackbar({
+      kind: 'success',
+      isLowContrast: true,
+      title: t('answersRegraded', '{{count}} answers regraded', {
+        count: data.regraded,
+        defaultValue_one: '{{count}} answer regraded',
+      }),
+      subtitle: t('gradesChanged', '{{count}} grades changed', {
+        count: data.changed,
+        defaultValue_one: '{{count}} grade changed',
+      }),
+    });
+    return true;
+  } catch (error) {
+    showSnackbar({
+      kind: 'error',
+      title: t('answersNotRegraded', 'The answers could not be regraded'),
+      subtitle: getErrorMessage(t, error),
+    });
+    return false;
+  }
+}
 
 /** The answer key as it is saved: a fill-in-blank exercise keeps the answers only of the blanks in its text. */
 function getSavedValidation(exercise: EditableExercise) {

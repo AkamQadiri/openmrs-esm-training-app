@@ -1,5 +1,6 @@
 @use '@carbon/layout';
 @use '@carbon/type';
+@use '@openmrs/esm-styleguide/src/vars' as *;
 @use '../mixins';
 
 .page {
@@ -77,4 +78,15 @@
   > * {
     flex: 1 1 12rem;
   }
+}
+
+// A remark about the section above the fields, such as when its answers were last regraded.
+.note {
+  @include type.type-style('helper-text-01');
+  color: $text-02;
+}
+
+// Keeps its space while hidden, so that what follows does not move when it shows.
+.hidden {
+  visibility: hidden;
 }

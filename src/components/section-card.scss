@@ -1,20 +1,48 @@
 @use '@carbon/layout';
+@use '@carbon/type';
 @use '@openmrs/esm-styleguide/src/vars' as *;
 
 .card {
   background-color: $ui-02;
   border: 1px solid $ui-03;
+}
+
+// As the framework's CardHeader looks.
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-block-size: layout.$spacing-09;
+  padding-block: layout.$spacing-04;
+  padding-inline: layout.$spacing-05 0;
+  background-color: $ui-background;
 
   // A long title, such as a file name or a long translation, wraps instead of pushing the header action out.
-  > :first-child {
-    h4 {
-      min-width: 0;
-      overflow-wrap: anywhere;
-    }
+  > :not(.title) {
+    flex-shrink: 0;
+  }
+}
 
-    > :not(h4) {
-      flex-shrink: 0;
-    }
+.title {
+  @include type.type-style('heading-compact-02');
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: $text-02;
+
+  &::after {
+    content: '';
+    display: block;
+    width: layout.$spacing-07;
+    padding-top: 0.188rem;
+    border-bottom: 0.375rem solid var(--brand-03);
+  }
+}
+
+.tablet {
+  min-block-size: 4.5rem;
+
+  .title {
+    @include type.type-style('heading-03');
   }
 }
 
@@ -25,7 +53,7 @@
   padding: 0 layout.$spacing-05 layout.$spacing-05;
 
   // The header spans the card, and its negative bottom margin takes back the gap below it.
-  > :first-child {
+  > .header {
     margin: 0 calc(-1 * #{layout.$spacing-05}) calc(-1 * #{layout.$spacing-05});
   }
 }

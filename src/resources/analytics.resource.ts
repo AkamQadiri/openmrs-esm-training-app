@@ -20,11 +20,11 @@ export function useCourseAnalytics(courseUuid: string) {
 
 const courseStudentRepresentation =
   'custom:(uuid,user:(uuid,display,person:(display)),progressPercentage,dateEnrolled,dateLastAccessed,dateCompleted,' +
-  'assigned,dateDue,score,passed)';
+  'assigned,dateDue,overdue,score,passed)';
 
 /**
- * Returns a function that reloads a course's analytics and students, which other tabs of the analytics page may be
- * showing. It goes through the framework's SWR cache rather than SWR's default one, and the students' paged keys are full URLs.
+ * Returns a function that reloads a course's analytics and students, and the report of assigned training, which other
+ * tabs of the analytics page may be showing. It goes through the framework's SWR cache rather than SWR's default one, and the students' paged keys are full URLs.
  */
 export function useRevalidateCourseAnalytics() {
   const { mutate } = useSWRConfig();
@@ -34,7 +34,9 @@ export function useRevalidateCourseAnalytics() {
         (key) =>
           typeof key === 'string' &&
           (key.endsWith(`${restBaseUrl}/training/analytics/course/${courseUuid}`) ||
-            (key.includes(`${restBaseUrl}/training/enrollment?`) && key.includes(`course=${courseUuid}`))),
+            key.includes(`${restBaseUrl}/training/analytics/assigned?`) ||
+            (key.includes(`${restBaseUrl}/training/enrollment?`) &&
+              (key.includes(`course=${courseUuid}`) || key.includes('assigned=true')))),
       ),
     [mutate],
   );
@@ -73,26 +75,46 @@ export interface AssignedEnrollmentFilter {
   status?: EnrollmentStatus;
   /** Keeps the students who have each of its words in their username or name. */
   query?: string;
+  /** Keeps the courses completed on or after the day, such as "2026-12-01". */
+  completedFrom?: string;
+  /** Keeps the courses completed on or before the day. */
+  completedTo?: string;
 }
 
 const assignedEnrollmentRepresentation =
   'custom:(uuid,user:(uuid,display,person:(display)),course:(uuid,display),progressPercentage,dateEnrolled,' +
-  'dateLastAccessed,lastAccessedModule:(uuid),dateCompleted,assigned,dateDue,score,passed)';
+  'dateLastAccessed,lastAccessedModule:(uuid),dateCompleted,assigned,dateDue,overdue,score,passed)';
 
-function assignedEnrollmentParams({ courseUuid, roleUuid, status, query }: AssignedEnrollmentFilter) {
-  const params = new URLSearchParams({ assigned: 'true', v: assignedEnrollmentRepresentation });
-  Object.entries({ course: courseUuid, role: roleUuid, status, q: query?.trim() }).forEach(([name, value]) => {
-    if (value) {
-      params.append(name, value);
-    }
-  });
+function assignedEnrollmentParams({
+  courseUuid,
+  roleUuid,
+  status,
+  query,
+  completedFrom,
+  completedTo,
+}: AssignedEnrollmentFilter) {
+  const params = new URLSearchParams();
+  Object.entries({ course: courseUuid, role: roleUuid, status, q: query?.trim(), completedFrom, completedTo }).forEach(
+    ([name, value]) => {
+      if (value) {
+        params.append(name, value);
+      }
+    },
+  );
+  return params;
+}
+
+function assignedEnrollmentSearch(filter: AssignedEnrollmentFilter) {
+  const params = assignedEnrollmentParams(filter);
+  params.set('assigned', 'true');
+  params.set('v', assignedEnrollmentRepresentation);
   return params;
 }
 
 /** Fetches a page of the open courses' assigned enrollments, those due first and the one due soonest first. */
 export function useAssignedEnrollments(filter: AssignedEnrollmentFilter, pageSize: number) {
   const { data, ...rest } = useOpenmrsPagination<AssignedEnrollment>(
-    `${restBaseUrl}/training/enrollment?${assignedEnrollmentParams(filter)}`,
+    `${restBaseUrl}/training/enrollment?${assignedEnrollmentSearch(filter)}`,
     pageSize,
     { swrConfig: { keepPreviousData: true } },
   );
@@ -101,7 +123,17 @@ export function useAssignedEnrollments(filter: AssignedEnrollmentFilter, pageSiz
 
 /** Fetches every assigned enrollment that the filter keeps, for an export. */
 export function fetchAllAssignedEnrollments(filter: AssignedEnrollmentFilter): Promise<Array<AssignedEnrollment>> {
-  return fetchAllEnrollments<AssignedEnrollment>(assignedEnrollmentParams(filter));
+  return fetchAllEnrollments<AssignedEnrollment>(assignedEnrollmentSearch(filter));
+}
+
+/** Counts the assigned enrollments that the filter keeps in each status, whatever status it names. */
+export function useAssignedEnrollmentCounts(filter: AssignedEnrollmentFilter) {
+  const params = assignedEnrollmentParams({ ...filter, status: undefined });
+  const { data, ...rest } = useOpenmrsSWR<Record<EnrollmentStatus, number>>(
+    `${restBaseUrl}/training/analytics/assigned?${params}`,
+    { swrConfig: { keepPreviousData: true } },
+  );
+  return { counts: data?.data, ...rest };
 }
 
 /**

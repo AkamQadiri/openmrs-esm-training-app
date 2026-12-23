@@ -4,7 +4,7 @@ import { FileUploaderButton, TextInput } from '@carbon/react';
 import { showSnackbar } from '@openmrs/esm-framework';
 import { InlineLoading } from '../../components';
 import FileBlock from '../../courses/course-content/lessons/file-block.component';
-import { getMediaUrl, getUploadErrorMessage, isExternalUrl } from '../../utils/helpers';
+import { getMediaUrl, getUploadErrorMessage, isExternalUrl, isWebAddress } from '../../utils/helpers';
 import { uploadMedia } from '../authoring.resource';
 import styles from './lesson-editor.scss';
 
@@ -42,6 +42,11 @@ function MediaField<P extends { uuid?: string; url?: string }>({
   const [isUploading, setIsUploading] = useState(false);
   const { uuid, url, ...texts } = properties;
   const src = getMediaUrl(properties);
+  // Saving refuses any other link, so the author learns why while typing it.
+  const linkError =
+    !uuid && url && !isWebAddress(url)
+      ? t('linkMustBeWebAddress', 'A link starts with http:// or https://.')
+      : undefined;
 
   const handleUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -95,11 +100,13 @@ function MediaField<P extends { uuid?: string; url?: string }>({
               "Students see it only if the server's Content Security Policy allows its site. The reference application allows only its own.",
             )}
             type="url"
+            // A web address reads left to right, also in a right-to-left language.
+            dir="ltr"
             placeholder="https://"
             value={uuid ? '' : (url ?? '')}
-            invalid={Boolean(invalidText)}
-            invalidText={invalidText}
-            warn={!uuid && Boolean(url) && isExternalUrl(url)}
+            invalid={Boolean(linkError ?? invalidText)}
+            invalidText={linkError ?? invalidText}
+            warn={!linkError && !uuid && Boolean(url) && isExternalUrl(url)}
             warnText={t(
               'externalFileWarning',
               'This file is on another site, so the Content Security Policy may keep students from seeing it. Upload the file instead if you can.',

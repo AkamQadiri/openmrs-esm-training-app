@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import classNames from 'classnames';
@@ -28,6 +28,7 @@ import {
   hasPartialEstimate,
   isNotFoundError,
   isOptional,
+  isTryOutOfPublishedCourse,
 } from '../../utils/helpers';
 import { showConfirmModal } from '../../utils/confirm';
 import { useTrainingAccess } from '../../utils/training-access';
@@ -61,6 +62,14 @@ const CourseOverview: React.FC = () => {
   const error = courseError ?? enrollmentError;
   const exerciseTypeLabels = useExerciseTypeLabels();
   const { canManageCourses } = useTrainingAccess();
+  // Enrolling replaces the button that had the focus, which then goes to the button that starts the course.
+  const hasJustEnrolled = useRef(false);
+  const focusAfterEnrolling = (button: HTMLButtonElement | null) => {
+    if (button && hasJustEnrolled.current) {
+      hasJustEnrolled.current = false;
+      button.focus();
+    }
+  };
 
   if (isLoadingCourse || isLoadingEnrollment) {
     return (
@@ -177,20 +186,33 @@ const CourseOverview: React.FC = () => {
         {scoringNote && <p className={styles.scoringNote}>{scoringNote}</p>}
         <div className={styles.headerAction}>
           <CourseProgress enrollment={enrollment} />
-          {enrollment ? (
-            <Button kind="primary" onClick={handleContinueCourse} disabled={modules.length === 0}>
+          {enrollment && !isTryOutOfPublishedCourse(courseStructure, enrollment) ? (
+            <Button
+              ref={focusAfterEnrolling}
+              kind="primary"
+              onClick={handleContinueCourse}
+              disabled={modules.length === 0}
+            >
               {getCourseActionLabel(t, enrollment)}
             </Button>
           ) : (
-            // A retired course cannot be enrolled in. Managers try out an unpublished one in a test enrollment.
+            // A retired course cannot be enrolled in. Managers try out an unpublished one in a test enrollment, and
+            // enroll in it for real once it is published.
             !courseStructure.retired &&
             (courseStructure.published || canManageCourses) && (
-              <EnrollButton courseUuid={courseUuid} test={!courseStructure.published} onEnroll={mutateEnrollment} />
+              <EnrollButton
+                courseUuid={courseUuid}
+                test={!courseStructure.published}
+                onEnroll={() => {
+                  hasJustEnrolled.current = true;
+                  mutateEnrollment();
+                }}
+              />
             )
           )}
           {/* Resetting needs the privilege that made the test enrollment, which the user may have lost since, and is
               offered once there is progress to clear. */}
-          {enrollment?.test && canManageCourses && startedModuleUuids.size > 0 && (
+          {enrollment?.test && !courseStructure.published && canManageCourses && startedModuleUuids.size > 0 && (
             <Button kind="ghost" onClick={handleStartOver}>
               {t('startOver', 'Start over')}
             </Button>

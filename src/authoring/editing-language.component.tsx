@@ -23,10 +23,20 @@ const languageKey = /^[a-z]{2}$/;
 
 /**
  * Counts the texts in the draft that have English but not the language. A text is an object keyed by language only,
- * as course, lesson and exercise texts are.
+ * as course, lesson and exercise texts are. The texts that students find or type rather than read are left out, as the
+ * server leaves them out of a course's languages: the names of a dictionary's concepts, which the dictionary may have in
+ * a few languages only, and the IDs of form questions.
  */
 export function countUntranslated(draft: unknown, language: string): number {
-  if (!draft || typeof draft !== 'object') {
+  return countIn(draft, language);
+}
+
+/**
+ * @param field the name of the field that holds the value, or of the array that holds it
+ * @param parentField the name of the field that holds that field's object
+ */
+function countIn(draft: unknown, language: string, field?: string, parentField?: string): number {
+  if (!draft || typeof draft !== 'object' || isTypedByStudents(field, parentField)) {
     return 0;
   }
   const entries = Object.entries(draft);
@@ -37,7 +47,16 @@ export function countUntranslated(draft: unknown, language: string): number {
   if (isText) {
     return draft['en']?.trim() && !draft[language]?.trim() ? 1 : 0;
   }
-  return entries.reduce((count, [, value]) => count + countUntranslated(value, language), 0);
+  return entries.reduce(
+    (count, [key, value]) =>
+      count +
+      (Array.isArray(draft) ? countIn(value, language, field, parentField) : countIn(value, language, key, field)),
+    0,
+  );
+}
+
+function isTypedByStudents(field: string | undefined, parentField: string | undefined) {
+  return field === 'conceptName' || field === 'id' || (field === 'name' && parentField === 'concept');
 }
 
 interface LanguageSwitcherProps {

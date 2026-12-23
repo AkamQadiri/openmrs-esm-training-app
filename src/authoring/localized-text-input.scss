@@ -10,3 +10,10 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+// Carbon makes room for the warning or error icon at the end of the field as the page reads, which is the start of a
+// field written the other way.
+.iconOnEitherSide :global(.cds--text-input),
+.iconOnEitherSide :global(.cds--text-area) {
+  padding-inline: layout.$spacing-08;
+}

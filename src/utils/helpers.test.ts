@@ -1,8 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { formatDuration, getLocale } from '@openmrs/esm-framework';
 import { type TFunction } from 'i18next';
 import { type AssignedEnrollment, type CourseModule } from '../types';
 import {
+  getMediaUrl,
+  toDateString,
+  canOpenModule,
   countsTowardScore,
   formatFileSize,
   formatList,
@@ -19,6 +22,7 @@ import {
   isExternalUrl,
   isOptional,
   isValidUUID,
+  isWebAddress,
   toSearchText,
   settleWithLimit,
 } from './helpers';
@@ -125,6 +129,22 @@ describe('getUploadErrorMessage', () => {
   });
 });
 
+describe('canOpenModule', () => {
+  it('opens a module after optional ones once the required lesson the student started before them', () => {
+    const modules = [
+      { uuid: 'lesson', moduleType: 'LESSON', required: true },
+      { uuid: 'optional', moduleType: 'LESSON', required: false },
+      { uuid: 'exercise', moduleType: 'EXERCISE', required: true },
+      { uuid: 'last', moduleType: 'LESSON', required: true },
+    ] as Array<CourseModule>;
+
+    expect(canOpenModule(modules, 2, new Set(), new Set(['lesson']))).toBe(true);
+    expect(canOpenModule(modules, 2, new Set(), new Set())).toBe(false);
+    // An exercise the student started is done only once answered.
+    expect(canOpenModule(modules, 3, new Set(['lesson']), new Set(['exercise']))).toBe(false);
+  });
+});
+
 describe('getResumeModule', () => {
   const modules = [
     { uuid: 'm0', moduleType: 'EXERCISE', required: true },
@@ -173,14 +193,21 @@ describe('getResumeModule', () => {
   });
 
   it('does not resume past a re-read module at a module that is still locked', () => {
-    // The started lesson before the re-read exercise completes only when the student leaves it.
+    // The exercise before the re-read one is open until the student answers it.
+    const completed = new Set(['m1']);
+    expect(getResumeModule(modules, { lastAccessedModule: { uuid: 'm1' } }, completed, new Set(['m0', 'm1']))).toBe(
+      modules[0],
+    );
+  });
+
+  it('resumes past a re-read module after a lesson the student started, as opening a later module completes it', () => {
     const lessonFirst = [
       { uuid: 'l0', moduleType: 'LESSON', required: true },
       ...modules.slice(1),
     ] as Array<CourseModule>;
     const completed = new Set(['m1']);
     expect(getResumeModule(lessonFirst, { lastAccessedModule: { uuid: 'm1' } }, completed, new Set(['l0', 'm1']))).toBe(
-      lessonFirst[0],
+      lessonFirst[2],
     );
   });
 
@@ -226,6 +253,15 @@ describe('formatPercentage', () => {
     expect(formatPercentage(66.666)).toBe('66.7%');
     vi.mocked(getLocale).mockReturnValueOnce('fr');
     expect(formatPercentage(99.5)).toBe('99,5\u00a0%');
+  });
+
+  it('does not round a share above none or below all to 0% or 100%', () => {
+    expect(formatPercentage((1 / 3885) * 100)).toBe('0.026%');
+    expect(formatPercentage((3884 / 3885) * 100)).toBe('99.974%');
+    expect(formatPercentage((1 / 2000000) * 100)).toBe('0.001%');
+    expect(formatPercentage((199999 / 200000) * 100)).toBe('99.999%');
+    expect(formatPercentage(0)).toBe('0%');
+    expect(formatPercentage(100)).toBe('100%');
   });
 });
 
@@ -287,6 +323,25 @@ describe('isExternalUrl', () => {
   });
 });
 
+describe('toDateString', () => {
+  it('writes the year in four digits, as the server reads it', () => {
+    expect(toDateString(new Date(2026, 11, 31))).toBe('2026-12-31');
+    const twoDigitYear = new Date(2026, 0, 1);
+    twoDigitYear.setFullYear(99);
+    expect(toDateString(twoDigitYear)).toBe('0099-01-01');
+  });
+});
+
+describe('getMediaUrl', () => {
+  it('links an uploaded file or a web address, and nothing that could run script', () => {
+    expect(getMediaUrl({ uuid: 'm1' })).toMatch(/\/training\/media\/m1$/);
+    expect(getMediaUrl({ url: 'HTTPS://example.org/a.png' })).toBe('HTTPS://example.org/a.png');
+    expect(getMediaUrl({ url: 'JaVaScRiPt:alert(1)' })).toBeUndefined();
+    expect(getMediaUrl({ url: 'https://example.org/a b.png' })).toBeUndefined();
+    expect(getMediaUrl({ url: 'https://' })).toBeUndefined();
+  });
+});
+
 describe('hasPartialEstimate', () => {
   it('tells whether a module has no estimate', () => {
     expect(hasPartialEstimate([{ lesson: { estimatedMinutes: 5 } }, { exercise: { estimatedMinutes: 2 } }])).toBe(
@@ -304,6 +359,13 @@ describe('getEnrollmentStatus', () => {
     expect(getEnrollmentStatus({ ...completed, passed: false })).toBe('NOT_PASSED');
     expect(getEnrollmentStatus({ ...completed, passed: true })).toBe('COMPLETED');
     expect(getEnrollmentStatus({ ...completed, passed: null })).toBe('COMPLETED');
+  });
+
+  it('takes overdue from the server, which tells it by the day in its time zone', () => {
+    const open = { lastAccessedModule: { uuid: 'm1' }, dateDue: '2026-12-30' } as AssignedEnrollment;
+
+    expect(getEnrollmentStatus({ ...open, overdue: false })).toBe('IN_PROGRESS');
+    expect(getEnrollmentStatus({ ...open, overdue: true })).toBe('OVERDUE');
   });
 });
 
@@ -333,5 +395,21 @@ describe('settleWithLimit', () => {
     expect(results[0]).toEqual({ status: 'fulfilled', value: 0 });
     expect(results[11]).toEqual({ status: 'fulfilled', value: 110 });
     expect(results[5]).toEqual({ status: 'rejected', reason: new Error('Item 5 failed') });
+  });
+});
+
+describe('isWebAddress', () => {
+  it('takes only the http and https addresses that the server takes', () => {
+    expect(isWebAddress('https://example.org/a_b-c.png?size=2&x=%20#top')).toBe(true);
+    expect(isWebAddress('javascript:alert(1)')).toBe(false);
+    for (const refused of [
+      'https://e.org/صورة.png',
+      'https://e.org/a|b',
+      'https://e.org/{x}',
+      'https://e.org/100%',
+      'https://e.org/a b',
+    ]) {
+      expect(isWebAddress(refused)).toBe(false);
+    }
   });
 });

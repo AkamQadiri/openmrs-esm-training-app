@@ -2,13 +2,14 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Tag } from '@carbon/react';
 import { formatDate } from '@openmrs/esm-framework';
-import { toDate } from '../utils/helpers';
+import { parseDueDate } from '../utils/helpers';
 
 interface EnrollmentTagsProps {
   /** An enrollment, or a course detail from the analytics, whose dates are epoch milliseconds. */
   enrollment: {
     assigned?: boolean;
-    dateDue?: string | number;
+    dateDue?: string;
+    overdue?: boolean;
     dateCompleted?: string | number;
     test?: boolean;
     passed?: boolean | null;
@@ -21,7 +22,7 @@ interface EnrollmentTagsProps {
  */
 const EnrollmentTags: React.FC<EnrollmentTagsProps> = ({ enrollment }) => {
   const { t } = useTranslation();
-  const { assigned, dateDue, dateCompleted, test, passed } = enrollment;
+  const { assigned, dateDue, overdue, dateCompleted, test, passed } = enrollment;
 
   return (
     <>
@@ -30,7 +31,7 @@ const EnrollmentTags: React.FC<EnrollmentTagsProps> = ({ enrollment }) => {
           {t('testEnrollment', 'Test enrollment')}
         </Tag>
       )}
-      {assigned && dateCompleted == null && <AssignmentTag dateDue={dateDue} />}
+      {assigned && dateCompleted == null && <AssignmentTag dateDue={dateDue} overdue={overdue} />}
       {passed === false && (
         <Tag type="red" size="sm">
           {t('notPassed', 'Not passed')}
@@ -41,7 +42,7 @@ const EnrollmentTags: React.FC<EnrollmentTagsProps> = ({ enrollment }) => {
 };
 
 /** Says that an open assignment is overdue or when it is due, or only that it is assigned when it has no due date. */
-const AssignmentTag: React.FC<{ dateDue?: string | number }> = ({ dateDue }) => {
+const AssignmentTag: React.FC<{ dateDue?: string; overdue?: boolean }> = ({ dateDue, overdue }) => {
   const { t } = useTranslation();
   if (dateDue == null) {
     return (
@@ -52,11 +53,12 @@ const AssignmentTag: React.FC<{ dateDue?: string | number }> = ({ dateDue }) => 
   }
 
   // Not "Due Today", which reads wrong.
+  const due = parseDueDate(dateDue);
   const options = {
-    date: formatDate(toDate(dateDue), { time: false, noToday: true }),
+    date: formatDate(due, { time: false, noToday: true }),
     interpolation: { escapeValue: false },
   };
-  return toDate(dateDue).getTime() < Date.now() ? (
+  return overdue ? (
     <Tag type="red" size="sm">
       {t('overdueSince', 'Overdue since {{date}}', options)}
     </Tag>

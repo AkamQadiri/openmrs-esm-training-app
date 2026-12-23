@@ -1,18 +1,23 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ComboBox, DataTableSkeleton, Layer, Search, Select, SelectItem, Tag } from '@carbon/react';
-import { DownloadIcon, showSnackbar, useDebounce } from '@openmrs/esm-framework';
+import { DownloadIcon, OpenmrsDatePicker, showSnackbar, useDebounce } from '@openmrs/esm-framework';
 import {
   CourseProgress,
   DataTableWrapper,
   InlineNotification,
   pageSizes,
+  ResultCount,
   SectionCard,
+  StatisticsGrid,
+  StatisticTile,
   TablePagination,
+  useReportResultCount,
 } from '../components';
 import {
   type AssignedEnrollmentFilter,
   fetchAllAssignedEnrollments,
+  useAssignedEnrollmentCounts,
   useAssignedEnrollments,
 } from '../resources/analytics.resource';
 import { useAllCourses } from '../resources/course.resource';
@@ -22,9 +27,11 @@ import { downloadCSV, toCSVDate, toCSVFileName } from '../utils/csv';
 import {
   formatOptionalDate,
   formatPassed,
+  formatPercentage,
   formatScore,
   getEnrollmentStatus,
   getErrorMessage,
+  toDateString,
   translateListBox,
 } from '../utils/helpers';
 import StudentLink from './student-link.component';
@@ -68,14 +75,19 @@ const AssignedTrainingPanel: React.FC<AssignedTrainingPanelProps> = ({ onSelectS
   const [course, setCourse] = useState<Course | null>(null);
   const [role, setRole] = useState<{ uuid: string; display: string } | null>(null);
   const [status, setStatus] = useState<EnrollmentStatus | ''>('');
+  const [completedFrom, setCompletedFrom] = useState<Date | null>(null);
+  const [completedTo, setCompletedTo] = useState<Date | null>(null);
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebounce(query);
   const [pageSize, setPageSize] = useState(pageSizes[0]);
+  const [resultCount, setResultCount] = useState<number | null>(null);
   const filter: AssignedEnrollmentFilter = {
     courseUuid: course?.uuid,
     roleUuid: role?.uuid,
     status: status || undefined,
     query: debouncedQuery,
+    completedFrom: completedFrom ? toDateString(completedFrom) : undefined,
+    completedTo: completedTo ? toDateString(completedTo) : undefined,
   };
   const title = t('assignedTraining', 'Assigned training');
 
@@ -118,7 +130,23 @@ const AssignedTrainingPanel: React.FC<AssignedTrainingPanelProps> = ({ onSelectS
             <SelectItem key={item} value={item} text={statusLabels[item]} />
           ))}
         </Select>
+        <OpenmrsDatePicker
+          id="assigned-completed-from"
+          labelText={t('completedFrom', 'Completed from')}
+          maxDate={completedTo ?? new Date()}
+          value={completedFrom}
+          onChange={(date) => setCompletedFrom(date ?? null)}
+        />
+        <OpenmrsDatePicker
+          id="assigned-completed-to"
+          labelText={t('completedTo', 'Completed to')}
+          minDate={completedFrom ?? undefined}
+          maxDate={new Date()}
+          value={completedTo}
+          onChange={(date) => setCompletedTo(date ?? null)}
+        />
       </Layer>
+      <AssignedTrainingSummary filter={filter} />
       <SectionCard title={title} headerAction={<ExportButton filter={filter} />}>
         <Search
           closeButtonLabelText={t('clearSearchInput', 'Clear search input')}
@@ -127,17 +155,64 @@ const AssignedTrainingPanel: React.FC<AssignedTrainingPanelProps> = ({ onSelectS
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
+        <ResultCount count={resultCount} />
         {/* Another filter starts on the first page. */}
         <AssignedEnrollmentsTable
           key={JSON.stringify(filter)}
           filter={filter}
           pageSize={pageSize}
           onPageSizeChange={setPageSize}
+          onResultCount={setResultCount}
           title={title}
           onSelectStudent={onSelectStudent}
         />
       </SectionCard>
     </div>
+  );
+};
+
+/**
+ * How many of the assigned courses that the filters keep are in each status, whichever status the table shows, so
+ * that the share of staff who completed their required training can be reported. A course finished without the pass
+ * mark is not passed rather than completed, as in the status filter. Days of completion keep only finished courses, so
+ * the summary then counts only those.
+ */
+const AssignedTrainingSummary: React.FC<{ filter: AssignedEnrollmentFilter }> = ({ filter }) => {
+  const { t } = useTranslation();
+  const { counts } = useAssignedEnrollmentCounts(filter);
+  if (!counts) {
+    return null;
+  }
+  const total = statuses.reduce((sum, status) => sum + counts[status], 0);
+  const completed = counts.COMPLETED;
+  // Counts of students, which some languages label differently from a status.
+  if (filter.completedFrom || filter.completedTo) {
+    return (
+      <StatisticsGrid>
+        <StatisticTile label={t('completedCount', 'Completed')} value={completed} />
+        {counts.NOT_PASSED > 0 && <StatisticTile label={t('notPassedCount', 'Not passed')} value={counts.NOT_PASSED} />}
+      </StatisticsGrid>
+    );
+  }
+  return (
+    <StatisticsGrid>
+      <StatisticTile label={t('assigned', 'Assigned')} value={total} />
+      <StatisticTile
+        label={t('completedCount', 'Completed')}
+        value={completed}
+        detail={
+          total > 0
+            ? t('completionRateDetail', '{{rate}} completion rate', {
+                rate: formatPercentage((completed / total) * 100),
+              })
+            : undefined
+        }
+      />
+      {counts.NOT_PASSED > 0 && <StatisticTile label={t('notPassedCount', 'Not passed')} value={counts.NOT_PASSED} />}
+      <StatisticTile label={t('inProgressCount', 'In progress')} value={counts.IN_PROGRESS} />
+      <StatisticTile label={t('notStartedCount', 'Not started')} value={counts.NOT_STARTED} />
+      <StatisticTile label={t('overdueStudentCount', 'Overdue')} value={counts.OVERDUE} />
+    </StatisticsGrid>
   );
 };
 
@@ -203,6 +278,8 @@ interface AssignedEnrollmentsTableProps extends AssignedTrainingPanelProps {
   filter: AssignedEnrollmentFilter;
   pageSize: number;
   onPageSizeChange: (pageSize: number) => void;
+  /** Gets the number of results once they are known, and null while they load or failed to. */
+  onResultCount: (count: number | null) => void;
   title: string;
 }
 
@@ -210,12 +287,14 @@ const AssignedEnrollmentsTable: React.FC<AssignedEnrollmentsTableProps> = ({
   filter,
   pageSize,
   onPageSizeChange,
+  onResultCount,
   title,
   onSelectStudent,
 }) => {
   const { t } = useTranslation();
   const statusLabels = useStatusLabels();
   const { enrollments, totalCount, currentPage, goTo, isLoading, error } = useAssignedEnrollments(filter, pageSize);
+  useReportResultCount(onResultCount, { totalCount, isLoading, isEmpty: enrollments.length === 0, error });
 
   // Another page keeps the table, and with it the focus on the pagination, until it arrives.
   if (isLoading && enrollments.length === 0) {

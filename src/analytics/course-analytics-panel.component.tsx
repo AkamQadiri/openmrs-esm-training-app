@@ -224,7 +224,7 @@ const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ cour
 
           {feedbackSummary.comments.length > 0 && (
             <section className={styles.comments}>
-              <h5>{t('comments', 'Comments')}</h5>
+              <h3>{t('comments', 'Comments')}</h3>
               <ul>
                 {/* Comments are plain strings without ids. */}
                 {feedbackSummary.comments.map((comment, index) => (
@@ -280,7 +280,7 @@ const AnswerDistributions: React.FC<{ moduleStatistics: Array<ModuleStatistics> 
         }));
         return (
           <section key={stat.moduleUuid} className={styles.answerDistribution}>
-            <h5 dir="auto">{stat.name}</h5>
+            <h3 dir="auto">{stat.name}</h3>
             <DataTableWrapper ariaLabel={stat.name} rows={rows} headers={headers} />
           </section>
         );

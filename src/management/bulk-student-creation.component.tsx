@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PageHeader, showSnackbar, useConfig } from '@openmrs/esm-framework';
-import { AddStudentsPictogram } from '../components';
+import { AddStudentsPictogram, PageTitle } from '../components';
 import { type Config } from '../config-schema';
 import { createStudent, findTakenUsernames } from '../resources/user.resource';
 import { type CheckedStudentRow, type StudentCreationResult } from '../types';
@@ -137,7 +137,10 @@ const BulkStudentCreation: React.FC = () => {
 
   return (
     <div className={styles.bulkCreationContainer}>
-      <PageHeader title={t('bulkCreateStudents', 'Bulk create students')} illustration={<AddStudentsPictogram />} />
+      <PageHeader
+        title={<PageTitle>{t('bulkCreateStudents', 'Bulk create students')}</PageTitle>}
+        illustration={<AddStudentsPictogram />}
+      />
 
       {!file && <CsvUpload isChecking={isChecking} onFileSelected={readFile} />}
 

@@ -1,15 +1,17 @@
 import React from 'react';
 import { type TFunction } from 'i18next';
-import { navigate, showToast } from '@openmrs/esm-framework';
+import { formatDate, navigate, showToast } from '@openmrs/esm-framework';
 import { fetchUserEnrollments } from '../resources/enrollment.resource';
 import { type CourseEnrollment } from '../types';
-import { formatList, isolate, toDate } from '../utils/helpers';
+import { compareDueDates, formatList, isolate, parseDueDate, toDate, toDateString } from '../utils/helpers';
 
 const reminderWindowMs = 7 * 24 * 60 * 60 * 1000;
 
 /** The open courses a learner should hear about. Each course is in one group only, the most pressing. */
 export interface TrainingReminders {
   overdue: Array<CourseEnrollment>;
+  dueToday: Array<CourseEnrollment>;
+  /** Due after today, within a week. */
   dueSoon: Array<CourseEnrollment>;
   /** Assigned in the last week and not started. */
   newlyAssigned: Array<CourseEnrollment>;
@@ -21,11 +23,15 @@ export interface TrainingReminders {
  */
 export function getTrainingReminders(enrollments: Array<CourseEnrollment>, now = Date.now()): TrainingReminders {
   const open = enrollments.filter((enrollment) => !enrollment.test && !enrollment.dateCompleted);
-  const dueTime = (enrollment: CourseEnrollment) =>
-    enrollment.dateDue ? toDate(enrollment.dateDue).getTime() : undefined;
-  const overdue = open.filter((enrollment) => dueTime(enrollment) < now);
-  const dueSoon = open.filter(
-    (enrollment) => dueTime(enrollment) >= now && dueTime(enrollment) - now <= reminderWindowMs,
+  // Due dates are days such as "2026-12-31", which compare as text in date order.
+  const today = toDateString(new Date(now));
+  const due = open.filter((enrollment) => enrollment.dateDue);
+  // Overdue as the server tells, which the other screens show, while the days ahead are the learner's own.
+  const overdue = due.filter((enrollment) => enrollment.overdue);
+  // Also a course due yesterday here that the server, whose day may still be yesterday, does not count as overdue yet.
+  const dueToday = due.filter((enrollment) => !enrollment.overdue && enrollment.dateDue <= today);
+  const dueSoon = due.filter(
+    (enrollment) => enrollment.dateDue > today && parseDueDate(enrollment.dateDue).getTime() - now <= reminderWindowMs,
   );
   const newlyAssigned = open.filter(
     (enrollment) =>
@@ -33,23 +39,42 @@ export function getTrainingReminders(enrollments: Array<CourseEnrollment>, now =
       !enrollment.lastAccessedModule &&
       now - toDate(enrollment.dateAssigned).getTime() <= reminderWindowMs &&
       !overdue.includes(enrollment) &&
+      !dueToday.includes(enrollment) &&
       !dueSoon.includes(enrollment),
   );
-  return { overdue, dueSoon, newlyAssigned };
+  return { overdue, dueToday, dueSoon, newlyAssigned };
 }
 
-export function hasReminders({ overdue, dueSoon, newlyAssigned }: TrainingReminders): boolean {
-  return overdue.length + dueSoon.length + newlyAssigned.length > 0;
+/** Whether a course is overdue or due today, which the reminders warn of. */
+export function isUrgent({ overdue, dueToday }: TrainingReminders): boolean {
+  return overdue.length + dueToday.length > 0;
 }
 
-/** One sentence for each group of reminders that has courses, the most pressing first. */
-export function describeReminders(t: TFunction, { overdue, dueSoon, newlyAssigned }: TrainingReminders): Array<string> {
-  const courses = (enrollments: Array<CourseEnrollment>) => ({
-    courses: formatList(enrollments.map((enrollment) => isolate(enrollment.course.display ?? ''))),
+export function hasReminders({ overdue, dueToday, dueSoon, newlyAssigned }: TrainingReminders): boolean {
+  return overdue.length + dueToday.length + dueSoon.length + newlyAssigned.length > 0;
+}
+
+/** One sentence for each group of reminders that has courses, the most pressing first, with each course's due date. */
+export function describeReminders(t: TFunction, reminders: TrainingReminders): Array<string> {
+  const { overdue, dueToday, dueSoon, newlyAssigned } = reminders;
+  const courseName = (enrollment: CourseEnrollment) => isolate(enrollment.course.display ?? '');
+  // A date even for today, as "due Today" reads wrong. The courses due today need none.
+  const withDueDate = (enrollment: CourseEnrollment) =>
+    enrollment.dateDue
+      ? t('courseDueOn', '{{course}} (due {{date}})', {
+          course: courseName(enrollment),
+          date: formatDate(parseDueDate(enrollment.dateDue), { time: false, noToday: true }),
+          interpolation: { escapeValue: false },
+        })
+      : courseName(enrollment);
+  // The courses with a due date come first, so that "A and B (due 11 January)" does not seem to date both.
+  const courses = (enrollments: Array<CourseEnrollment>, describe = withDueDate) => ({
+    courses: formatList([...enrollments].sort((a, b) => compareDueDates(a.dateDue, b.dateDue)).map(describe)),
     interpolation: { escapeValue: false },
   });
   return [
     overdue.length > 0 && t('remindersOverdue', 'Overdue: {{courses}}', courses(overdue)),
+    dueToday.length > 0 && t('remindersDueToday', 'Due today: {{courses}}', courses(dueToday, courseName)),
     dueSoon.length > 0 && t('remindersDueSoon', 'Due within a week: {{courses}}', courses(dueSoon)),
     newlyAssigned.length > 0 && t('remindersNewlyAssigned', 'Newly assigned: {{courses}}', courses(newlyAssigned)),
   ].filter(Boolean);
@@ -69,7 +94,7 @@ export async function showReminderToast(moduleName: string, userUuid: string): P
   }
   const t = window.i18next.getFixedT(null, moduleName);
   showToast({
-    kind: reminders.overdue.length > 0 ? 'warning' : 'info',
+    kind: isUrgent(reminders) ? 'warning' : 'info',
     title: t('trainingReminders', 'Training reminders'),
     description: (
       <>

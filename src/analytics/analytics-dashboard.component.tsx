@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Tabs, TabList, Tab, TabPanels, TabPanel } from '@carbon/react';
 import { navigate, PageHeader, PageHeaderContent } from '@openmrs/esm-framework';
-import { AnalyticsPictogram } from '../components';
+import { AnalyticsPictogram, PageTitle } from '../components';
 import { type UserWithPerson } from '../types';
 import AssignedTrainingPanel from './assigned-training-panel.component';
 import CourseAnalyticsPanel from './course-analytics-panel.component';
@@ -27,7 +27,10 @@ const AnalyticsDashboard: React.FC = () => {
   return (
     <div className={styles.analyticsContainer}>
       <PageHeader className={styles.header}>
-        <PageHeaderContent title={t('analytics', 'Analytics')} illustration={<AnalyticsPictogram />} />
+        <PageHeaderContent
+          title={<PageTitle>{t('analytics', 'Analytics')}</PageTitle>}
+          illustration={<AnalyticsPictogram />}
+        />
         <Button
           kind="tertiary"
           className={styles.headerAction}

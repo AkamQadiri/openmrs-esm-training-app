@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@carbon/react';
 import { ArrowRightIcon, navigate, showSnackbar } from '@openmrs/esm-framework';
+import { InlineNotification } from '../../components';
 import { completeModule } from '../../resources/enrollment.resource';
 import { type CourseEnrollment, type CourseModule } from '../../types';
 import { formatList, getErrorMessage, getModuleUrl, isolate } from '../../utils/helpers';
@@ -29,6 +30,8 @@ const CourseNavigation: React.FC<CourseNavigationProps> = ({
 }) => {
   const { t } = useTranslation();
   const [isCompleting, setIsCompleting] = useState(false);
+  // The module whose Complete course button showed the modules left, so that the list goes once the student moves on.
+  const [incompleteNoticeModuleUuid, setIncompleteNoticeModuleUuid] = useState<string | null>(null);
 
   const currentIndex = currentModule ? modules.indexOf(currentModule) : -1;
   const previousModule = currentIndex > 0 ? modules[currentIndex - 1] : null;
@@ -52,14 +55,7 @@ const CourseNavigation: React.FC<CourseNavigationProps> = ({
 
   const handleCompleteCourse = async () => {
     if (incompleteCountedModules.length > 0) {
-      showSnackbar({
-        title: t('courseNotComplete', 'Complete the remaining modules to finish the course'),
-        subtitle: t('incompleteModules', 'Not completed: {{modules}}', {
-          modules: formatList(incompleteCountedModules.map((module) => isolate(module.display))),
-          interpolation: { escapeValue: false },
-        }),
-        kind: 'warning',
-      });
+      setIncompleteNoticeModuleUuid(currentModule.uuid);
       return;
     }
 
@@ -133,6 +129,22 @@ const CourseNavigation: React.FC<CourseNavigationProps> = ({
         <p id="next-module-reason" className={styles.reason}>
           {t('finishExerciseToContinue', 'Finish this exercise to go on.')}
         </p>
+      )}
+
+      {/* Stays until dismissed, unlike a snackbar, so that the student can read the list and go to those modules. */}
+      {incompleteNoticeModuleUuid === currentModule?.uuid && incompleteCountedModules.length > 0 && (
+        <InlineNotification
+          className={styles.notice}
+          kind="warning"
+          role="alert"
+          lowContrast
+          title={t('courseNotComplete', 'Complete the remaining modules to finish the course')}
+          subtitle={t('incompleteModules', 'Not completed: {{modules}}', {
+            modules: formatList(incompleteCountedModules.map((module) => isolate(module.display))),
+            interpolation: { escapeValue: false },
+          })}
+          onClose={() => setIncompleteNoticeModuleUuid(null)}
+        />
       )}
     </nav>
   );

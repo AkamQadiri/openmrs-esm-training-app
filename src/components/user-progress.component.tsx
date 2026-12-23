@@ -138,17 +138,22 @@ const UserProgress: React.FC<UserProgressProps> = ({ userAnalytics, linkCourses 
           value={userAnalytics.totalCoursesEnrolled}
         />
         <StatisticTile label={t('coursesCompleted', 'Courses completed')} value={userAnalytics.coursesCompleted} />
-        {/* Only once a course with a pass mark is completed, as without one completing a course passes it. */}
+        {/* Only once a course with a pass mark is completed. As in the table, a course without one is not counted. */}
         {userAnalytics.courseDetails.some((detail) => detail.passed != null) && (
           <StatisticTile
             label={t('coursesPassed', 'Courses passed')}
-            value={
-              userAnalytics.courseDetails.filter((detail) => detail.passed !== false && detail.dateCompleted != null)
-                .length
-            }
+            value={userAnalytics.courseDetails.filter((detail) => detail.passed === true).length}
           />
         )}
-        <StatisticTile label={t('coursesInProgress', 'Courses in progress')} value={userAnalytics.coursesInProgress} />
+        {/* A course with no progress yet is one to start, as its button says, rather than one in progress. */}
+        <StatisticTile
+          label={t('coursesInProgress', 'Courses in progress')}
+          value={
+            userAnalytics.courseDetails.filter(
+              (detail) => detail.dateCompleted == null && detail.progressPercentage > 0,
+            ).length
+          }
+        />
       </StatisticsGrid>
 
       {rows.length > 0 ? (

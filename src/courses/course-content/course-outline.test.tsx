@@ -23,10 +23,12 @@ describe('CourseOutline', () => {
         enrollment={enrollment}
         completedModuleUuids={new Set(['m0'])}
         startedModuleUuids={new Set(['m0', 'm1'])}
+        firstTryResults={new Map([['e1', false]])}
       />,
     );
 
     expect(screen.getByRole('link', { name: 'Quiz' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByText('Wrong on the first try')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Basics' })).not.toHaveAttribute('aria-current');
     expect(screen.queryByRole('link', { name: 'Wrap-up' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Completed')).toBeInTheDocument();
@@ -44,6 +46,7 @@ describe('CourseOutline', () => {
         enrollment={enrollment}
         completedModuleUuids={new Set(['m0'])}
         startedModuleUuids={new Set(['m0', 'm1'])}
+        firstTryResults={new Map()}
       />,
     );
     const toggle = screen.getByRole('button', { name: 'Course content' });

@@ -30,4 +30,16 @@ describe('LocalizedTextInput', () => {
     showInput('fr', { en: '  ', fr: 'Enregistrer' });
     expect(screen.queryByText(/English:/)).not.toBeInTheDocument();
   });
+
+  it('warns an author who types Arabic into the English field to choose its language', () => {
+    showInput('en', { en: 'تسجيل مريض' });
+    expect(
+      screen.getByText('This text is written right to left. Choose its language under Language.'),
+    ).toBeInTheDocument();
+  });
+
+  it('does not warn about Arabic typed into the Arabic field', () => {
+    showInput('ar', { en: 'Register a patient', ar: 'تسجيل مريض' });
+    expect(screen.queryByText(/written right to left/)).not.toBeInTheDocument();
+  });
 });

@@ -122,7 +122,7 @@ describe('exercise forms', () => {
     expect(latest.validation.correctMatches).toEqual({ '1': 'a' });
   });
 
-  it('makes the first option correct when the correct one is removed', async () => {
+  it('leaves no option correct when the correct one is removed', async () => {
     const user = userEvent.setup();
     const content: MultipleChoiceContent = {
       question: { en: 'Which?' },
@@ -135,7 +135,7 @@ describe('exercise forms', () => {
     const latest = showForm(MultipleChoiceForm, content, { correctAnswer: 'b' });
 
     await user.click(removeButtons()[1]);
-    expect(latest.validation.correctAnswer).toBe('a');
+    expect(latest.validation.correctAnswer).toBeUndefined();
 
     await user.click(screen.getByRole('button', { name: /Add option/ }));
     expect(latest.content.options.map((option) => option.id)).toEqual(['a', 'c', 'b']);

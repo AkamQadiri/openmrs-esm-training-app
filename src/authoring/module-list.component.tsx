@@ -156,7 +156,10 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, enrollment
             kind="warning"
             lowContrast
             hideCloseButton
-            title={t('modulesWithoutEstimate', '{{count}} modules have no time estimate', { count: withoutEstimate })}
+            title={t('modulesWithoutEstimate', '{{count}} modules have no time estimate', {
+              count: withoutEstimate,
+              defaultValue_one: '{{count}} module has no time estimate',
+            })}
             subtitle={t(
               'modulesWithoutEstimateDetail',
               "The course's time leaves them out, so it looks shorter than it is. Add an estimate in each lesson or exercise.",
@@ -173,9 +176,9 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, enrollment
             return (
               <li key={module.uuid} className={styles.module}>
                 <span className={styles.number}>{index + 1}</span>
-                <h5 className={styles.name} dir="auto">
+                <h3 className={styles.name} dir="auto">
                   {module.display}
-                </h5>
+                </h3>
                 <div className={styles.tags}>
                   <ModuleTypeTag moduleType={module.moduleType} />
                   {module.exercise && (

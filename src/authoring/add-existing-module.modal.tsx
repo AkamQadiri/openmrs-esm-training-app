@@ -5,6 +5,7 @@ import { getCoreTranslation, showSnackbar, useDebounce } from '@openmrs/esm-fram
 import { InlineLoading, InlineNotification, ModuleTypeTag } from '../components';
 import { useExerciseTypeLabels } from '../utils/exercise-types';
 import { getErrorMessage, isolate } from '../utils/helpers';
+import { useModalHeaderRef } from '../utils/modal';
 import {
   addModule,
   type EditableModule,
@@ -26,6 +27,7 @@ interface AddExistingModuleModalProps {
 /** Adds a lesson or exercise of another course to the end of this one, which then uses the same lesson or exercise. */
 const AddExistingModuleModal: React.FC<AddExistingModuleModalProps> = ({ courseUuid, modules, onAdded, close }) => {
   const { t } = useTranslation();
+  const headerRef = useModalHeaderRef();
   const exerciseTypeLabels = useExerciseTypeLabels();
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebounce(query);
@@ -65,6 +67,7 @@ const AddExistingModuleModal: React.FC<AddExistingModuleModalProps> = ({ courseU
   return (
     <>
       <ModalHeader
+        ref={headerRef}
         closeModal={close}
         iconDescription={getCoreTranslation('close')}
         title={t('addExistingLessonOrExercise', 'Add an existing lesson or exercise')}

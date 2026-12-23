@@ -54,7 +54,7 @@ describe('ModuleList', () => {
     await user.click(screen.getAllByRole('button', { name: 'Move {{item}} down' })[1]);
 
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'Move {{item}} up' })[2]).toHaveFocus());
-    expect(screen.getAllByRole('heading', { level: 5 }).map((heading) => heading.textContent)).toEqual([
+    expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual([
       'Lesson a',
       'Lesson c',
       'Lesson b',

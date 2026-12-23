@@ -42,4 +42,24 @@ describe('CourseCertificate with i18next', () => {
       'completed the training course Ages <1> to <5> & {{date}} on December 1, 2026.',
     );
   });
+
+  it('gives the address where a training manager verifies the certificate', () => {
+    vi.mocked(useCourseStructure).mockReturnValue({
+      courseStructure: { name: 'Registering patients', modules: [] } as CourseStructure,
+      isLoading: false,
+    } as ReturnType<typeof useCourseStructure>);
+    vi.mocked(useEnrollment).mockReturnValue({
+      enrollment: {
+        uuid: 'enrollment-uuid',
+        dateCompleted: '2026-12-01T10:00:00.000+0000',
+        verificationCode: 'K7QX-2M9P',
+      } as CourseEnrollment,
+      isLoading: false,
+    } as ReturnType<typeof useEnrollment>);
+    render(<CourseCertificate />);
+
+    expect(screen.getByRole('region', { name: 'Certificate of completion' })).toHaveTextContent(
+      `Training managers can verify this certificate at \u2068${window.location.origin}/spa/training/verify?code=K7QX-2M9P`,
+    );
+  });
 });

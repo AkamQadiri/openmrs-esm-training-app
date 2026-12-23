@@ -27,9 +27,16 @@ const TablePagination: React.FC<TablePaginationProps> = ({ page, pageSize, total
       backwardText={t('previousPage', 'Previous page')}
       itemsPerPageText={t('itemsPerPage', 'Items per page:')}
       itemRangeText={(min, max, total) =>
-        t('paginationItemRange', '{{min}}–{{max}} of {{count}} items', { min, max, count: total })
+        t('paginationItemRange', '{{min}}–{{max}} of {{count}} items', {
+          min,
+          max,
+          count: total,
+          defaultValue_one: '{{min}}–{{max}} of {{count}} item',
+        })
       }
-      pageRangeText={(_, total) => t('paginationPageRange', 'of {{count}} pages', { count: total })}
+      pageRangeText={(_, total) =>
+        t('paginationPageRange', 'of {{count}} pages', { count: total, defaultValue_one: 'of {{count}} page' })
+      }
       pageSelectLabelText={(total) =>
         t('paginationPageSelect', 'Page of {{count}} pages', {
           count: total,

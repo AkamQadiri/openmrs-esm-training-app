@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { navigate } from '@openmrs/esm-framework';
 import { submitCourseFeedback, useCourseFeedback, useCourseStructure } from '../../resources/course.resource';
-import { useEnrollment } from '../../resources/enrollment.resource';
+import { useEnrollment, useFirstTryResults } from '../../resources/enrollment.resource';
 import { type CourseEnrollment, type CourseStructure } from '../../types';
 import CourseCompletion from './course-completion.component';
 
@@ -14,17 +14,27 @@ vi.mock('../../resources/course.resource', () => ({
   useCourseFeedback: vi.fn(),
   useCourseStructure: vi.fn(),
 }));
-vi.mock('../../resources/enrollment.resource', () => ({ useEnrollment: vi.fn() }));
+vi.mock('../../resources/enrollment.resource', () => ({ useEnrollment: vi.fn(), useFirstTryResults: vi.fn() }));
 
-function mockCourse(dateCompleted?: string, result: Pick<CourseEnrollment, 'score' | 'passed'> = {}) {
+function mockCourse(
+  dateCompleted?: string,
+  result: Pick<CourseEnrollment, 'score' | 'passed'> = {},
+  modules: CourseStructure['modules'] = [],
+  firstTryResults = new Map<string, boolean>(),
+  unscoredModuleUuids = new Set<string>(),
+) {
   vi.mocked(useCourseStructure).mockReturnValue({
-    courseStructure: { name: 'Registering patients', modules: [], passMark: 80 } as CourseStructure,
+    courseStructure: { name: 'Registering patients', modules, passMark: 80 } as CourseStructure,
     isLoading: false,
   } as ReturnType<typeof useCourseStructure>);
   vi.mocked(useEnrollment).mockReturnValue({
     enrollment: { uuid: 'enrollment-uuid', dateCompleted, ...result } as CourseEnrollment,
+    unscoredModuleUuids,
     isLoading: false,
-  } as ReturnType<typeof useEnrollment>);
+  } as unknown as ReturnType<typeof useEnrollment>);
+  vi.mocked(useFirstTryResults).mockReturnValue({ firstTryResults, isLoading: false } as unknown as ReturnType<
+    typeof useFirstTryResults
+  >);
   vi.mocked(useCourseFeedback).mockReturnValue({
     feedback: null,
     isLoading: false,
@@ -49,6 +59,39 @@ describe('CourseCompletion', () => {
     expect(screen.queryByRole('heading', { name: 'Course completed' })).not.toBeInTheDocument();
     expect(screen.getByText(/below the pass mark/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'View certificate' })).not.toBeInTheDocument();
+  });
+
+  it('marks the first answer to each exercise as right or wrong, and the ones the score left out', () => {
+    mockCourse(
+      '2026-12-01T10:00:00.000+0000',
+      { score: 50 },
+      [
+        { uuid: 'm0', display: 'Reading', moduleType: 'LESSON', lesson: { uuid: 'l0' }, required: true },
+        { uuid: 'm1', display: 'Quiz', moduleType: 'EXERCISE', exercise: { uuid: 'e1' }, required: true },
+        { uuid: 'm2', display: 'Bonus', moduleType: 'EXERCISE', exercise: { uuid: 'e2' }, required: false },
+      ] as CourseStructure['modules'],
+      new Map([
+        ['e1', false],
+        ['e2', true],
+      ]),
+      new Set(['m2']),
+    );
+    render(<CourseCompletion />);
+
+    const firstAnswers = within(screen.getByRole('region', { name: 'Your first answers' }));
+    expect(
+      firstAnswers.getByText('Your first answer to each required exercise counts toward your score.'),
+    ).toBeVisible();
+    const answers = firstAnswers.getAllByRole('listitem');
+    expect(answers.map((answer) => answer.textContent)).toEqual(['QuizWrong', 'BonusRightNot in the score']);
+  });
+
+  it('does not call a course in progress completed', () => {
+    mockCourse(undefined);
+    render(<CourseCompletion />);
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Course not completed' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Course completed' })).not.toBeInTheDocument();
   });
 
   it('sends the student to their dashboard after they give feedback', async () => {

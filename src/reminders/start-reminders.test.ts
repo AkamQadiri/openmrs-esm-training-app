@@ -26,7 +26,8 @@ const overdue = {
   course: { uuid: 'c1', display: 'Registering patients' },
   progressPercentage: 0,
   assigned: true,
-  dateDue: '2026-01-01T00:00:00.000Z',
+  dateDue: '2026-01-01',
+  overdue: true,
 };
 
 describe('startTrainingReminders', () => {
@@ -70,6 +71,21 @@ describe('startTrainingReminders', () => {
 
     expect(showToast).not.toHaveBeenCalled();
     expect(openmrsFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits until the learner leaves the training app, where the toast would cover the buttons of a course page', async () => {
+    mockEnrollments([overdue]);
+    vi.mocked(getSessionStore).mockReturnValue({ getState: () => signedIn, subscribe: () => () => {} } as never);
+    window.history.pushState({}, '', `${window.spaBase}/training/courses/c1`);
+
+    startTrainingReminders('@openmrs/esm-training-app');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(openmrsFetch).not.toHaveBeenCalled();
+
+    window.history.pushState({}, '', `${window.spaBase}/home`);
+    window.dispatchEvent(new Event('single-spa:routing-event'));
+
+    await vi.waitFor(() => expect(showToast).toHaveBeenCalledTimes(1));
   });
 
   it('does not look for a user who cannot take courses', async () => {

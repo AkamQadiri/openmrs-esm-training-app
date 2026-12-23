@@ -1,8 +1,8 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { navigate, showSnackbar } from '@openmrs/esm-framework';
+import { navigate } from '@openmrs/esm-framework';
 import { completeModule } from '../../resources/enrollment.resource';
 import { type CourseEnrollment, type CourseModule } from '../../types';
 import CourseNavigation from './course-navigation.component';
@@ -66,9 +66,11 @@ describe('CourseNavigation', () => {
     await user.click(screen.getByRole('button', { name: 'Complete course' }));
 
     expect(completeModule).not.toHaveBeenCalled();
-    expect(showSnackbar).toHaveBeenCalledWith(
-      expect.objectContaining({ title: 'Complete the remaining modules to finish the course' }),
-    );
+    const notice = screen.getByRole('alert');
+    expect(notice).toHaveTextContent('Complete the remaining modules to finish the course');
+
+    await user.click(within(notice).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('counts every module when the course has no required module, as the server does', async () => {

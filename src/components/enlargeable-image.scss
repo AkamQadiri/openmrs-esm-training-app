@@ -1,0 +1,11 @@
+@use '../mixins';
+
+.link {
+  display: block;
+  max-width: 100%;
+  cursor: zoom-in;
+
+  &:focus {
+    @include mixins.focus-ring(2px);
+  }
+}

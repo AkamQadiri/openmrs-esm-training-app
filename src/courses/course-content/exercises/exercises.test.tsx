@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { useSession } from '@openmrs/esm-framework';
@@ -20,6 +20,7 @@ import FormCreation from './form-creation.component';
 import Matching from './matching.component';
 import MultipleChoice from './multiple-choice.component';
 import Ordering from './ordering.component';
+import RequirementField from './requirement-field.component';
 import TrueFalse from './true-false.component';
 
 const orderingContent: OrderingContent = {
@@ -300,6 +301,41 @@ describe('Matching', () => {
     expect(within(leftColumn).getAllByRole('button', { name: /Matched with/ })).toHaveLength(3);
   });
 
+  it('draws the lines again when the exercise changes size, not only when the window does', () => {
+    let onResize: () => void;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          onResize = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const { container } = render(
+      <Matching
+        content={matchingContent}
+        onResponseChange={vi.fn()}
+        initialResponse={{ name: 'amina', birth: 'date', phone: 'number' }}
+        readOnly
+      />,
+    );
+    // The lines are drawn for sighted users only, so no role finds them.
+    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
+    const line = container.querySelector('line');
+    expect(line).toHaveAttribute('x1', '0');
+
+    const bounds = vi
+      .spyOn(HTMLButtonElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(0, 0, 120, 40));
+    act(() => onResize());
+
+    expect(line).toHaveAttribute('x1', '120');
+    bounds.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
   it('takes a keyboard user to the right items after a left one, and on to the next left item', async () => {
     const user = userEvent.setup();
     const onResponseChange = vi.fn();
@@ -342,6 +378,8 @@ describe('TrueFalse', () => {
     );
 
     expect(screen.getByRole('radio', { name: 'False' })).toBeChecked();
+    // Marked as read-only for screen readers, not only styled so.
+    expect(screen.getByRole('radiogroup')).toHaveAttribute('aria-readonly', 'true');
   });
 });
 
@@ -498,5 +536,25 @@ describe('the concept and form exercises', () => {
         .map((term, index) => [term.textContent, screen.getAllByRole('definition')[index].textContent]),
     );
     expect(requirements).toMatchObject({ 'Keep section expanded': 'No', Published: 'No' });
+  });
+});
+
+describe('RequirementField', () => {
+  it('says when the browser refuses to copy the value, rather than that it was copied', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockRejectedValue(new DOMException('Denied', 'NotAllowedError'));
+    vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue({ writeText } as unknown as Clipboard);
+    render(
+      <dl>
+        <RequirementField label="Name" value="Weight" />
+      </dl>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Copy {{item}}' }));
+
+    expect(writeText).toHaveBeenCalledWith('Weight');
+    expect(
+      await screen.findByRole('button', { name: 'Could not copy. Select the text and copy it.' }),
+    ).toBeInTheDocument();
   });
 });

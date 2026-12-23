@@ -75,11 +75,13 @@ const Matching: React.FC<MatchingProps> = ({ content, onResponseChange, initialR
     setItemPositions(newPositions);
   }, [content.leftItems, content.rightItems]);
 
-  // A change of language can swap the columns' sides without resizing the window.
+  // The items move when the exercise's size changes, such as with the window's or when an item's text wraps. A change
+  // of language can swap the columns' sides without resizing anything.
   useEffect(() => {
     updatePositions();
-    window.addEventListener('resize', updatePositions);
-    return () => window.removeEventListener('resize', updatePositions);
+    const observer = new ResizeObserver(() => updatePositions());
+    observer.observe(containerRef.current);
+    return () => observer.disconnect();
   }, [updatePositions, i18n.language]);
 
   const reportMatches = (newMatches: MatchingResponse) => {

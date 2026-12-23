@@ -2,7 +2,7 @@ import React from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { TextArea, TextInput } from '@carbon/react';
 import { type LocalizedText } from '../types';
-import { useContentLanguage } from '../utils/content-language';
+import { RIGHT_TO_LEFT_LETTER, useContentLanguage } from '../utils/content-language';
 import styles from './localized-text-input.scss';
 
 interface LocalizedTextInputProps {
@@ -15,8 +15,6 @@ interface LocalizedTextInputProps {
   helperText?: React.ReactNode;
   /** Marks the field as invalid, with this message. */
   invalidText?: string;
-  /** Warns about the value, with this message, without keeping it from being saved. */
-  warnText?: string;
 }
 
 /**
@@ -31,22 +29,30 @@ const LocalizedTextInput: React.FC<LocalizedTextInputProps> = ({
   multiline,
   helperText,
   invalidText,
-  warnText,
 }) => {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const language = useContentLanguage();
+  const text = value?.[language] ?? '';
+  // An author who writes in Arabic or Hebrew may type it into a left-to-right language's field, which students
+  // would then be offered as that language.
+  const isMisfiled = i18n.dir(language) === 'ltr' && RIGHT_TO_LEFT_LETTER.test(text);
+  const hasIcon = isMisfiled || Boolean(invalidText);
   const props = {
     id: `${id}-${language}`,
     // The text is typed in the language being edited, which may be written right to left when the page is not.
     lang: language,
     dir: i18n.dir(language),
+    className: hasIcon && i18n.dir(language) !== i18n.dir() ? styles.iconOnEitherSide : undefined,
     labelText,
     helperText,
     invalid: Boolean(invalidText),
     invalidText,
-    warn: Boolean(warnText),
-    warnText,
-    value: value?.[language] ?? '',
+    warn: isMisfiled,
+    warnText: t(
+      'rightToLeftTextInLeftToRightLanguage',
+      'This text is written right to left. Choose its language under Language.',
+    ),
+    value: text,
     onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       const { [language]: _, ...others } = value ?? {};
       const changed = event.target.value ? { ...others, [language]: event.target.value } : others;

@@ -35,4 +35,32 @@ describe('countUntranslated', () => {
     expect(countUntranslated(draft, 'fr')).toBe(2);
     expect(countUntranslated(draft, 'es')).toBe(4);
   });
+
+  it('leaves out the dictionary names and question IDs that students find or type', () => {
+    const content = {
+      requirements: {
+        name: { primary: { en: 'Blood Type', ar: 'فصيلة الدم' } },
+        codedProperties: [{ conceptName: { en: 'Ab negative', fr: 'AB negatif' } }],
+        pages: [
+          {
+            sections: [
+              {
+                questions: [
+                  {
+                    id: { en: 'weight' },
+                    label: { en: 'Weight (kg)' },
+                    questionOptions: {
+                      concept: { id: '5089AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', name: { en: 'Weight (kg)' } },
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    };
+
+    expect(countUntranslated(content, 'ar')).toBe(1);
+  });
 });

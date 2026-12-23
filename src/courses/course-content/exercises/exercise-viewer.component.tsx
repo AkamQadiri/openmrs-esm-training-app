@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import classNames from 'classnames';
 import { useTranslation } from 'react-i18next';
 import { Button, SkeletonText } from '@carbon/react';
 import { ConfigurableLink, ErrorState, showSnackbar } from '@openmrs/esm-framework';
@@ -6,6 +7,7 @@ import { InlineNotification } from '../../../components';
 import { startExerciseAttempt, submitExerciseAttempt, useExerciseAttempts } from '../../../resources/attempt.resource';
 import { useExercise } from '../../../resources/exercise.resource';
 import {
+  type BaseExerciseContent,
   type ConceptCreationResponse,
   type CourseEnrollment,
   type Exercise,
@@ -18,7 +20,8 @@ import {
   type TrueFalseResponse,
 } from '../../../types';
 import { useContentLanguage, useTextLanguageAttributes } from '../../../utils/content-language';
-import { getErrorMessage, getLocalizedText, isolate } from '../../../utils/helpers';
+import { getErrorMessage, getLocalizedText, getMediaUrl, isolate } from '../../../utils/helpers';
+import { MediaBlock } from '../lessons/lesson-content-block.component';
 import ConceptCreation from './concept-creation.component';
 import CorrectAnswer from './correct-answer.component';
 import FillInBlank from './fill-in-blank.component';
@@ -39,6 +42,8 @@ interface ExerciseViewerProps {
   countsTowardScore?: boolean;
 }
 
+const ignoreResponse = () => {};
+
 const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
   exerciseUuid,
   enrollment,
@@ -47,6 +52,7 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
   countsTowardScore = false,
 }) => {
   const { t } = useTranslation();
+  const submitReasonId = useId();
   const language = useContentLanguage();
   const languageOf = useTextLanguageAttributes();
   // The student's answer, or null until it is complete enough to submit.
@@ -91,6 +97,9 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
   // A retry starts without the last answer's result, but keeps what helps with the next answer: the hint, the lesson
   // to read again and, for a practical task the student fixes outside this page, what it was missing.
   const showsLastResult = hasFailedAttempt && !openAttemptUuid;
+  // A right answer after a wrong one does not change the score, which counts the first.
+  const firstAnswerWasWrong =
+    gradedAttempt?.correct && attempts.some((attempt) => attempt.status === 'COMPLETED' && attempt.correct === false);
 
   if (isLoading) {
     return (
@@ -124,6 +133,7 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
 
   const handleStartExercise = async () => {
     setIsBusy(true);
+    setResponse(null);
     try {
       await startExerciseAttempt(enrollment.uuid, exercise.uuid);
       await mutateAttempts();
@@ -195,11 +205,13 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
 
       {shownAttemptUuid && (
         <div className={styles.exerciseSection}>
+          <QuestionImage exercise={exercise} />
           <ExerciseInputs
             // Each attempt, its grading, and changed content start the inputs over.
             key={`${shownAttemptUuid}:${Boolean(openAttemptUuid)}:${contentKey}`}
             exercise={exercise}
-            onResponseChange={setResponse}
+            // The inputs report the answer they show, which only an open attempt may submit.
+            onResponseChange={openAttemptUuid ? setResponse : ignoreResponse}
             // A graded attempt shows its answer, and a retry starts from an empty one.
             initialResponse={openAttemptUuid ? undefined : lastCompleted?.response}
             readOnly={!openAttemptUuid || isBusy}
@@ -208,9 +220,28 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
       )}
 
       {openAttemptUuid && (
-        <Button kind="primary" size="md" onClick={handleSubmit} disabled={!response || isBusy}>
-          {isBusy ? submitLabels.busy : submitLabels.idle}
-        </Button>
+        <div className={styles.submit}>
+          {/* Focusable while the answer is incomplete, so that keyboard and screen reader users find it and why. */}
+          <Button
+            kind="primary"
+            size="md"
+            className={classNames({ 'cds--btn--disabled': !response })}
+            aria-disabled={!response}
+            aria-describedby={response ? undefined : submitReasonId}
+            onClick={response ? handleSubmit : undefined}
+            disabled={isBusy}
+          >
+            {isBusy ? submitLabels.busy : submitLabels.idle}
+          </Button>
+          {!response && (
+            <p id={submitReasonId} className={styles.submitReason}>
+              {/* A practical exercise lacks an answer only while its UUID is not one. */}
+              {isPractical
+                ? t('fixUuidToCheck', 'Correct the UUID, or clear it, to check your work.')
+                : t('answerToSubmit', 'Answer every part of the exercise to submit it.')}
+            </p>
+          )}
+        </div>
       )}
 
       <div ref={resultRef} tabIndex={-1} className={styles.feedbackSection}>
@@ -282,6 +313,11 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
                 {gradedAttempt.feedback}
               </p>
             )}
+            {countsTowardScore && firstAnswerWasWrong && (
+              <p className={styles.notificationText}>
+                {t('firstWrongAnswerCounts', 'Your score counts your first answer, which was wrong.')}
+              </p>
+            )}
           </InlineNotification>
         )}
       </div>
@@ -312,11 +348,20 @@ export const ExercisePreview: React.FC<{ exercise: Exercise }> = ({ exercise }) 
         </p>
       )}
       <div className={styles.exerciseSection}>
-        <ExerciseInputs exercise={exercise} onResponseChange={() => {}} />
+        <QuestionImage exercise={exercise} />
+        <ExerciseInputs exercise={exercise} onResponseChange={ignoreResponse} />
       </div>
       <p className={styles.previewNote}>{t('previewNotGraded', 'Answers are not checked in the preview.')}</p>
     </article>
   );
+};
+
+/** The image shown with the question, if the exercise has one. */
+const QuestionImage: React.FC<{ exercise: Exercise }> = ({ exercise }) => {
+  const { image } = exercise.content as BaseExerciseContent;
+  const src = image && getMediaUrl(image);
+  // Keyed by the address, so that a new file gets another chance to load.
+  return src ? <MediaBlock key={src} kind="image" properties={image} src={src} /> : null;
 };
 
 interface ExerciseInputsProps {

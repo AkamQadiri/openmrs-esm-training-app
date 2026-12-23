@@ -67,3 +67,11 @@
 .locked .moduleName {
   color: $text-02;
 }
+
+// Under the module name, after the status icon for screen readers, which read the name and status first.
+.firstTry {
+  @include type.type-style('helper-text-01');
+  grid-column: 2;
+  grid-row: 2;
+  color: $text-02;
+}

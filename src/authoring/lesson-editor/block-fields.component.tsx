@@ -2,7 +2,7 @@ import React from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Checkbox, Select, SelectItem } from '@carbon/react';
 import { type AlertKind, type ContentBlock, type HeadingProperties, type LocalizedText } from '../../types';
-import { hasEnglish } from '../../utils/helpers';
+import { hasEnglish, isWebAddress } from '../../utils/helpers';
 import ListEditor from '../list-editor.component';
 import LocalizedTextInput from '../localized-text-input.component';
 import CaptionFilesField from './caption-files-field.component';
@@ -38,20 +38,21 @@ function isOptionalTextComplete(text: LocalizedText | undefined): boolean {
   return !text || Object.keys(text).length === 0 || hasEnglish(text);
 }
 
-function isUrl(value: string | undefined): boolean {
-  if (!value) {
-    return false;
-  }
-  try {
-    new URL(value);
-    return true;
-  } catch {
-    return false;
-  }
+function hasMedia(properties: { uuid?: string; url?: string }): boolean {
+  return Boolean(properties.uuid) || isWebAddress(properties.url);
 }
 
-function hasMedia(properties: { uuid?: string; url?: string }): boolean {
-  return Boolean(properties.uuid) || isUrl(properties.url);
+/**
+ * Whether the author marked an image as decorative, which an empty English alt text says. The viewer gives the image
+ * an empty alt attribute, so that screen readers skip it.
+ */
+function isDecorative(alt: LocalizedText | undefined): boolean {
+  return alt?.en === '' && Object.keys(alt).length === 1;
+}
+
+/** An image needs a text for those who cannot see it, unless the author marked it as decorative. */
+function hasAltText(alt: LocalizedText | undefined): boolean {
+  return hasEnglish(alt) || isDecorative(alt);
 }
 
 /** Whether the block has what the server requires of it, so that saving its lesson does not fail on it. */
@@ -67,7 +68,7 @@ export function isBlockComplete(block: ContentBlock): boolean {
     case 'image':
       return (
         hasMedia(block.properties ?? {}) &&
-        isOptionalTextComplete(block.properties?.alt) &&
+        hasAltText(block.properties?.alt) &&
         isOptionalTextComplete(block.properties?.caption)
       );
     case 'video':
@@ -248,23 +249,33 @@ const BlockFields: React.FC<BlockFieldsProps> = ({ id, block, onChange, onUpload
             invalidText={mediaError(properties)}
           />
           {block.type === 'image' && (
-            <LocalizedTextInput
-              id={`${id}-alt`}
-              labelText={t('altText', 'Text for screen readers')}
-              helperText={t('altTextHelper', 'Describes the image for those who cannot see it.')}
-              value={properties.alt}
-              onChange={(alt) => onChange({ ...block, properties: { ...properties, alt } })}
-              invalidText={optionalTextError(properties.alt)}
-              // A warning rather than an error, since an image that only decorates the lesson needs no text.
-              warnText={
-                hasMedia(properties) && !properties.alt
-                  ? t(
-                      'altTextMissing',
-                      'Screen readers skip an image without this text. Leave it empty only for an image that adds nothing to the lesson.',
-                    )
-                  : undefined
-              }
-            />
+            <>
+              {!isDecorative(properties.alt) && (
+                <LocalizedTextInput
+                  id={`${id}-alt`}
+                  labelText={t('altText', 'Text for screen readers')}
+                  helperText={t('altTextHelper', 'Describes the image for those who cannot see it.')}
+                  value={properties.alt}
+                  onChange={(alt) => onChange({ ...block, properties: { ...properties, alt } })}
+                  invalidText={
+                    showErrors && !hasAltText(properties.alt)
+                      ? properties.alt
+                        ? t('enterEnglishText', 'Enter the text in English')
+                        : t('altTextRequired', 'Describe the image, or mark it as decorative.')
+                      : undefined
+                  }
+                />
+              )}
+              <Checkbox
+                id={`${id}-decorative`}
+                labelText={t('decorativeImage', 'Decorative image, which adds nothing to the lesson')}
+                helperText={t('decorativeImageHelper', 'Screen readers skip it.')}
+                checked={isDecorative(properties.alt)}
+                onChange={(_, { checked }) =>
+                  onChange({ ...block, properties: { ...properties, alt: checked ? { en: '' } : undefined } })
+                }
+              />
+            </>
           )}
           <LocalizedTextInput
             id={`${id}-caption`}

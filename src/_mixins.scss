@@ -1,6 +1,12 @@
 @use '@carbon/colors';
 @use '@carbon/layout';
 @use '@openmrs/esm-styleguide/src/vars' as *;
+// Carbon's focus ring, for an element that draws its own. The O3 theme does not define Carbon's focus color as a
+// custom property, so it is Carbon's Blue 60.
+@mixin focus-ring($offset: 0) {
+  outline: 2px solid colors.$blue-60;
+  outline-offset: $offset;
+}
 
 // A ghost button that starts a line, moved by its padding so that its label lines up with the text above and below
 // it rather than its background.
@@ -18,7 +24,7 @@
   }
 
   &:focus {
-    outline: 2px solid var(--cds-focus);
+    @include focus-ring;
   }
 }
 
@@ -37,8 +43,7 @@
   }
 
   &:focus::after {
-    outline: 2px solid var(--cds-focus);
-    outline-offset: -2px;
+    @include focus-ring(-2px);
   }
 }
 

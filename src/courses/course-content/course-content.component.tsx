@@ -1,11 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useParams } from 'react-router-dom';
 import { Button, SkeletonText, Tag } from '@carbon/react';
 import { ArrowRightIcon, ConfigurableLink, ErrorState, navigate } from '@openmrs/esm-framework';
 import { CourseNotFound, InlineNotification, ModuleTypeTag } from '../../components';
 import { useCourseStructure } from '../../resources/course.resource';
-import { startModule, useEnrollment } from '../../resources/enrollment.resource';
+import { startModule, useEnrollment, useFirstTryResults } from '../../resources/enrollment.resource';
 import {
   canOpenModule,
   countsTowardScore,
@@ -38,6 +38,11 @@ const CourseContent: React.FC = () => {
     isLoading: isLoadingEnrollment,
     error: enrollmentError,
   } = useEnrollment(courseUuid);
+  // Only the outline's marks, which come once all of the attempts have loaded, so the page does not wait for them,
+  // nor unmount the exercise whose result it shows while they reload after an answer.
+  const { firstTryResults, mutate: mutateFirstTries } = useFirstTryResults(enrollment?.uuid);
+  // An answer changes the progress, and the first answer to an exercise its first-try result.
+  const mutateAfterAnswer = () => Promise.all([mutateEnrollment(), mutateFirstTries()]);
   const isLoading = isLoadingCourse || isLoadingEnrollment;
   const error = courseError ?? enrollmentError;
   const isLesson = contentType.toUpperCase() === 'LESSON';
@@ -45,33 +50,6 @@ const CourseContent: React.FC = () => {
   // such as a lost connection, which the student can retry.
   const [refusal, setRefusal] = useState<{ moduleUuid: string; message: string; canRetry: boolean } | null>(null);
   const [startAttempt, setStartAttempt] = useState(0);
-  const viewerRef = useRef<HTMLElement>(null);
-  const shownContentUuid = useRef(contentUuid);
-
-  // Moving to another module moves the focus to its heading, which a screen reader then reads, as a new page would.
-  useEffect(() => {
-    if (shownContentUuid.current === contentUuid) {
-      return;
-    }
-    shownContentUuid.current = contentUuid;
-    const section = viewerRef.current;
-    if (!section) {
-      return;
-    }
-    const focusHeading = () => {
-      const heading = section.querySelector('h1');
-      heading?.setAttribute('tabindex', '-1');
-      heading?.focus();
-      return heading != null;
-    };
-    if (focusHeading()) {
-      return;
-    }
-    // The module's content may still be loading.
-    const observer = new MutationObserver(() => focusHeading() && observer.disconnect());
-    observer.observe(section, { childList: true, subtree: true });
-    return () => observer.disconnect();
-  }, [contentUuid]);
 
   const currentModule = courseStructure?.modules.find((module) =>
     isLesson ? module.lesson?.uuid === contentUuid : module.exercise?.uuid === contentUuid,
@@ -143,13 +121,14 @@ const CourseContent: React.FC = () => {
     enrollment,
     completedModuleUuids,
     startedModuleUuids,
+    firstTryResults,
   };
 
   return (
     <div className={styles.coursePageContainer}>
       <div className={styles.coursePage}>
         <div className={styles.contentColumn}>
-          <section className={styles.viewerSection} ref={viewerRef}>
+          <section className={styles.viewerSection}>
             <header className={styles.courseContext}>
               <ModuleTypeTag moduleType={isLesson ? 'LESSON' : 'EXERCISE'} />
               {currentModule && isOptional(courseStructure.modules, currentModule) && (
@@ -196,6 +175,7 @@ const CourseContent: React.FC = () => {
               <>
                 <InlineNotification
                   kind="error"
+                  role="alert"
                   title={t('moduleNotOpened', 'This module could not be opened')}
                   subtitle={refusal.message}
                   lowContrast
@@ -214,7 +194,7 @@ const CourseContent: React.FC = () => {
                 key={contentUuid}
                 exerciseUuid={contentUuid}
                 enrollment={enrollment}
-                mutateEnrollment={mutateEnrollment}
+                mutateEnrollment={mutateAfterAnswer}
                 reviewLesson={
                   reviewModule && { name: reviewModule.display, url: getModuleUrl(courseUuid, reviewModule) }
                 }

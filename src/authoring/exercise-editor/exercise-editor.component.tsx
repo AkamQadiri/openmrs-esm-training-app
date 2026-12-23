@@ -8,11 +8,13 @@ import { ErrorState, getLocale, navigate, showSnackbar } from '@openmrs/esm-fram
 import { InlineLoading, InlineNotification, SectionCard } from '../../components';
 import { ExercisePreview } from '../../courses/course-content/exercises/exercise-viewer.component';
 import {
+  type BaseExerciseContent,
   type Exercise,
   type ExerciseType,
   type FillInBlankContent,
   type FormCreationContent,
   type MatchingContent,
+  type MultipleChoiceContent,
 } from '../../types';
 import { showConfirmModal } from '../../utils/confirm';
 import { useLanguageName } from '../../utils/content-language';
@@ -32,6 +34,7 @@ import {
 import EditorPage from '../editor-page.component';
 import LocalizedTextInput from '../localized-text-input.component';
 import ConceptCreationForm from './concept-creation-form.component';
+import QuestionImageField, { isQuestionImageComplete } from './question-image-field.component';
 import { createExerciseContent, getPreviewContent, hasEnglishTexts, useEnglishTextError } from './exercise-content';
 import FillInBlankForm, {
   getRepeatedOptions,
@@ -41,9 +44,9 @@ import FillInBlankForm, {
 } from './fill-in-blank-form.component';
 import FormCreationForm, { hasEncounterTypeAndDescription } from './form-creation-form.component';
 import MatchingForm, { hasMatchForEveryLeftItem } from './matching-form.component';
-import MultipleChoiceForm from './multiple-choice-form.component';
+import MultipleChoiceForm, { hasCorrectOption } from './multiple-choice-form.component';
 import OrderingForm, { withItemsInAnswerOrder } from './ordering-form.component';
-import TrueFalseForm from './true-false-form.component';
+import TrueFalseForm, { hasRightAnswer } from './true-false-form.component';
 import styles from '../editor-page.scss';
 
 /** Creates an exercise at the end of a course, or edits one, which changes it in every course that uses it. */
@@ -98,6 +101,7 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
     [exerciseType, content, validation, exercise],
   );
   const [isSaving, setIsSaving] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
   const [isRegrading, setIsRegrading] = useState(false);
   // A regrade uses the saved answer key, which unsaved edits in the form may differ from.
   const [hasChanges, setHasChanges] = useState(false);
@@ -115,6 +119,15 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
 
   /** Why no student could get the exercise right, if that is so. */
   const getUnpassableReason = () => {
+    if (
+      draft.exerciseType === 'MULTIPLE_CHOICE' &&
+      !hasCorrectOption(draft.content as MultipleChoiceContent, draft.validation as never)
+    ) {
+      return t('chooseCorrectOption', 'Choose the correct option.');
+    }
+    if (draft.exerciseType === 'TRUE_FALSE' && !hasRightAnswer(draft.validation as never)) {
+      return t('chooseTrueOrFalse', 'Choose whether the statement is true or false.');
+    }
     if (
       draft.exerciseType === 'FILL_IN_BLANK' &&
       !hasAnswerForEveryBlank(draft.content as FillInBlankContent, draft.validation as never)
@@ -154,7 +167,7 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
         'Enter the encounter type and the English description of the form. The form builder requires both, so students cannot leave them empty.',
       );
     }
-    if (!hasEnglishTexts(draft)) {
+    if (!hasEnglishTexts(draft) || !isQuestionImageComplete((draft.content as BaseExerciseContent).image)) {
       return t('lessonIncompleteDetail', 'Fix the marked fields, then save again.');
     }
     return undefined;
@@ -265,6 +278,7 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
       backTo={`/courses/${courseUuid}/edit`}
       backLabel={t('backToCourseEditor', 'Back to the course editor')}
       isSaving={isSaving}
+      isLocked={isUploading || isSaving}
       draft={draft}
       onSave={handleSave}
       renderPreview={(language) => (
@@ -294,8 +308,12 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
             labelText={t('exerciseType', 'Exercise type')}
             helperText={exercise && t('exerciseTypeFixed', 'The type of a saved exercise cannot change.')}
             value={draft.exerciseType}
-            disabled={Boolean(exercise)}
+            readOnly={Boolean(exercise)}
             onChange={(event) => {
+              // Carbon's read-only select blocks the mouse and arrow keys, but not typing the first letter of a type.
+              if (exercise) {
+                return;
+              }
               setBlockedSaves(0);
               change(createExerciseContent(event.target.value as ExerciseType));
             }}
@@ -360,6 +378,12 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
           </div>
         )}
         {typeForms[draft.exerciseType]}
+        <QuestionImageField
+          image={(draft.content as BaseExerciseContent).image}
+          onChange={(image) => changeAnswer({ ...(draft.content as BaseExerciseContent), image }, draft.validation)}
+          onUploadingChange={setIsUploading}
+          showErrors={blockedSaves > 0}
+        />
       </SectionCard>
       <SectionCard title={t('feedback', 'Feedback')} padded>
         <LocalizedTextInput

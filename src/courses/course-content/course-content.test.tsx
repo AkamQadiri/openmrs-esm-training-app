@@ -16,6 +16,7 @@ vi.mock('../../resources/enrollment.resource', () => ({
   completeModule: vi.fn(),
   startModule: vi.fn(),
   useEnrollment: vi.fn(),
+  useFirstTryResults: () => ({ firstTryResults: new Map(), mutate: vi.fn(), isLoading: false }),
 }));
 vi.mock('../../resources/exercise.resource', () => ({ useExercise: vi.fn() }));
 vi.mock('../../resources/attempt.resource', () => ({
@@ -141,6 +142,7 @@ describe('CourseContent', () => {
     await user.click(await screen.findByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByText('Finish the module before it first')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('This module could not be opened');
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
   });
 

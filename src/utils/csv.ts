@@ -1,5 +1,6 @@
 import { getLocale } from '@openmrs/esm-framework';
-import { toDate } from './helpers';
+import { toDate, toDateString } from './helpers';
+import { saveFile } from './download';
 
 export interface CSVRow {
   /** The row's number in the spreadsheet, counting empty rows too. */
@@ -107,12 +108,7 @@ export function getCSVDelimiter(locale: string): ',' | ';' {
  */
 export function downloadCSV(fileName: string, rows: Array<Array<string | number>>) {
   const csv = toCSV(rows, getCSVDelimiter(getLocale()));
-  const url = URL.createObjectURL(new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName;
-  link.click();
-  URL.revokeObjectURL(url);
+  saveFile(fileName, new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' }));
 }
 
 /** A date as YYYY-MM-DD in the user's time zone, which spreadsheets read in any language, or empty without one. */
@@ -120,9 +116,7 @@ export function toCSVDate(date: string | number | undefined): string {
   if (!date) {
     return '';
   }
-  const value = toDate(date);
-  const pad = (number: number) => String(number).padStart(2, '0');
-  return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
+  return toDateString(toDate(date));
 }
 
 /**

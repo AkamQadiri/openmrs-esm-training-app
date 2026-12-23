@@ -70,6 +70,20 @@ describe('ContinueLearningWidget', () => {
     expect(screen.getByRole('heading', { name: 'Course latest' })).toBeInTheDocument();
   });
 
+  it('offers to start a course the student has not opened, rather than to continue it', () => {
+    mockCourses();
+    vi.mocked(useEnrollment).mockReturnValue({
+      enrollment: { uuid: 'n', progressPercentage: 0 } as CourseEnrollment,
+      completedModuleUuids: new Set(),
+      startedModuleUuids: new Set(),
+      isLoading: false,
+    } as ReturnType<typeof useEnrollment>);
+    render(<ContinueLearningWidget />);
+
+    expect(screen.getByRole('button', { name: /Start course/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Continue course/ })).not.toBeInTheDocument();
+  });
+
   it('shows nothing to a user with no course in progress', () => {
     mockCourses(courseDetails.slice(0, 1));
     const { container } = render(<ContinueLearningWidget />);

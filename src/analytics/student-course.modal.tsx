@@ -13,6 +13,7 @@ import {
 } from '../resources/enrollment.resource';
 import { type CourseDetail, type CourseModule } from '../types';
 import { getErrorMessage, isolate } from '../utils/helpers';
+import { useModalHeaderRef } from '../utils/modal';
 import { useTrainingAccess } from '../utils/training-access';
 import styles from './student-course.scss';
 
@@ -36,6 +37,7 @@ type PendingReset = { module: CourseModule; progressUuid: string } | 'course';
  */
 const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, studentName, onChange, close }) => {
   const { t } = useTranslation();
+  const headerRef = useModalHeaderRef();
   const { canManageCourses } = useTrainingAccess();
   const { courseStructure, isLoading: isLoadingCourse, error: courseError } = useCourseStructure(detail.courseUuid);
   const records = useStudentModuleRecords(detail.enrollmentUuid);
@@ -196,6 +198,7 @@ const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, student
   return (
     <>
       <ModalHeader
+        ref={headerRef}
         closeModal={close}
         iconDescription={getCoreTranslation('close')}
         label={studentName}

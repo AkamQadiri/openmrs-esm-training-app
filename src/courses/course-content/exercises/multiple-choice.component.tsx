@@ -51,6 +51,9 @@ const MultipleChoice: React.FC<MultipleChoiceProps> = ({
       onChange={handleChange}
       orientation="vertical"
       readOnly={readOnly}
+      // Carbon only styles a read-only group, so screen readers would offer a graded answer as one to change.
+      role="radiogroup"
+      aria-readonly={readOnly}
     >
       {content.options.map((option) => (
         <RadioButton

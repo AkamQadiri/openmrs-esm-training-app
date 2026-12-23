@@ -67,6 +67,8 @@ export interface CourseStudent {
   dateCompleted?: string;
   assigned?: boolean;
   dateDue?: string;
+  /** Whether the course was not completed by its due date, as the server tells by the day in its time zone. */
+  overdue?: boolean;
   score?: number | null;
   /** Whether the student completed the course with a score that reaches its pass mark; null without a pass mark. */
   passed?: boolean | null;
@@ -100,7 +102,10 @@ export interface CourseDetail {
   dateLastAccessed?: number;
   progressPercentage: number;
   assigned: boolean;
-  dateDue?: number;
+  /** The day the course is due, such as "2026-12-31", through the end of which it is not overdue. */
+  dateDue?: string;
+  /** Whether the course was not completed by its due date, as the server tells by the day in its time zone. */
+  overdue: boolean;
   test: boolean;
   score?: number | null;
   passed?: boolean | null;

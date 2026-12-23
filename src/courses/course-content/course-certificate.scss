@@ -71,6 +71,11 @@
   @include type.type-style('code-02');
 }
 
+.certificate .verificationHelp {
+  @include type.type-style('body-compact-01');
+  overflow-wrap: anywhere;
+}
+
 @include mixins.print-only(certificate);
 
 // A named page, so that only the certificate prints in landscape, as the styles stay loaded after the user leaves it.

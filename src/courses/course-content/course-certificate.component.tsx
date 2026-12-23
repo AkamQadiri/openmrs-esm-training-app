@@ -108,12 +108,21 @@ const CourseCertificate: React.FC = () => {
             </p>
           )}
           {enrollment.verificationCode && (
-            <p className={styles.verificationCode}>
-              {t('verificationCodeIs', 'Verification code: {{code}}', {
-                code: isolate(enrollment.verificationCode),
-                interpolation: { escapeValue: false },
-              })}
-            </p>
+            <>
+              <p className={styles.verificationCode}>
+                {t('verificationCodeIs', 'Verification code: {{code}}', {
+                  code: isolate(enrollment.verificationCode),
+                  interpolation: { escapeValue: false },
+                })}
+              </p>
+              {/* The whole address, which a printed certificate needs. The page that opens checks the code. */}
+              <p className={styles.verificationHelp}>
+                {t('verifyCertificateAt', 'Training managers can verify this certificate at {{url}}', {
+                  url: isolate(getVerificationUrl(enrollment.verificationCode)),
+                  interpolation: { escapeValue: false },
+                })}
+              </p>
+            </>
           )}
         </section>
       ) : (
@@ -131,5 +140,10 @@ const CourseCertificate: React.FC = () => {
     </article>
   );
 };
+
+/** The address of the page that verifies a certificate, with its code. */
+function getVerificationUrl(code: string) {
+  return `${window.location.origin}${window.spaBase}/training/verify?code=${encodeURIComponent(code)}`;
+}
 
 export default CourseCertificate;

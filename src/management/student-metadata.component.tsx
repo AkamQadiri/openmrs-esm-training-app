@@ -18,7 +18,16 @@ import {
   Tag,
 } from '@carbon/react';
 import { isDesktop, PageHeader, showSnackbar, TrashCanIcon, useDebounce, useLayoutType } from '@openmrs/esm-framework';
-import { CoursesPictogram, InlineNotification, pageSizes, SectionCard, TablePagination } from '../components';
+import {
+  CoursesPictogram,
+  InlineNotification,
+  pageSizes,
+  PageTitle,
+  ResultCount,
+  SectionCard,
+  TablePagination,
+  useReportResultCount,
+} from '../components';
 import {
   retireStudentMetadata,
   type StudentMetadata,
@@ -41,6 +50,7 @@ const StudentMetadataPage: React.FC = () => {
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebounce(query);
   const [pageSize, setPageSize] = useState(pageSizes[0]);
+  const [resultCount, setResultCount] = useState<number | null>(null);
   const [selection, setSelection] = useState<Selection>({});
   const [isRetiring, setIsRetiring] = useState(false);
   const revalidate = useRevalidateStudentMetadata();
@@ -56,7 +66,10 @@ const StudentMetadataPage: React.FC = () => {
               name: isolate(items[uuids[0]]),
               interpolation: { escapeValue: false },
             })
-          : t('retireSelectedMetadataQuestion', 'Retire {{count}} concepts and forms?', { count: uuids.length }),
+          : t('retireSelectedMetadataQuestion', 'Retire {{count}} concepts and forms?', {
+              count: uuids.length,
+              defaultValue_one: 'Retire {{count}} concept or form?',
+            }),
       explanation: t(
         'retireMetadataExplanation',
         'Retired concepts and forms no longer show up when concepts or forms are chosen. Data already recorded with them stays, and an administrator can unretire them.',
@@ -99,7 +112,7 @@ const StudentMetadataPage: React.FC = () => {
 
   return (
     <div className={styles.container}>
-      <PageHeader title={title} illustration={<CoursesPictogram />} />
+      <PageHeader title={<PageTitle>{title}</PageTitle>} illustration={<CoursesPictogram />} />
       <SectionCard>
         <p className={styles.description}>
           {t(
@@ -126,12 +139,14 @@ const StudentMetadataPage: React.FC = () => {
             {t('retireSelected', 'Retire selected ({{count}})', { count: selectedCount })}
           </Button>
         </div>
+        <ResultCount count={resultCount} />
         {/* A new search starts on the first page. */}
         <StudentMetadataTable
           key={debouncedQuery}
           query={debouncedQuery}
           pageSize={pageSize}
           onPageSizeChange={setPageSize}
+          onResultCount={setResultCount}
           title={title}
           selection={selection}
           onSelectionChange={setSelection}
@@ -147,6 +162,8 @@ interface StudentMetadataTableProps {
   query: string;
   pageSize: number;
   onPageSizeChange: (pageSize: number) => void;
+  /** Gets the number of results once they are known, and null while they load or failed to. */
+  onResultCount: (count: number | null) => void;
   title: string;
   selection: Selection;
   onSelectionChange: (selection: Selection) => void;
@@ -158,6 +175,7 @@ const StudentMetadataTable: React.FC<StudentMetadataTableProps> = ({
   query,
   pageSize,
   onPageSizeChange,
+  onResultCount,
   title,
   selection,
   onSelectionChange,
@@ -167,6 +185,7 @@ const StudentMetadataTable: React.FC<StudentMetadataTableProps> = ({
   const { t } = useTranslation();
   const layout = useLayoutType();
   const { metadata, totalCount, currentPage, goTo, isLoading, error } = useStudentMetadata(query, pageSize);
+  useReportResultCount(onResultCount, { totalCount, isLoading, isEmpty: metadata.length === 0, error });
 
   // Another page keeps the table, and with it the focus on the pagination, until it arrives.
   if (isLoading && metadata.length === 0) {

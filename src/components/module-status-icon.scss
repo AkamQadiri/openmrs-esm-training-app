@@ -1,8 +1,9 @@
+@use '@carbon/colors';
 @use '@openmrs/esm-styleguide/src/vars' as *;
 
 // An icon that carries meaning needs a contrast of 3:1 against its background.
 .locked {
-  color: var(--cds-icon-secondary);
+  color: colors.$gray-70;
 }
 
 .completed {

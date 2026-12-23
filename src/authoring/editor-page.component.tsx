@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ButtonSet, Modal } from '@carbon/react';
-import { ArrowLeftIcon, navigate, ViewIcon } from '@openmrs/esm-framework';
+import { ArrowLeftIcon, getCoreTranslation, navigate, ViewIcon } from '@openmrs/esm-framework';
 import { InlineLoading } from '../components';
 import { ContentLanguageProvider } from '../utils/content-language';
 import { LanguageSwitcher, useEditingLanguages } from './editing-language.component';
@@ -109,6 +109,7 @@ const EditorPage: React.FC<EditorPageProps> = ({
           passiveModal
           size="lg"
           modalHeading={t('preview', 'Preview')}
+          closeButtonLabel={getCoreTranslation('close')}
           onRequestClose={() => setIsPreviewOpen(false)}
         >
           {/* Mounted only while open, so the preview starts from the draft as it is when opened. It takes the focus

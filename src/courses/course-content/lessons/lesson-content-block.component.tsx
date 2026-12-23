@@ -1,7 +1,7 @@
 import React, { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UnorderedList, OrderedList, ListItem } from '@carbon/react';
-import { DataTableWrapper, InlineNotification } from '../../../components';
+import { DataTableWrapper, EnlargeableImage, InlineNotification } from '../../../components';
 import { type CaptionFile, type ContentBlock, type LocalizedText, type MediaProperties } from '../../../types';
 import { useContentLanguage, useLanguageName, useTextLanguageAttributes } from '../../../utils/content-language';
 import { useMediaFile } from '../../../resources/media.resource';
@@ -143,8 +143,8 @@ interface MediaBlockProps {
   src: string;
 }
 
-/** An image, video or audio file of a lesson, or a message in its place when it does not load. */
-const MediaBlock: React.FC<MediaBlockProps> = ({ kind, properties, src }) => {
+/** An image, video or audio file of a lesson or exercise, or a message in its place when it does not load. */
+export const MediaBlock: React.FC<MediaBlockProps> = ({ kind, properties, src }) => {
   const { t } = useTranslation();
   const captionId = useId();
   const language = useContentLanguage();
@@ -182,7 +182,7 @@ const MediaBlock: React.FC<MediaBlockProps> = ({ kind, properties, src }) => {
     );
   } else if (kind === 'image') {
     media = (
-      <img
+      <EnlargeableImage
         src={src}
         alt={getLocalizedText(language, alt)}
         loading="lazy"

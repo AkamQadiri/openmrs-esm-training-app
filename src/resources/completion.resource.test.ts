@@ -9,7 +9,7 @@ const readFields = ['uuid', 'verificationCode', 'user', 'course', 'dateCompleted
 describe('completion requests', () => {
   it('ask for every field the verification page reads', () => {
     vi.mocked(useOpenmrsSWR).mockReturnValue({ data: undefined, isLoading: true } as ReturnType<typeof useOpenmrsSWR>);
-    renderHook(() => useCompletionByCode('K7QX-2M9P'));
+    renderHook(() => useCompletionByCode('K7QX2M9PWQ'));
 
     expect(requestedFields(vi.mocked(useOpenmrsSWR).mock.calls[0][0] as string)).toEqual(readFields);
   });

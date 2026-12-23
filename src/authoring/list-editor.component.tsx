@@ -49,18 +49,26 @@ function ListEditor<T>({
   }
   keyedItems.current = items;
 
-  // An added item takes the focus to its first field, where the author goes on to fill it in.
+  // Where the focus goes once a change shows. The buttons of a moved item keep it, as its key moves with it, except a
+  // button that the move disabled at the end of the list.
   const list = useRef<HTMLOListElement>(null);
-  const hasAdded = useRef(false);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const buttons = useRef<Record<string, HTMLButtonElement | null>>({});
+  const focusAfterChange = useRef<() => void>(null);
   useEffect(() => {
-    if (hasAdded.current) {
-      hasAdded.current = false;
-      list.current?.lastElementChild?.querySelector<HTMLElement>('input, textarea, select')?.focus();
-    }
+    focusAfterChange.current?.();
+    focusAfterChange.current = null;
   });
 
   const replace = (index: number, item: T) => onChange(items.map((current, i) => (i === index ? item : current)));
   const move = (index: number, offset: number) => {
+    const key = keys.current[index];
+    focusAfterChange.current = () => {
+      const pressed = buttons.current[`${key}-${offset < 0 ? 'up' : 'down'}`];
+      if (pressed?.disabled) {
+        buttons.current[`${key}-${offset < 0 ? 'down' : 'up'}`]?.focus();
+      }
+    };
     const moved = [...items];
     [moved[index], moved[index + offset]] = [moved[index + offset], moved[index]];
     const movedKeys = [...keys.current];
@@ -68,13 +76,20 @@ function ListEditor<T>({
     keys.current = movedKeys;
     onChange(moved);
   };
+  // The item that takes the removed one's place, or else the one before it, takes the focus to its remove button.
   const remove = (index: number) => {
     keys.current = keys.current.filter((_, i) => i !== index);
+    focusAfterChange.current = () => {
+      const key = keys.current[Math.min(index, keys.current.length - 1)];
+      (key !== undefined ? buttons.current[`${key}-remove`] : addButton.current)?.focus();
+    };
     onChange(items.filter((_, i) => i !== index));
     onItemRemoved?.(items[index], index);
   };
+  // An added item takes the focus to its first field, where the author goes on to fill it in.
   const add = (item: T) => {
-    hasAdded.current = true;
+    focusAfterChange.current = () =>
+      list.current?.lastElementChild?.querySelector<HTMLElement>('input, textarea, select')?.focus();
     keys.current = [...keys.current, nextKey.current++];
     onChange([...items, item]);
   };
@@ -93,6 +108,7 @@ function ListEditor<T>({
                   item: itemLabel(index),
                   interpolation: { escapeValue: false },
                 })}
+                ref={(button: HTMLButtonElement | null) => (buttons.current[`${keys.current[index]}-up`] = button)}
                 disabled={index === 0}
                 onClick={() => move(index, -1)}
               >
@@ -105,6 +121,7 @@ function ListEditor<T>({
                   item: itemLabel(index),
                   interpolation: { escapeValue: false },
                 })}
+                ref={(button: HTMLButtonElement | null) => (buttons.current[`${keys.current[index]}-down`] = button)}
                 disabled={index === items.length - 1}
                 onClick={() => move(index, 1)}
               >
@@ -117,6 +134,7 @@ function ListEditor<T>({
                   item: itemLabel(index),
                   interpolation: { escapeValue: false },
                 })}
+                ref={(button: HTMLButtonElement | null) => (buttons.current[`${keys.current[index]}-remove`] = button)}
                 onClick={() => remove(index)}
               >
                 <TrashCanIcon size={16} />
@@ -127,6 +145,7 @@ function ListEditor<T>({
       )}
       {createItem && (
         <Button
+          ref={addButton}
           className={styles.addButton}
           kind="ghost"
           size="sm"

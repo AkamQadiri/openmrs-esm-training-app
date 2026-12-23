@@ -129,7 +129,7 @@ describe('LessonEditor', () => {
     );
   });
 
-  it('warns about an image without text for screen readers, and saves it all the same', async () => {
+  it('saves an image only with text for screen readers or marked as decorative', async () => {
     const user = userEvent.setup();
     vi.mocked(saveLesson).mockResolvedValue({ data: { uuid: 'l1' } } as never);
     vi.mocked(useEditableLesson).mockReturnValue({
@@ -142,16 +142,24 @@ describe('LessonEditor', () => {
         <LessonEditor />
       </MemoryRouter>,
     );
-    const warning = /Screen readers skip an image without this text/;
 
     await user.click(screen.getByRole('button', { name: /^Add block/ }));
     await user.click(screen.getByRole('menuitem', { name: 'Image' }));
-    expect(screen.queryByText(warning)).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Or link to a file'), 'https://example.org/form.png');
-    expect(screen.getByText(warning)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(saveLesson).toHaveBeenCalled();
+    expect(saveLesson).not.toHaveBeenCalled();
+    expect(screen.getByText('Describe the image, or mark it as decorative.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('checkbox', { name: /Decorative image/ }));
+    expect(screen.queryByLabelText('Text for screen readers')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(saveLesson).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: [{ type: 'image', properties: { url: 'https://example.org/form.png', alt: { en: '' } } }],
+      }),
+    );
   });
 
   it('marks what keeps a lesson from being saved instead of sending it', async () => {
@@ -243,7 +251,7 @@ describe('LessonEditor', () => {
 
     await user.click(screen.getAllByRole('button', { name: /^Add block below/ })[0]);
     await user.click(screen.getByRole('menuitem', { name: 'List' }));
-    expect(screen.getAllByRole('heading', { level: 5 }).map((heading) => heading.textContent)).toEqual([
+    expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual([
       'Paragraph',
       'List',
       'Paragraph',

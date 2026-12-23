@@ -41,6 +41,9 @@ const TrueFalse: React.FC<TrueFalseProps> = ({ content, onResponseChange, initia
       onChange={handleChange}
       orientation="vertical"
       readOnly={readOnly}
+      // Carbon only styles a read-only group, so screen readers would offer a graded answer as one to change.
+      role="radiogroup"
+      aria-readonly={readOnly}
     >
       <RadioButton id="option-true" labelText={t('true', 'True')} value="true" />
       <RadioButton id="option-false" labelText={t('false', 'False')} value="false" />

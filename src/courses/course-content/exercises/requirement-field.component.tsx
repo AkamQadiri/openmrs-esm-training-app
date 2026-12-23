@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import classNames from 'classnames';
 import { useTranslation } from 'react-i18next';
 import { CopyButton } from '@carbon/react';
@@ -15,6 +15,8 @@ interface RequirementFieldProps {
 /** A label and value in a list of the things the student must create. */
 const RequirementField: React.FC<RequirementFieldProps> = ({ label, value, copyable = true, className }) => {
   const { t } = useTranslation();
+  // The button shows its feedback as it is clicked, and the copy fails a moment later if the browser refuses it.
+  const [copyFailed, setCopyFailed] = useState(false);
 
   return (
     <div className={classNames(styles.requirementField, className)}>
@@ -26,8 +28,15 @@ const RequirementField: React.FC<RequirementFieldProps> = ({ label, value, copya
         {copyable && navigator.clipboard && (
           <CopyButton
             iconDescription={t('copyItem', 'Copy {{item}}', { item: label, interpolation: { escapeValue: false } })}
-            feedback={t('copied', 'Copied to clipboard')}
-            onClick={() => navigator.clipboard.writeText(String(value))}
+            feedback={
+              copyFailed
+                ? t('notCopied', 'Could not copy. Select the text and copy it.')
+                : t('copied', 'Copied to clipboard')
+            }
+            onClick={() => {
+              setCopyFailed(false);
+              navigator.clipboard.writeText(String(value)).catch(() => setCopyFailed(true));
+            }}
           />
         )}
       </dd>

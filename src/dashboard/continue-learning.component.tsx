@@ -6,7 +6,7 @@ import { CourseProgress, SectionCard } from '../components';
 import { useCourseStructure } from '../resources/course.resource';
 import { useEnrollment } from '../resources/enrollment.resource';
 import { type CourseDetail } from '../types';
-import { formatPercentage, getModuleUrl, getResumeModule, isolate } from '../utils/helpers';
+import { compareDueDates, formatPercentage, getModuleUrl, getResumeModule, isolate } from '../utils/helpers';
 import styles from './continue-learning.scss';
 
 /**
@@ -20,12 +20,7 @@ export function getCoursesToContinue(courseDetails: Array<CourseDetail>) {
   const realCourses = courseDetails.filter((detail) => !detail.test);
   const inProgress = realCourses
     .filter((detail) => detail.dateCompleted == null)
-    .sort((a, b) => {
-      if (a.dateDue != null || b.dateDue != null) {
-        return (a.dateDue ?? Infinity) - (b.dateDue ?? Infinity);
-      }
-      return lastActivity(b) - lastActivity(a);
-    });
+    .sort((a, b) => compareDueDates(a.dateDue, b.dateDue) || lastActivity(b) - lastActivity(a));
   const notPassed = realCourses
     .filter((detail) => detail.dateCompleted != null && detail.passed === false)
     .sort((a, b) => b.dateCompleted - a.dateCompleted);
@@ -82,7 +77,7 @@ const ContinueLearning: React.FC<ContinueLearningProps> = ({ courseUuids }) => {
     return (
       <SectionCard title={title} padded>
         <article className={styles.course}>
-          <h5 dir="auto">{courseStructure.name}</h5>
+          <h3 dir="auto">{courseStructure.name}</h3>
           <p>
             {t('belowPassMark', 'Your score is below the pass mark of {{passMark}}', {
               passMark: formatPercentage(enrollment.passMark),
@@ -109,16 +104,23 @@ const ContinueLearning: React.FC<ContinueLearningProps> = ({ courseUuids }) => {
   }
 
   const resumeModule = getResumeModule(modules, enrollment, completedModuleUuids, startedModuleUuids);
+  // An assigned course the student has not opened yet is started, not continued.
+  const isStarted = completedModuleUuids.size > 0 || startedModuleUuids.size > 0;
 
   return (
     <SectionCard title={title} padded>
       <article className={styles.course}>
-        <h5 dir="auto">{courseStructure.name}</h5>
+        <h3 dir="auto">{courseStructure.name}</h3>
         <p>
-          {t('continueWith', 'Continue with {{module}}', {
-            module: isolate(resumeModule.display),
-            interpolation: { escapeValue: false },
-          })}
+          {isStarted
+            ? t('continueWith', 'Continue with {{module}}', {
+                module: isolate(resumeModule.display),
+                interpolation: { escapeValue: false },
+              })
+            : t('startWith', 'Start with {{module}}', {
+                module: isolate(resumeModule.display),
+                interpolation: { escapeValue: false },
+              })}
         </p>
         <CourseProgress enrollment={enrollment} className={styles.progress} />
         <Button
@@ -127,7 +129,7 @@ const ContinueLearning: React.FC<ContinueLearningProps> = ({ courseUuids }) => {
           renderIcon={(props) => <ArrowRightIcon size={16} {...props} />}
           onClick={() => navigate({ to: getModuleUrl(courseUuid, resumeModule) })}
         >
-          {t('continueCourse', 'Continue course')}
+          {isStarted ? t('continueCourse', 'Continue course') : t('startCourse', 'Start course')}
         </Button>
       </article>
     </SectionCard>

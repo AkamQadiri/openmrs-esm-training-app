@@ -51,6 +51,15 @@ export type ExerciseAttemptStatus = 'IN_PROGRESS' | 'COMPLETED';
 export interface BaseExerciseContent {
   instructions?: LocalizedText;
   hint?: LocalizedText;
+  /** An image shown with the question, such as a screenshot it asks about. */
+  image?: ExerciseImage;
+}
+
+/** An uploaded image, by its uuid, or one linked by its address, with what it shows for those who cannot see it. */
+export interface ExerciseImage {
+  uuid?: string;
+  url?: string;
+  alt: LocalizedText;
 }
 
 export interface MultipleChoiceContent extends BaseExerciseContent {

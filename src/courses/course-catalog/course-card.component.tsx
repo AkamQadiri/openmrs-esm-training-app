@@ -4,7 +4,7 @@ import { Tile, Button } from '@carbon/react';
 import { navigate } from '@openmrs/esm-framework';
 import { CourseLanguagesTag, CourseProgress, CourseStatusTag, DurationDisplay, EnrollmentTags } from '../../components';
 import { type CourseEnrollment, type Course } from '../../types';
-import { getCourseActionLabel, hasPartialEstimate } from '../../utils/helpers';
+import { getCourseActionLabel, hasPartialEstimate, isTryOutOfPublishedCourse } from '../../utils/helpers';
 import styles from './course-card.scss';
 
 interface CourseCardProps {
@@ -52,7 +52,14 @@ const CourseCard: React.FC<CourseCardProps> = ({ course, enrollment }) => {
             <CourseProgress enrollment={enrollment} />
           </div>
           <Button kind="primary" size="sm" onClick={handleViewCourse}>
-            {enrollment ? getCourseActionLabel(t, enrollment) : t('viewCourse', 'View course')}
+            {enrollment && !isTryOutOfPublishedCourse(course, enrollment)
+              ? getCourseActionLabel(t, enrollment)
+              : t('viewCourse', 'View course')}
+            {/* So that each card's button has its own name in a list of the page's buttons. */}
+            <span className="cds--visually-hidden" dir="auto">
+              {' '}
+              {course.name}
+            </span>
           </Button>
         </footer>
       </Tile>

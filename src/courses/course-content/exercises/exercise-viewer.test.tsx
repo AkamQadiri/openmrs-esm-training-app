@@ -112,7 +112,11 @@ describe('ExerciseViewer', () => {
     expect(mockStartExerciseAttempt).toHaveBeenCalledWith('enrollment-uuid', 'exercise-uuid');
 
     const submit = screen.getByRole('button', { name: 'Submit' });
-    expect(submit).toBeDisabled();
+    // Not disabled, which would take it out of the tab order, but marked so and saying why.
+    expect(submit).toHaveAttribute('aria-disabled', 'true');
+    expect(submit).toHaveAccessibleDescription('Answer every part of the exercise to submit it.');
+    await user.click(submit);
+    expect(mockSubmitExerciseAttempt).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole('radio', { name: 'True' }));
     await user.click(submit);
@@ -133,7 +137,7 @@ describe('ExerciseViewer', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Start exercise' }));
     await user.click(screen.getByRole('radio', { name: 'True' }));
-    expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Submit' })).toHaveAttribute('aria-disabled', 'false');
 
     // An author edits the exercise, and the student's page loads the new version.
     const edited = { ...exercise, content: { ...exercise.content, statement: { en: 'OpenMRS is free.' } } } as Exercise;
@@ -141,7 +145,7 @@ describe('ExerciseViewer', () => {
     rerender(<ExerciseViewer exerciseUuid={exercise.uuid} enrollment={enrollment} mutateEnrollment={vi.fn()} />);
 
     expect(screen.getByRole('radio', { name: 'True' })).not.toBeChecked();
-    expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Submit' })).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('keeps the answer from changing while it is submitted', async () => {
@@ -249,6 +253,28 @@ describe('ExerciseViewer', () => {
     expect(screen.getByText('Your first answer counts toward your score.')).toBeInTheDocument();
   });
 
+  it('says after a right retry that the score keeps the wrong first answer', () => {
+    savedAttempts = [
+      attempt({ uuid: 'retry', status: 'COMPLETED', correct: true, response: { answer: true } }),
+      attempt({ uuid: 'first', status: 'COMPLETED', correct: false, canRetry: true, response: { answer: false } }),
+    ];
+    showExerciseViewer(vi.fn(), undefined, true);
+
+    expect(screen.getByText('Your score counts your first answer, which was wrong.')).toBeInTheDocument();
+  });
+
+  it('shows the image of the question, named by what it shows', () => {
+    const image = { url: 'https://example.org/chart.png', alt: { en: 'A temperature chart' } };
+    mockUseExercise.mockReturnValue({
+      exercise: { ...exercise, content: { ...exercise.content, image } },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useExercise>);
+    savedAttempts = [attempt({})];
+    showExerciseViewer();
+
+    expect(screen.getByRole('img', { name: 'A temperature chart' })).toHaveAttribute('src', image.url);
+  });
+
   it('does not mention attempts for an exercise that allows retries', () => {
     mockUseExercise.mockReturnValue({ exercise: { ...exercise, allowRetry: true }, isLoading: false } as ReturnType<
       typeof useExercise
@@ -285,12 +311,30 @@ describe('ExerciseViewer', () => {
     expect(screen.queryByText('Wrong answer')).not.toBeInTheDocument();
     // The hint stays, as it helps with the next answer.
     expect(screen.getByText('Check the license.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Submit' })).toHaveAttribute('aria-disabled', 'true');
     await user.click(screen.getByRole('radio', { name: 'True' }));
     await user.click(screen.getByRole('button', { name: 'Submit' }));
     expect(mockSubmitExerciseAttempt).toHaveBeenLastCalledWith('enrollment-uuid', 'second-attempt-uuid', {
       answer: true,
     });
+  });
+
+  it('does not submit the wrong answer shown before a retry, whatever exercise type shows it', async () => {
+    const user = userEvent.setup();
+    savedAttempts = [attempt({ status: 'COMPLETED', correct: false, canRetry: true, response: { answer: false } })];
+    mockStartExerciseAttempt.mockImplementation(async () => {
+      savedAttempts = [attempt({ uuid: 'second-attempt-uuid' }), ...savedAttempts];
+      return { data: savedAttempts[0] } as Awaited<ReturnType<typeof startExerciseAttempt>>;
+    });
+    showExerciseViewer();
+
+    expect(screen.getByRole('radio', { name: 'False' })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Retry exercise' }));
+
+    expect(screen.getByRole('radio', { name: 'False' })).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Submit' })).toHaveAttribute('aria-disabled', 'true');
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(mockSubmitExerciseAttempt).not.toHaveBeenCalled();
   });
 
   it("starts a retry from the exercise's order rather than the last answer", async () => {
@@ -464,7 +508,9 @@ describe('ExerciseViewer', () => {
     await user.click(screen.getByRole('button', { name: 'Start exercise' }));
     const uuidInput = screen.getByRole('textbox', { name: 'Or enter the UUID of your concept' });
     await user.type(uuidInput, 'not a uuid');
-    expect(screen.getByRole('button', { name: 'Check my work' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Check my work' })).toHaveAccessibleDescription(
+      'Correct the UUID, or clear it, to check your work.',
+    );
 
     await user.clear(uuidInput);
     await user.click(screen.getByRole('button', { name: 'Check my work' }));

@@ -106,11 +106,6 @@ export function purgeCourse(courseUuid: string) {
   return openmrsFetch(`${restBaseUrl}/training/course/${courseUuid}?purge=true`, { method: 'DELETE' });
 }
 
-/** The address that downloads the course as a course archive, a ZIP file another server can import. */
-export function getCourseArchiveUrl(courseUuid: string) {
-  return `${window.openmrsBase}${restBaseUrl}/training/coursearchive/${courseUuid}`;
-}
-
 /**
  * Creates a course from a course archive, or from a course.json on its own, as an unpublished draft. The server
  * answers 409 for a course it already has, which can be imported again as a copy under new uuids.

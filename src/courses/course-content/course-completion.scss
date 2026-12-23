@@ -38,8 +38,29 @@
   }
 }
 
-.feedbackTitle {
+.sectionTitle {
   @include type.type-style('heading-03');
+}
+
+.firstTriesNote {
+  @include type.type-style('body-01');
+  margin-block-start: layout.$spacing-03;
+}
+
+.firstTries {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-03;
+  margin-block-start: layout.$spacing-04;
+}
+
+.firstTry {
+  @include mixins.text-with-tags;
+}
+
+.unscored {
+  @include type.type-style('helper-text-01');
+  color: $text-02;
 }
 
 .completedActions {

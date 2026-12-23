@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { showSnackbar } from '@openmrs/esm-framework';
@@ -29,6 +29,18 @@ function mockLookups() {
 }
 
 describe('AssignCourseModal', () => {
+  it('names the dialog by its title and moves the focus to its first control', () => {
+    mockLookups();
+    render(
+      <div role="dialog">
+        <AssignCourseModal courseUuid="c1" courseName="Forms" close={vi.fn()} />
+      </div>,
+    );
+
+    expect(screen.getByRole('dialog', { name: 'Assign {{course}}' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Chosen users' })).toHaveFocus();
+  });
+
   it('assigns the course to the chosen users', async () => {
     const user = userEvent.setup();
     mockLookups();
@@ -96,6 +108,17 @@ describe('AssignCourseModal', () => {
     await user.click(screen.getByRole('button', { name: 'Assign' }));
 
     await waitFor(() => expect(assignCourse).toHaveBeenCalledWith('c1', { role: 'nurse' }, null));
+  });
+
+  it('does not assign with a due date that has passed, which the server refuses', async () => {
+    const user = userEvent.setup();
+    mockLookups();
+    render(<AssignCourseModal courseUuid="c1" courseName="Forms" close={vi.fn()} />);
+    await user.click(screen.getByLabelText('Everyone with a role'));
+
+    fireEvent.change(screen.getByLabelText('Due date (optional)'), { target: { value: '2020-01-01' } });
+
+    expect(screen.getByRole('button', { name: 'Assign' })).toBeDisabled();
   });
 
   it('warns and stays open when the role reaches nobody who can take courses', async () => {

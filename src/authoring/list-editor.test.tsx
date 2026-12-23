@@ -33,6 +33,28 @@ describe('ListEditor', () => {
     expect(screen.getAllByLabelText('Name').map((input) => (input as HTMLInputElement).value)).toEqual(['b', 'c', 'a']);
   });
 
+  it('moves the focus to the other move button of an item moved to the end of the list', async () => {
+    const user = userEvent.setup();
+    render(<Host />);
+
+    await user.click(screen.getAllByRole('button', { name: 'Move {{item}} down' })[1]);
+
+    expect(screen.getAllByRole('button', { name: 'Move {{item}} up' })[2]).toHaveFocus();
+  });
+
+  it('moves the focus to the remove button of the item that takes the place of a removed one', async () => {
+    const user = userEvent.setup();
+    render(<Host />);
+
+    await user.click(screen.getAllByRole('button', { name: 'Remove {{item}}' })[1]);
+    expect(screen.getAllByRole('button', { name: 'Remove {{item}}' })[1]).toHaveFocus();
+    await user.click(screen.getAllByRole('button', { name: 'Remove {{item}}' })[1]);
+    expect(screen.getAllByRole('button', { name: 'Remove {{item}}' })[0]).toHaveFocus();
+    await user.click(screen.getAllByRole('button', { name: 'Remove {{item}}' })[0]);
+
+    expect(screen.getByRole('button', { name: /Add item/ })).toHaveFocus();
+  });
+
   it('moves the focus to the field of an added item', async () => {
     const user = userEvent.setup();
     render(<Host />);

@@ -1,6 +1,8 @@
+@use '@carbon/colors';
 @use '@carbon/layout';
 @use '@carbon/type';
 @use '@openmrs/esm-styleguide/src/vars' as *;
+@use '../../../mixins';
 
 .howTo {
   @include type.type-style('helper-text-01');
@@ -38,6 +40,9 @@
   color: $ui-05;
   text-align: start;
   overflow-wrap: anywhere;
+  // A long word that a narrow column would split breaks with a hyphen where the language allows; shorter words wrap.
+  hyphens: auto;
+  hyphenate-limit-chars: 12 5 5;
   background-color: $ui-02;
   border: 1px solid $color-gray-30;
   cursor: pointer;
@@ -47,8 +52,7 @@
   }
 
   &:focus-visible {
-    outline: 2px solid var(--cds-focus);
-    outline-offset: -2px;
+    @include mixins.focus-ring(-2px);
   }
 
   &.matched {
@@ -58,7 +62,7 @@
   &.selected {
     background-color: $color-blue-10;
     border-color: $interactive-01;
-    outline: 2px solid var(--cds-focus);
+    outline: 2px solid colors.$blue-60;
     outline-offset: -2px;
   }
 

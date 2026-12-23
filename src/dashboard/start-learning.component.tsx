@@ -17,11 +17,11 @@ const StartLearning: React.FC<StartLearningProps> = ({ allCompleted = false }) =
   return (
     <SectionCard title={t('startLearning', 'Start learning')} padded>
       <div className={styles.course}>
-        <h5>
+        <h3>
           {allCompleted
             ? t('allCoursesCompleted', 'You have completed all your courses')
             : t('noCoursesYet', 'You are not enrolled in a course yet')}
-        </h5>
+        </h3>
         <p>
           {allCompleted
             ? t('findAnotherCourse', 'Find another course in the catalog.')

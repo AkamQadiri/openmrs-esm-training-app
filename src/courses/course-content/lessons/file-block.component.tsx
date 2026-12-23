@@ -1,9 +1,10 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@carbon/react';
-import { DocumentIcon, DownloadIcon } from '@openmrs/esm-framework';
+import { DocumentIcon, DownloadIcon, restBaseUrl, showSnackbar } from '@openmrs/esm-framework';
 import { useMediaFile } from '../../../resources/media.resource';
-import { formatFileSize, getMediaUrl } from '../../../utils/helpers';
+import { downloadFile } from '../../../utils/download';
+import { formatFileSize, getErrorMessage, getMediaUrl, isolate } from '../../../utils/helpers';
 import styles from './lesson-content-block.scss';
 
 interface FileBlockProps {
@@ -18,6 +19,21 @@ const FileBlock: React.FC<FileBlockProps> = ({ uuid, title }) => {
   const { filename, size } = useMediaFile(uuid);
   const url = getMediaUrl({ uuid });
   const name = title || filename || t('file', 'File');
+
+  const download = async () => {
+    try {
+      await downloadFile(`${restBaseUrl}/training/media/${uuid}?download=true`, filename ?? name);
+    } catch (error) {
+      showSnackbar({
+        kind: 'error',
+        title: t('fileNotDownloaded', '{{name}} could not be downloaded', {
+          name: isolate(name),
+          interpolation: { escapeValue: false },
+        }),
+        subtitle: getErrorMessage(t, error),
+      });
+    }
+  };
 
   return (
     <div className={styles.fileBlock}>
@@ -44,7 +60,7 @@ const FileBlock: React.FC<FileBlockProps> = ({ uuid, title }) => {
       <Button
         kind="ghost"
         size="sm"
-        href={`${url}?download=true`}
+        onClick={download}
         renderIcon={(props) => <DownloadIcon size={16} {...props} />}
         aria-label={t('downloadFile', 'Download {{name}}', { name, interpolation: { escapeValue: false } })}
       >

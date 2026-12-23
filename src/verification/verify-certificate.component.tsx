@@ -3,9 +3,16 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { Button, Layer, TextInput } from '@carbon/react';
 import { ErrorState, PageHeader } from '@openmrs/esm-framework';
-import { AnalyticsPictogram, InlineLoading, InlineNotification, StatisticsGrid, StatisticTile } from '../components';
+import {
+  AnalyticsPictogram,
+  InlineLoading,
+  InlineNotification,
+  PageTitle,
+  StatisticsGrid,
+  StatisticTile,
+} from '../components';
 import { useCompletionByCode } from '../resources/completion.resource';
-import { formatLongDate, formatPassed, formatPercentage, formatScore } from '../utils/helpers';
+import { formatOptionalDate, formatPassed, formatPercentage, formatScore, isolate } from '../utils/helpers';
 import styles from './verify-certificate.scss';
 
 /**
@@ -25,6 +32,22 @@ const VerifyCertificate: React.FC = () => {
   }
   const { completion, isLoading, error } = useCompletionByCode(code);
   const title = t('verifyCertificate', 'Verify a certificate');
+
+  // What the search found, said by screen readers when it shows, since the result appears away from the field.
+  let announcement = '';
+  if (code && !isLoading) {
+    if (error) {
+      announcement = t('codeNotChecked', 'The code could not be checked');
+    } else if (!completion) {
+      announcement = t('noCertificateWithCode', 'No certificate with this code');
+    } else {
+      announcement = t('certificateFoundFor', 'Certificate found: {{student}}, {{course}}', {
+        student: isolate(completion.user.person?.display ?? completion.user.display),
+        course: isolate(completion.course.display),
+        interpolation: { escapeValue: false },
+      });
+    }
+  }
 
   let result: React.ReactNode;
   if (!code) {
@@ -58,7 +81,7 @@ const VerifyCertificate: React.FC = () => {
         <StatisticsGrid>
           <StatisticTile
             label={t('completedDate', 'Completed date')}
-            value={formatLongDate(completion.dateCompleted)}
+            value={formatOptionalDate(completion.dateCompleted)}
           />
           <StatisticTile
             label={t('score', 'Score')}
@@ -79,7 +102,7 @@ const VerifyCertificate: React.FC = () => {
 
   return (
     <div className={styles.page}>
-      <PageHeader title={title} illustration={<AnalyticsPictogram />} />
+      <PageHeader title={<PageTitle>{title}</PageTitle>} illustration={<AnalyticsPictogram />} />
       <form
         className={styles.form}
         onSubmit={(event) => {
@@ -104,17 +127,20 @@ const VerifyCertificate: React.FC = () => {
           {t('verify', 'Verify')}
         </Button>
       </form>
+      <p role="status" className="cds--visually-hidden">
+        {announcement}
+      </p>
       {result}
     </div>
   );
 };
 
 /**
- * The code without the spaces that a code copied or read aloud in groups can have, or the invisible direction marks that
- * the certificate prints around it and a copy can take along.
+ * The code without the spaces or dashes that a code copied or read aloud in groups can have, or the invisible direction
+ * marks that the certificate prints around it and a copy can take along. The server ignores them too.
  */
 function toCode(text: string) {
-  return text.replace(/[\s\p{Cf}]/gu, '');
+  return text.replace(/[\s\p{Pd}\p{Cf}]/gu, '');
 }
 
 export default VerifyCertificate;

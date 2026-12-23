@@ -1,16 +1,11 @@
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, MenuButton, MenuItem } from '@carbon/react';
-import { navigate, PenIcon, showSnackbar, UserFollowIcon } from '@openmrs/esm-framework';
-import {
-  duplicateCourse,
-  getCourseArchiveUrl,
-  purgeCourse,
-  restoreCourse,
-  retireCourse,
-} from '../../resources/course.resource';
+import { navigate, PenIcon, restBaseUrl, showSnackbar, UserFollowIcon } from '@openmrs/esm-framework';
+import { duplicateCourse, purgeCourse, restoreCourse, retireCourse } from '../../resources/course.resource';
 import { type CourseStructure } from '../../types';
 import { showConfirmModal } from '../../utils/confirm';
+import { downloadFile } from '../../utils/download';
 import { getErrorMessage, isolate } from '../../utils/helpers';
 import { openModal } from '../../utils/modal';
 import { useTrainingAccess } from '../../utils/training-access';
@@ -81,6 +76,18 @@ const CourseManageActions: React.FC<CourseManageActionsProps> = ({ courseUuid, c
         ),
     );
 
+  const exportCourse = async () => {
+    try {
+      await downloadFile(`${restBaseUrl}/training/coursearchive/${courseUuid}`, `${course.name}.zip`);
+    } catch (error) {
+      showSnackbar({
+        kind: 'error',
+        title: t('courseNotExported', 'The course could not be exported'),
+        subtitle: getErrorMessage(t, error),
+      });
+    }
+  };
+
   const purge = () =>
     confirm(
       t('deleteCourseQuestion', 'Delete {{course}} permanently?', names),
@@ -134,11 +141,7 @@ const CourseManageActions: React.FC<CourseManageActionsProps> = ({ courseUuid, c
       )}
       {/* What a manager does less often, so that the course's header stays short. */}
       <MenuButton kind="ghost" label={t('moreActions', 'More actions')}>
-        {/* The server sends the archive as an attachment, so the page stays. */}
-        <MenuItem
-          label={t('exportCourse', 'Export course')}
-          onClick={() => window.location.assign(getCourseArchiveUrl(courseUuid))}
-        />
+        <MenuItem label={t('exportCourse', 'Export course')} onClick={exportCourse} />
         <MenuItem
           label={t('duplicateCourse', 'Duplicate course')}
           disabled={isBusy}

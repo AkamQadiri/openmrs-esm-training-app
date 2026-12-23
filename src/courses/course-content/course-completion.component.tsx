@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
-import { Button, Form, TextArea, RadioButtonGroup, RadioButton, SkeletonText } from '@carbon/react';
+import { Button, Form, TextArea, RadioButtonGroup, RadioButton, SkeletonText, Tag } from '@carbon/react';
 import { ConfigurableLink, ErrorState, navigate, showSnackbar } from '@openmrs/esm-framework';
 import { InlineNotification } from '../../components';
 import { submitCourseFeedback, useCourseFeedback, useCourseStructure } from '../../resources/course.resource';
-import { useEnrollment } from '../../resources/enrollment.resource';
-import { formatLongDate, formatPercentage, getErrorMessage, translateCharacterCounter } from '../../utils/helpers';
+import { useEnrollment, useFirstTryResults } from '../../resources/enrollment.resource';
+import { type CourseModule } from '../../types';
+import { formatOptionalDate, formatPercentage, getErrorMessage, translateCharacterCounter } from '../../utils/helpers';
 import styles from './course-completion.scss';
 
 type RatingName = 'clarityRating' | 'difficultyRating' | 'usefulnessRating' | 'overallRating';
@@ -39,12 +40,75 @@ const RatingInput: React.FC<RatingInputProps> = ({ label, name, value, onChange,
   </RadioButtonGroup>
 );
 
+interface FirstTriesProps {
+  /** The course's exercises that the student answered. */
+  modules: Array<CourseModule>;
+  firstTryResults: Map<string, boolean>;
+  unscoredModuleUuids: Set<string>;
+  /** Whether the course has required modules, of which alone the exercises count toward the score. */
+  hasRequiredModules: boolean;
+}
+
+/**
+ * Whether the student's first answer to each exercise was right, which is what the score counts, so that a wrong first
+ * answer put right later is not mistaken for one that counts.
+ */
+const FirstTries: React.FC<FirstTriesProps> = ({
+  modules,
+  firstTryResults,
+  unscoredModuleUuids,
+  hasRequiredModules,
+}) => {
+  const { t } = useTranslation();
+  if (modules.length === 0) {
+    return null;
+  }
+  return (
+    <section aria-labelledby="first-tries-title">
+      <h2 id="first-tries-title" className={styles.sectionTitle}>
+        {t('yourFirstAnswers', 'Your first answers')}
+      </h2>
+      <p className={styles.firstTriesNote}>
+        {hasRequiredModules
+          ? t('firstAnswerToRequiredCounts', 'Your first answer to each required exercise counts toward your score.')
+          : t('firstAnswerToEachCounts', 'Your first answer to each exercise counts toward your score.')}
+      </p>
+      <ul className={styles.firstTries}>
+        {modules.map((module) => {
+          const isRight = firstTryResults.get(module.exercise.uuid);
+          return (
+            <li key={module.uuid} className={styles.firstTry}>
+              <span dir="auto">{module.display}</span>
+              <Tag type={isRight ? 'green' : 'red'} size="sm">
+                {isRight ? t('right', 'Right') : t('wrong', 'Wrong')}
+              </Tag>
+              {unscoredModuleUuids.has(module.uuid) && (
+                <span className={styles.unscored}>{t('notInScore', 'Not in the score')}</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+};
+
 /** Where a student lands after finishing a course: the date they finished it, their certificate and the feedback form. */
 const CourseCompletion: React.FC = () => {
   const { t } = useTranslation();
   const { courseUuid } = useParams<{ courseUuid: string }>();
   const { courseStructure: course, isLoading: isLoadingCourse, error: courseError } = useCourseStructure(courseUuid);
-  const { enrollment, isLoading: isLoadingEnrollment, error: enrollmentError } = useEnrollment(courseUuid);
+  const {
+    enrollment,
+    unscoredModuleUuids,
+    isLoading: isLoadingEnrollment,
+    error: enrollmentError,
+  } = useEnrollment(courseUuid);
+  const {
+    firstTryResults,
+    isLoading: isLoadingFirstTries,
+    error: firstTriesError,
+  } = useFirstTryResults(enrollment?.uuid);
   const {
     feedback: existingFeedback,
     mutate: mutateFeedback,
@@ -112,10 +176,14 @@ const CourseCompletion: React.FC = () => {
     }
   };
 
-  const title =
-    enrollment?.passed === false ? t('courseNotPassed', 'Course not passed') : t('courseCompleted', 'Course completed');
+  let title = t('courseCompleted', 'Course completed');
+  if (!enrollment?.dateCompleted) {
+    title = t('courseNotCompleted', 'Course not completed');
+  } else if (enrollment.passed === false) {
+    title = t('courseNotPassed', 'Course not passed');
+  }
 
-  if (isLoadingCourse || isLoadingEnrollment || isLoadingFeedback) {
+  if (isLoadingCourse || isLoadingEnrollment || isLoadingFirstTries || isLoadingFeedback) {
     return (
       <div className={styles.completionCard} aria-busy="true">
         <SkeletonText heading />
@@ -123,8 +191,10 @@ const CourseCompletion: React.FC = () => {
     );
   }
 
-  if (courseError || enrollmentError || feedbackError) {
-    return <ErrorState headerTitle={title} error={courseError ?? enrollmentError ?? feedbackError} />;
+  if (courseError || enrollmentError || firstTriesError || feedbackError) {
+    return (
+      <ErrorState headerTitle={title} error={courseError ?? enrollmentError ?? firstTriesError ?? feedbackError} />
+    );
   }
 
   return (
@@ -154,12 +224,12 @@ const CourseCompletion: React.FC = () => {
             <p>
               {enrollment.score != null
                 ? t('completedOnWithScore', 'You completed this course on {{date}}. Your score is {{score}}.', {
-                    date: formatLongDate(enrollment.dateCompleted),
+                    date: formatOptionalDate(enrollment.dateCompleted),
                     score: formatPercentage(enrollment.score),
                     interpolation: { escapeValue: false },
                   })
                 : t('completedOn', 'You completed this course on {{date}}.', {
-                    date: formatLongDate(enrollment.dateCompleted),
+                    date: formatOptionalDate(enrollment.dateCompleted),
                     interpolation: { escapeValue: false },
                   })}
             </p>
@@ -178,6 +248,12 @@ const CourseCompletion: React.FC = () => {
               </Button>
             </div>
           </div>
+          <FirstTries
+            modules={(course?.modules ?? []).filter((module) => firstTryResults.has(module.exercise?.uuid))}
+            firstTryResults={firstTryResults}
+            unscoredModuleUuids={unscoredModuleUuids}
+            hasRequiredModules={(course?.modules ?? []).some((module) => module.required)}
+          />
           {enrollment.passed === false && (
             <InlineNotification
               kind="warning"
@@ -193,7 +269,7 @@ const CourseCompletion: React.FC = () => {
             />
           )}
 
-          <h2 className={styles.feedbackTitle}>{t('courseFeedback', 'Course feedback')}</h2>
+          <h2 className={styles.sectionTitle}>{t('courseFeedback', 'Course feedback')}</h2>
           {existingFeedback ? (
             <InlineNotification
               kind="info"

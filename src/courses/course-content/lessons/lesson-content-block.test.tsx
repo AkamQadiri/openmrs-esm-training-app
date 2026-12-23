@@ -1,11 +1,16 @@
 import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { openmrsFetch, showSnackbar } from '@openmrs/esm-framework';
 import { useMediaFile } from '../../../resources/media.resource';
 import { type ContentBlock } from '../../../types';
 import LessonContentBlock from './lesson-content-block.component';
 
-vi.mock('../../../resources/media.resource', () => ({ useMediaFile: vi.fn() }));
+vi.mock('../../../resources/media.resource', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../resources/media.resource')>()),
+  useMediaFile: vi.fn(),
+}));
 
 describe('LessonContentBlock', () => {
   it('shows an uploaded image from the training media endpoint', () => {
@@ -16,6 +21,29 @@ describe('LessonContentBlock', () => {
       'src',
       expect.stringMatching(/\/training\/media\/media-uuid$/),
     );
+  });
+
+  it('opens an image at full size in a new tab, by a link named after the image', () => {
+    const block = {
+      type: 'image',
+      properties: { url: 'https://example.org/form.png', alt: { en: 'Form' } },
+    } as ContentBlock;
+    render(<LessonContentBlock block={block} />);
+
+    const link = screen.getByRole('link', { name: 'Form (opens full size in a new tab)' });
+    expect(link).toHaveAttribute('href', 'https://example.org/form.png');
+    expect(link).toHaveAttribute('target', '_blank');
+  });
+
+  it('keeps a decorative image out of the way of keyboard and screen reader users', () => {
+    const block = {
+      type: 'image',
+      properties: { url: 'https://example.org/border.png', alt: { en: '' } },
+    } as ContentBlock;
+    render(<LessonContentBlock block={block} />);
+
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.getByRole('presentation', { hidden: true })).toHaveAttribute('src', 'https://example.org/border.png');
   });
 
   it('shows an external image from its URL', () => {
@@ -167,9 +195,20 @@ describe('LessonContentBlock', () => {
     expect(open).toHaveAttribute('href', expect.stringMatching(/\/training\/media\/file-uuid$/));
     expect(open).toHaveAttribute('target', '_blank');
     expect(open).toHaveAttribute('rel', expect.stringContaining('noopener'));
-    expect(screen.getByRole('link', { name: /^Download/ })).toHaveAttribute(
-      'href',
-      expect.stringMatching(/\/training\/media\/file-uuid\?download=true$/),
+    expect(screen.getByRole('button', { name: /^Download/ })).toBeInTheDocument();
+  });
+
+  it('says when a file cannot be downloaded instead of opening the error in place of the lesson', async () => {
+    const user = userEvent.setup();
+    vi.mocked(useMediaFile).mockReturnValue({ filename: 'guide.pdf' } as ReturnType<typeof useMediaFile>);
+    vi.mocked(openmrsFetch).mockRejectedValue(new Error('Unauthorized'));
+    render(<LessonContentBlock block={{ type: 'file', properties: { uuid: 'file-uuid' } }} />);
+
+    await user.click(screen.getByRole('button', { name: /^Download/ }));
+
+    expect(openmrsFetch).toHaveBeenCalledWith('/ws/rest/v1/training/media/file-uuid?download=true', expect.anything());
+    expect(showSnackbar).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'error', title: '{{name}} could not be downloaded' }),
     );
   });
 

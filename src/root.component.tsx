@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import React, { useEffect, useRef } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { navigate, useLeftNav, useSession } from '@openmrs/esm-framework';
 import AnalyticsDashboard from './analytics/analytics-dashboard.component';
 import CourseEditor from './authoring/course-editor.component';
@@ -35,7 +35,7 @@ const Root: React.FC = () => {
 
   return (
     <BrowserRouter basename={`${window.spaBase}/training`}>
-      <main className={styles.container}>
+      <Main>
         <Routes>
           <Route path="/" element={<Navigate to={defaultPage} replace />} />
           <Route path="/dashboard" element={<Dashboard />} />
@@ -61,8 +61,41 @@ const Root: React.FC = () => {
               out of the app. */}
           {hasAnyAccess && <Route path="*" element={<Navigate to={defaultPage} replace />} />}
         </Routes>
-      </main>
+      </Main>
     </BrowserRouter>
+  );
+};
+
+/**
+ * The page's main content. Opening another page moves the focus to its heading, which a screen reader then reads, as
+ * the browser does on a new page. The single-page app would leave the focus on the link that was clicked, or on the
+ * body once that link is gone.
+ */
+const Main: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { pathname } = useLocation();
+  const mainRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const main = mainRef.current;
+    const focusHeading = () => {
+      const heading = main.querySelector<HTMLElement>('h1, [role="heading"][aria-level="1"]');
+      heading?.setAttribute('tabindex', '-1');
+      heading?.focus();
+      return heading != null;
+    };
+    if (focusHeading()) {
+      return;
+    }
+    // The page may still be loading.
+    const observer = new MutationObserver(() => focusHeading() && observer.disconnect());
+    observer.observe(main, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [pathname]);
+
+  return (
+    <main ref={mainRef} className={styles.container}>
+      {children}
+    </main>
   );
 };
 

@@ -201,7 +201,7 @@ const LessonForm: React.FC<LessonFormProps> = ({ courseUuid, modules, lesson, on
           >
             {(block, onBlockChange, index) => (
               <>
-                <h5 className={styles.blockType}>{blockTypeLabels[block.type]}</h5>
+                <h3 className={styles.blockType}>{blockTypeLabels[block.type]}</h3>
                 <BlockFields
                   id={`block-${index}`}
                   block={block}

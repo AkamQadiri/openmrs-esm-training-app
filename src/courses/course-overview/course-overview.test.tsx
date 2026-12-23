@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { showModal, userHasAccess } from '@openmrs/esm-framework';
 import { useCourseFeedback, useCourseStructure } from '../../resources/course.resource';
-import { resetEnrollment, useEnrollment } from '../../resources/enrollment.resource';
+import { enrollInCourse, resetEnrollment, useEnrollment } from '../../resources/enrollment.resource';
 import { type CourseEnrollment, type CourseModule, type CourseStructure } from '../../types';
 import CourseOverview from './course-overview.component';
 
@@ -15,7 +15,6 @@ vi.mock('../../resources/enrollment.resource', () => ({
   useEnrollment: vi.fn(),
 }));
 vi.mock('../../resources/course.resource', () => ({
-  getCourseArchiveUrl: vi.fn(),
   useCourseFeedback: vi.fn(),
   useCourseStructure: vi.fn(),
 }));
@@ -53,13 +52,15 @@ function showCourseOverview(
     isLoading: false,
   } as ReturnType<typeof useEnrollment>);
 
-  render(
+  const page = () => (
     <MemoryRouter initialEntries={['/courses/course-uuid']}>
       <Routes>
         <Route path="/courses/:courseUuid" element={<CourseOverview />} />
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter>
   );
+  const { rerender } = render(page());
+  return () => rerender(page());
 }
 
 describe('CourseOverview', () => {
@@ -91,11 +92,12 @@ describe('CourseOverview', () => {
     expect(screen.getAllByLabelText('Locked')).toHaveLength(3);
   });
 
-  it('opens the module after a started lesson, as leaving the lesson completes it', () => {
+  it('opens the modules after a started lesson, as opening one completes the lesson', () => {
     showCourseOverview([], enrollment, ['m0']);
 
     expect(screen.getByRole('link', { name: 'Extra' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Quiz' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Quiz' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Wrap-up' })).not.toBeInTheDocument();
   });
 
   it('marks optional modules', () => {
@@ -161,6 +163,15 @@ describe('CourseOverview', () => {
     expect(resetEnrollment).toHaveBeenCalledWith('enrollment-uuid');
   });
 
+  it('lets a manager enroll for real in a course they tried out and that was published since', () => {
+    vi.mocked(userHasAccess).mockImplementation((privilege) => privilege === 'Manage Training Courses');
+    showCourseOverview([], { ...enrollment, test: true }, ['m0'], null, { ...courseStructure, published: true });
+
+    expect(screen.getByRole('button', { name: 'Enroll in course' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Continue course|Start course/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start over' })).not.toBeInTheDocument();
+  });
+
   it('offers no start over before a test enrollment has progress', () => {
     vi.mocked(userHasAccess).mockImplementation((privilege) => privilege === 'Manage Training Courses');
     showCourseOverview([], { ...enrollment, test: true, progressPercentage: 0 }, [], null, {
@@ -180,9 +191,9 @@ describe('CourseOverview', () => {
       passed: false,
     });
     expect(screen.queryByRole('button', { name: 'View certificate' })).not.toBeInTheDocument();
-    // In the tags and in the progress, which does not show a completed course's check.
-    expect(screen.getByRole('progressbar', { name: 'Not passed' })).toBeInTheDocument();
-    expect(screen.queryByRole('progressbar', { name: 'Completed' })).not.toBeInTheDocument();
+    // Once, in the tags. The progress shows an error rather than a completed course's check.
+    expect(screen.getAllByText('Not passed')).toHaveLength(1);
+    expect(screen.getByRole('progressbar', { name: 'Completed' })).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByText('Your score is {{score}}, and the pass mark was {{passMark}}.')).toBeInTheDocument();
   });
 
@@ -220,5 +231,33 @@ describe('CourseOverview', () => {
 
     expect(screen.getByText('Course not found')).toBeInTheDocument();
     expect(screen.getByText('It does not exist, or it is not published.')).toBeInTheDocument();
+  });
+
+  it('moves the focus to the button that starts the course once the student enrolls', async () => {
+    const user = userEvent.setup();
+    vi.mocked(enrollInCourse).mockResolvedValue(undefined);
+    const showAgain = showCourseOverview([], null, [], null, { ...courseStructure, published: true });
+    // The enrollment loads again, as SWR would on mutate.
+    const mutate = vi.fn(() => {
+      vi.mocked(useEnrollment).mockReturnValue({
+        enrollment: { ...enrollment, progressPercentage: 0 },
+        completedModuleUuids: new Set(),
+        startedModuleUuids: new Set(),
+        isLoading: false,
+      } as ReturnType<typeof useEnrollment>);
+      showAgain();
+    });
+    vi.mocked(useEnrollment).mockReturnValue({
+      enrollment: null,
+      completedModuleUuids: new Set(),
+      startedModuleUuids: new Set(),
+      isLoading: false,
+      mutate,
+    } as never);
+    showAgain();
+
+    await user.click(screen.getByRole('button', { name: 'Enroll in course' }));
+
+    expect(await screen.findByRole('button', { name: 'Start course' })).toHaveFocus();
   });
 });

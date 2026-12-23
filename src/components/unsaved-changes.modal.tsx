@@ -2,6 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ModalBody, ModalFooter, ModalHeader } from '@carbon/react';
 import { getCoreTranslation } from '@openmrs/esm-framework';
+import { useModalHeaderRef } from '../utils/modal';
 import { type LeavePrompt } from '../utils/unsaved-changes';
 
 interface UnsavedChangesModalProps extends LeavePrompt {
@@ -20,10 +21,12 @@ const UnsavedChangesModal: React.FC<UnsavedChangesModalProps> = ({
   close,
 }) => {
   const { t } = useTranslation();
+  const headerRef = useModalHeaderRef();
 
   return (
     <>
       <ModalHeader
+        ref={headerRef}
         closeModal={close}
         iconDescription={getCoreTranslation('close')}
         title={title ?? t('discardUnsavedChanges', 'Discard unsaved changes?')}
@@ -32,7 +35,7 @@ const UnsavedChangesModal: React.FC<UnsavedChangesModalProps> = ({
         <p>{message ?? t('unsavedChangesLost', 'The changes you have not saved will be lost.')}</p>
       </ModalBody>
       <ModalFooter>
-        {/* The framework's dialog does not move the focus into itself. Staying takes it, as it loses nothing. */}
+        {/* Staying takes the focus, as it loses nothing. */}
         <Button kind="secondary" onClick={close} autoFocus>
           {stayLabel ?? t('keepEditing', 'Keep editing')}
         </Button>

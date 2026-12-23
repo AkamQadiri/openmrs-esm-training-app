@@ -33,6 +33,22 @@
   gap: layout.$spacing-05;
 }
 
+.submit {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-03;
+
+  // Carbon's disabled look drops the focus ring, which a button that stays focusable to say why it is unavailable needs.
+  :global(.cds--btn--disabled):focus {
+    @include mixins.focus-ring(-2px);
+  }
+}
+
+.submitReason {
+  @include type.type-style('helper-text-01');
+  color: $text-02;
+}
+
 .feedbackSection {
   display: flex;
   flex-direction: column;
@@ -61,8 +77,10 @@
 
 .answerPairs {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  // The items' column takes up to half the width, so that long items wrap on a phone instead of overflowing.
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
   gap: layout.$spacing-02 layout.$spacing-05;
+  overflow-wrap: anywhere;
 
   dt {
     @include type.type-style('heading-compact-01');

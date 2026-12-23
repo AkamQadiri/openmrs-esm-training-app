@@ -2,6 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ModalBody, ModalFooter, ModalHeader } from '@carbon/react';
 import { getCoreTranslation } from '@openmrs/esm-framework';
+import { useModalHeaderRef } from '../utils/modal';
 
 export interface ConfirmModalProps {
   title: string;
@@ -25,15 +26,16 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
   close,
 }) => {
   const { t } = useTranslation();
+  const headerRef = useModalHeaderRef();
 
   return (
     <>
-      <ModalHeader closeModal={close} iconDescription={getCoreTranslation('close')} title={title} />
+      <ModalHeader ref={headerRef} closeModal={close} iconDescription={getCoreTranslation('close')} title={title} />
       <ModalBody>
         <p>{explanation}</p>
       </ModalBody>
       <ModalFooter>
-        {/* The framework's dialog does not move the focus into itself. Cancel takes it, as it is the safer choice. */}
+        {/* Cancel takes the focus, as it is the safer choice. */}
         <Button kind="secondary" onClick={close} autoFocus>
           {t('cancel', 'Cancel')}
         </Button>

@@ -14,3 +14,8 @@
 :global(.omrs-breakpoint-gt-tablet) .container {
   margin-inline-start: var(--omrs-sidenav-width);
 }
+
+// A page or section title that the app moved the focus to, for screen readers to read; it is not a control.
+.container :is(h1, h2, [role='heading'])[tabindex='-1']:focus {
+  outline: none;
+}

@@ -8,7 +8,6 @@ import CourseManageActions from './course-manage-actions.component';
 
 vi.mock('../../resources/course.resource', () => ({
   duplicateCourse: vi.fn(),
-  getCourseArchiveUrl: vi.fn(),
   purgeCourse: vi.fn(),
   restoreCourse: vi.fn(),
   retireCourse: vi.fn(),

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { useOpenmrsFetchAll, useSession } from '@openmrs/esm-framework';
-import { useEnrollment, useEnrollments } from './enrollment.resource';
+import { useEnrollment, useEnrollments, useFirstTryResults } from './enrollment.resource';
 import { requestedFields } from './representation.test-utils';
 
 const mockUseOpenmrsFetchAll = vi.mocked(useOpenmrsFetchAll);
@@ -17,6 +17,27 @@ describe('enrollment requests', () => {
 
     expect(requestedFields(mockUseOpenmrsFetchAll.mock.calls[0][0] as string)).toEqual(
       expect.arrayContaining(['uuid', 'course', 'dateCompleted', 'progressPercentage', 'lastAccessedModule']),
+    );
+  });
+
+  it('counts the first graded answer to each exercise, whatever order the attempts come in', () => {
+    mockUseOpenmrsFetchAll.mockReturnValue({
+      data: [
+        { exercise: { uuid: 'e1' }, attemptNumber: 2, correct: true },
+        { exercise: { uuid: 'e1' }, attemptNumber: 1, correct: false },
+        { exercise: { uuid: 'e2' }, attemptNumber: 1, correct: null },
+        { exercise: { uuid: 'e2' }, attemptNumber: 2, correct: true },
+      ],
+      isLoading: false,
+    } as ReturnType<typeof useOpenmrsFetchAll>);
+
+    const { result } = renderHook(() => useFirstTryResults('enrollment-uuid'));
+
+    expect(result.current.firstTryResults).toEqual(
+      new Map([
+        ['e1', false],
+        ['e2', true],
+      ]),
     );
   });
 });

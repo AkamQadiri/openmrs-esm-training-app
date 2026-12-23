@@ -90,3 +90,19 @@
 .hidden {
   visibility: hidden;
 }
+
+// The fields of a group, spaced as the card spaces its own.
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: layout.$spacing-05;
+
+  > * {
+    align-self: stretch;
+  }
+
+  > :global(.cds--btn) {
+    align-self: flex-start;
+  }
+}

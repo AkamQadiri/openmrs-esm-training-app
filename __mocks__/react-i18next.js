@@ -32,7 +32,7 @@ const renderNodes = (reactNodes) => {
 
 const useMock = [(k) => k, {}];
 useMock.t = (k, o) => (o && o.defaultValue) || (typeof o === 'string' ? o : k);
-useMock.i18n = { language: 'en', dir: () => 'ltr' };
+useMock.i18n = { language: 'en', dir: (language) => (['ar', 'he'].includes(language) ? 'rtl' : 'ltr') };
 
 module.exports = {
   // this mock makes sure any components using the translate HoC receive the t function as a prop

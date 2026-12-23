@@ -12,7 +12,7 @@ interface CourseProgressProps {
   className?: string;
 }
 
-/** How far the student is through a course they are enrolled in, and whether they passed it once completed. */
+/** How far the student is through a course they are enrolled in, and whether they completed it. */
 const CourseProgress: React.FC<CourseProgressProps> = ({ enrollment, className }) => {
   const { t } = useTranslation();
   const progressClassName = classNames(styles.progress, className);
@@ -21,15 +21,15 @@ const CourseProgress: React.FC<CourseProgressProps> = ({ enrollment, className }
     return null;
   }
 
+  // A course completed below the pass mark is marked as an error rather than with a check. The "Not passed" tag beside
+  // the progress says why.
   if (enrollment.dateCompleted != null) {
-    return enrollment.passed === false ? (
-      <ProgressBar className={progressClassName} label={t('notPassed', 'Not passed')} status="error" size="small" />
-    ) : (
+    return (
       <ProgressBar
         className={progressClassName}
         label={t('completed', 'Completed')}
         value={100}
-        status="finished"
+        status={enrollment.passed === false ? 'error' : 'finished'}
         size="small"
       />
     );

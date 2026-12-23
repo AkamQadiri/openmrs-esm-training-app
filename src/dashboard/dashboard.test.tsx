@@ -155,9 +155,8 @@ describe('Dashboard', () => {
     expect(screen.queryByText('You have completed all your courses')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Course failed' })).toBeInTheDocument();
     expect(screen.getByText(/Ask your supervisor to reset the course/)).toBeInTheDocument();
-    // In the course card and in the table of courses, rather than a completed course's check.
-    expect(screen.getAllByRole('progressbar', { name: 'Not passed' })).toHaveLength(2);
-    expect(screen.queryByRole('progressbar', { name: 'Completed' })).not.toBeInTheDocument();
+    // Said once in the table of courses, by the tag beside the progress.
+    expect(screen.getAllByText('Not passed')).toHaveLength(1);
     // Completed, but not passed.
     const values = screen.getAllByRole('definition').map((value) => value.textContent);
     const tiles = screen.getAllByRole('term').map((term, index) => `${term.textContent}=${values[index]}`);
@@ -178,12 +177,12 @@ describe('getCoursesToContinue', () => {
     const due = (courseUuid: string, dateDue: string) => ({
       ...courseDetails[1],
       courseUuid,
-      dateDue: Date.parse(dateDue),
+      dateDue,
     });
     const details = [
       ...courseDetails,
-      due('dueLater', '2027-01-10T23:59:59.000+0000'),
-      due('overdue', '2026-12-01T23:59:59.000+0000'),
+      due('dueLater', '2027-01-10'),
+      due('overdue', '2026-12-01'),
     ] as Array<CourseDetail>;
 
     expect(getCoursesToContinue(details)).toEqual(['overdue', 'dueLater', 'latest', 'older']);
@@ -214,5 +213,49 @@ describe('getCoursesToContinue', () => {
     ] as Array<CourseDetail>;
 
     expect(getCoursesToContinue(details)).toEqual(['latest', 'older', 'failedLater', 'failedEarlier']);
+  });
+
+  it('does not tell a manager whose only course is a test enrollment that they completed all their courses', () => {
+    vi.mocked(useUserAnalytics).mockReturnValue({
+      userAnalytics: {
+        totalCoursesEnrolled: 1,
+        coursesCompleted: 0,
+        coursesInProgress: 1,
+        courseDetails: [{ ...courseDetails[1], test: true }],
+      },
+      isLoading: false,
+    } as ReturnType<typeof useUserAnalytics>);
+    render(<Dashboard />);
+
+    expect(screen.getByRole('heading', { name: 'You are not enrolled in a course yet' })).toBeInTheDocument();
+  });
+
+  it('counts the courses passed and in progress by the rules of the table and the catalog', () => {
+    vi.mocked(useUserAnalytics).mockReturnValue({
+      userAnalytics: {
+        totalCoursesEnrolled: 4,
+        coursesCompleted: 2,
+        coursesInProgress: 2,
+        // A completed course without a pass mark, which the table shows neither as passed nor not, and a course not
+        // started yet.
+        courseDetails: [
+          ...courseDetails.map((detail) => ({ ...detail, passed: null })),
+          { ...courseDetails[0], courseUuid: 'passed', passed: true },
+        ],
+      },
+      isLoading: false,
+    } as ReturnType<typeof useUserAnalytics>);
+    vi.mocked(useCourseStructure).mockReturnValue({ isLoading: false } as ReturnType<typeof useCourseStructure>);
+    vi.mocked(useEnrollment).mockReturnValue({ isLoading: false } as ReturnType<typeof useEnrollment>);
+    render(<Dashboard />);
+
+    const values = screen.getAllByRole('definition').map((value) => value.textContent);
+    const tiles = screen.getAllByRole('term').map((term, index) => `${term.textContent}=${values[index]}`);
+    expect(tiles).toEqual([
+      'Total courses enrolled=4',
+      'Courses completed=2',
+      'Courses passed=1',
+      'Courses in progress=1',
+    ]);
   });
 });

@@ -11,7 +11,8 @@ const overdue = {
   course: { uuid: 'c1', display: 'Registering patients' },
   progressPercentage: 0,
   assigned: true,
-  dateDue: '2026-01-01T00:00:00.000Z',
+  dateDue: '2026-01-01',
+  overdue: true,
 };
 
 describe('RemindersNotice', () => {

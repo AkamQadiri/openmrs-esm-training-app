@@ -19,7 +19,8 @@ import { STUDENT_ROLE_UUID } from '../../constants/roles';
 import { assignCourse } from '../../resources/enrollment.resource';
 import { useRoles, useUserSearch } from '../../resources/user.resource';
 import { type UserWithPerson } from '../../types';
-import { getErrorMessage, isolate, toDueDate } from '../../utils/helpers';
+import { getErrorMessage, isolate, toDateString } from '../../utils/helpers';
+import { useModalHeaderRef } from '../../utils/modal';
 import styles from './assign-course.scss';
 
 interface AssignCourseModalProps {
@@ -35,6 +36,7 @@ interface AssignCourseModalProps {
  */
 const AssignCourseModal: React.FC<AssignCourseModalProps> = ({ courseUuid, courseName, close }) => {
   const { t } = useTranslation();
+  const headerRef = useModalHeaderRef();
   const [target, setTarget] = useState<'users' | 'role'>('users');
   const [users, setUsers] = useState<Array<UserWithPerson>>([]);
   const [roleUuid, setRoleUuid] = useState(STUDENT_ROLE_UUID);
@@ -44,8 +46,11 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({ courseUuid, cours
   // A role whose members cannot take courses assigns nobody, which the modal stays open to say.
   const [assignedNobody, setAssignedNobody] = useState(false);
   const rolesResult = useRoles();
+  // The server refuses a day before today, which the picker lets the user type.
+  const isDueDatePast = dateDue != null && toDateString(dateDue) < toDateString(new Date());
   // Only a role the list shows, not the default when the list could not be loaded.
-  const canAssign = target === 'role' ? rolesResult.roles.some((role) => role.uuid === roleUuid) : users.length > 0;
+  const canAssign =
+    !isDueDatePast && (target === 'role' ? rolesResult.roles.some((role) => role.uuid === roleUuid) : users.length > 0);
 
   const handleAssign = async () => {
     setIsSaving(true);
@@ -55,7 +60,7 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({ courseUuid, cours
       const { data } = await assignCourse(
         courseUuid,
         target === 'role' ? { role: roleUuid } : { users: users.map((user) => user.uuid) },
-        dateDue && toDueDate(dateDue),
+        dateDue && toDateString(dateDue),
       );
       if (data.assigned === 0) {
         setAssignedNobody(true);
@@ -80,6 +85,7 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({ courseUuid, cours
   return (
     <>
       <ModalHeader
+        ref={headerRef}
         iconDescription={getCoreTranslation('close')}
         closeModal={close}
         title={t('assignCourseTitle', 'Assign {{course}}', {
@@ -116,7 +122,7 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({ courseUuid, cours
               setAssignedNobody(false);
             }}
           >
-            <RadioButton id="assign-users" labelText={t('chosenUsers', 'Chosen users')} value="users" />
+            <RadioButton id="assign-users" labelText={t('chosenUsers', 'Chosen users')} value="users" autoFocus />
             <RadioButton id="assign-role" labelText={t('everyoneWithRole', 'Everyone with a role')} value="role" />
           </RadioButtonGroup>
           {target === 'users' ? (
@@ -135,6 +141,8 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({ courseUuid, cours
             id="assign-date-due"
             labelText={t('dueDateOptional', 'Due date (optional)')}
             minDate={new Date()}
+            invalid={isDueDatePast}
+            invalidText={t('dueDatePassed', 'The due date has already passed')}
             value={dateDue}
             onChange={(date) => setDateDue(date ?? null)}
           />

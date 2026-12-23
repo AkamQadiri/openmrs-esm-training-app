@@ -10,6 +10,8 @@ export interface CourseEnrollment {
   /** Whether a course manager assigned the course to the student. */
   assigned?: boolean;
   dateDue?: string;
+  /** Whether the course was not completed by its due date, as the server tells by the day in its time zone. */
+  overdue?: boolean;
   /** Whether a course manager enrolled to try out an unpublished course, which analytics leave out. */
   test?: boolean;
   /**
@@ -46,4 +48,6 @@ export interface ModuleProgress {
   uuid: string;
   courseModule: OpenmrsResource;
   completed: boolean;
+  /** Whether the course score counted the exercise; null until the course is completed. */
+  countedInScore?: boolean | null;
 }

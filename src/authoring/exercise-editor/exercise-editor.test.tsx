@@ -1,6 +1,6 @@
 import React from 'react';
 import { MemoryRouter, useParams } from 'react-router-dom';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { showModal, showSnackbar } from '@openmrs/esm-framework';
@@ -96,6 +96,117 @@ describe('ExerciseEditor', () => {
     await user.selectOptions(type, 'FORM_CREATION');
 
     expect(screen.queryByText('The exercise could not be saved')).not.toBeInTheDocument();
+  });
+
+  it('saves a new multiple choice exercise only once the author chooses the correct option', async () => {
+    const user = userEvent.setup();
+    vi.mocked(saveExercise).mockResolvedValue({ data: { uuid: 'e1' } } as never);
+    vi.mocked(useParams).mockReturnValue({ courseUuid: 'c1', exerciseUuid: 'new' });
+    vi.mocked(useEditableExercise).mockReturnValue({ exercise: undefined, mutate: vi.fn() } as never);
+    vi.mocked(useEditableCourse).mockReturnValue({ course: { modules: [] }, mutate: vi.fn() } as never);
+    render(
+      <MemoryRouter>
+        <ExerciseEditor />
+      </MemoryRouter>,
+    );
+
+    const correctAnswers = screen.getAllByRole('radio', { name: 'The correct answer: {{item}}' });
+    correctAnswers.forEach((radio) => expect(radio).not.toBeChecked());
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(saveExercise).not.toHaveBeenCalled();
+    expect(screen.getByText('Choose the correct option.')).toBeInTheDocument();
+
+    await user.click(correctAnswers[1]);
+
+    expect(screen.queryByText('Choose the correct option.')).not.toBeInTheDocument();
+  });
+
+  it('saves a new true or false exercise only once the author chooses the right answer', async () => {
+    const user = userEvent.setup();
+    vi.mocked(useParams).mockReturnValue({ courseUuid: 'c1', exerciseUuid: 'new' });
+    vi.mocked(useEditableExercise).mockReturnValue({ exercise: undefined, mutate: vi.fn() } as never);
+    vi.mocked(useEditableCourse).mockReturnValue({ course: { modules: [] }, mutate: vi.fn() } as never);
+    render(
+      <MemoryRouter>
+        <ExerciseEditor />
+      </MemoryRouter>,
+    );
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Exercise type' }), 'TRUE_FALSE');
+    expect(screen.getByRole('radio', { name: 'True' })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: 'False' })).not.toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(saveExercise).not.toHaveBeenCalled();
+    expect(screen.getByText('Choose whether the statement is true or false.')).toBeInTheDocument();
+  });
+
+  it('saves an image with the question only once it says what it shows', async () => {
+    const user = userEvent.setup();
+    vi.mocked(saveExercise).mockResolvedValue({ data: { uuid: 'e1' } } as never);
+    vi.mocked(useParams).mockReturnValue({ courseUuid: 'c1', exerciseUuid: 'e1' });
+    vi.mocked(useEditableExercise).mockReturnValue({
+      exercise: {
+        uuid: 'e1',
+        names: { en: 'Statement' },
+        exerciseType: 'TRUE_FALSE',
+        content: { statement: { en: 'The chart shows a fever' } },
+        validation: { correctAnswer: true },
+      },
+      mutate: vi.fn(),
+    } as never);
+    vi.mocked(useEditableCourse).mockReturnValue({ course: { modules: [] }, mutate: vi.fn() } as never);
+    render(
+      <MemoryRouter>
+        <ExerciseEditor />
+      </MemoryRouter>,
+    );
+
+    await user.type(screen.getByRole('textbox', { name: /Or link to a file/ }), 'https://example.org/chart.png');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(saveExercise).not.toHaveBeenCalled();
+
+    await user.type(screen.getAllByRole('textbox', { name: /Text for screen readers/ })[0], 'A temperature chart');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(saveExercise).toHaveBeenCalledWith(
+        expect.objectContaining({
+          content: {
+            statement: { en: 'The chart shows a fever' },
+            image: { url: 'https://example.org/chart.png', alt: { en: 'A temperature chart' } },
+          },
+        }),
+      ),
+    );
+  });
+
+  it('keeps the type of a saved exercise, and says why', async () => {
+    const user = userEvent.setup();
+    vi.mocked(useParams).mockReturnValue({ courseUuid: 'c1', exerciseUuid: 'e1' });
+    vi.mocked(useEditableExercise).mockReturnValue({
+      exercise: {
+        uuid: 'e1',
+        names: { en: 'Statement' },
+        exerciseType: 'TRUE_FALSE',
+        content: { statement: { en: 'A concept has a name' } },
+        validation: { correctAnswer: true },
+      },
+      mutate: vi.fn(),
+    } as never);
+    vi.mocked(useEditableCourse).mockReturnValue({ course: { modules: [] }, mutate: vi.fn() } as never);
+    render(
+      <MemoryRouter>
+        <ExerciseEditor />
+      </MemoryRouter>,
+    );
+
+    const type = screen.getByRole('combobox', { name: 'Exercise type' });
+    await user.selectOptions(type, 'MATCHING');
+
+    expect(type).toHaveValue('TRUE_FALSE');
+    expect(type).toHaveAccessibleDescription('The type of a saved exercise cannot change.');
+    expect(screen.getByRole('radio', { name: 'False' })).toBeInTheDocument();
   });
 
   it('asks before changing the correct answer of an exercise that students have answered', async () => {

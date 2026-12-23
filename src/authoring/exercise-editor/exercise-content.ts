@@ -228,10 +228,11 @@ export function createExerciseContent(
             { id: 'b', text: {} },
           ],
         },
-        validation: { correctAnswer: 'a' },
+        // No answer is chosen for the author, who might otherwise save an exercise graded against an answer they never picked.
+        validation: {},
       };
     case 'TRUE_FALSE':
-      return { exerciseType, content: { statement: {} }, validation: { correctAnswer: true } };
+      return { exerciseType, content: { statement: {} }, validation: {} };
     case 'FILL_IN_BLANK':
       return { exerciseType, content: { text: {}, options: [{}] }, validation: { correctAnswers: {} } };
     case 'MATCHING':

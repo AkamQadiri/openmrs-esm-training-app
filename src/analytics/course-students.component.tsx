@@ -8,8 +8,10 @@ import {
   EnrollmentTags,
   InlineNotification,
   pageSizes,
+  ResultCount,
   SectionCard,
   TablePagination,
+  useReportResultCount,
 } from '../components';
 import { fetchAllCourseStudents, useCourseStudents } from '../resources/analytics.resource';
 import { type UserWithPerson } from '../types';
@@ -32,6 +34,7 @@ const CourseStudents: React.FC<CourseStudentsProps> = ({ courseUuid, courseName,
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebounce(query);
   const [pageSize, setPageSize] = useState(pageSizes[0]);
+  const [resultCount, setResultCount] = useState<number | null>(null);
   const title = t('students', 'Students');
 
   return (
@@ -43,6 +46,7 @@ const CourseStudents: React.FC<CourseStudentsProps> = ({ courseUuid, courseName,
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />
+      <ResultCount count={resultCount} />
       {/* A new course or search starts on the first page. */}
       <StudentsTable
         key={`${courseUuid}:${debouncedQuery}`}
@@ -50,6 +54,7 @@ const CourseStudents: React.FC<CourseStudentsProps> = ({ courseUuid, courseName,
         query={debouncedQuery}
         pageSize={pageSize}
         onPageSizeChange={setPageSize}
+        onResultCount={setResultCount}
         title={title}
         onSelectStudent={onSelectStudent}
       />
@@ -128,6 +133,8 @@ interface StudentsTableProps extends Omit<CourseStudentsProps, 'courseName'> {
   query: string;
   pageSize: number;
   onPageSizeChange: (pageSize: number) => void;
+  /** Gets the number of results once they are known, and null while they load or failed to. */
+  onResultCount: (count: number | null) => void;
   title: string;
 }
 
@@ -136,11 +143,13 @@ const StudentsTable: React.FC<StudentsTableProps> = ({
   query,
   pageSize,
   onPageSizeChange,
+  onResultCount,
   title,
   onSelectStudent,
 }) => {
   const { t } = useTranslation();
   const { students, totalCount, currentPage, goTo, isLoading, error } = useCourseStudents(courseUuid, query, pageSize);
+  useReportResultCount(onResultCount, { totalCount, isLoading, isEmpty: students.length === 0, error });
 
   // Another page keeps the table, and with it the focus on the pagination, until it arrives.
   if (isLoading && students.length === 0) {

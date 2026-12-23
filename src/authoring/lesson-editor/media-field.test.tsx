@@ -26,6 +26,14 @@ describe('MediaField', () => {
     expect(screen.queryByText(externalWarning)).not.toBeInTheDocument();
   });
 
+  it('says while the link is typed that it must be a web address, rather than warning about another site', () => {
+    renderField({ url: 'javascript:alert(1)' });
+
+    expect(screen.getByText('A link starts with http:// or https://.')).toBeInTheDocument();
+    expect(screen.queryByText(externalWarning)).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Or link to a file' })).toHaveAttribute('dir', 'ltr');
+  });
+
   it('says when the preview does not load', () => {
     renderField({ url: 'https://example.org/diagram.png' });
 

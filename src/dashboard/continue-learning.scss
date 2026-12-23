@@ -11,7 +11,7 @@
   gap: layout.$spacing-03 layout.$spacing-07;
   @include mixins.auto-direction-aligned-with-page;
 
-  h5 {
+  h3 {
     @include type.type-style('heading-03');
   }
 

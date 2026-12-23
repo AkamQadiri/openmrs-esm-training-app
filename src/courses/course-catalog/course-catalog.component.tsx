@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ContentSwitcher, Dropdown, Layer, Search, Switch } from '@carbon/react';
 import {
@@ -11,17 +11,17 @@ import {
   useLayoutType,
   useOnVisible,
 } from '@openmrs/esm-framework';
-import { CoursesPictogram, InlineLoading } from '../../components';
+import { CoursesPictogram, InlineLoading, PageTitle } from '../../components';
 import { type CourseSort, useCourses } from '../../resources/course.resource';
 import { useEnrollments } from '../../resources/enrollment.resource';
 import { type Course, type CourseEnrollment } from '../../types';
-import { translateListBox } from '../../utils/helpers';
+import { compareDueDates, translateListBox } from '../../utils/helpers';
 import { useTrainingAccess } from '../../utils/training-access';
 import CourseCard from './course-card.component';
 import ImportCourseButton from './import-course-button.component';
 import styles from './course-catalog.scss';
 
-const progressFilters = ['all', 'inProgress', 'completed', 'notStarted'] as const;
+const progressFilters = ['all', 'assigned', 'inProgress', 'completed', 'notStarted'] as const;
 type ProgressFilter = (typeof progressFilters)[number];
 
 /** Managers also see the unpublished and retired courses, which students do not. "All" leaves out the retired ones. */
@@ -30,10 +30,7 @@ type StatusFilter = (typeof statusFilters)[number];
 
 interface FilterChoiceProps<T extends string> {
   id: string;
-  /** Names the choice on a phone, where it is a dropdown. */
   label: string;
-  /** Names the choice for screen readers elsewhere, where it is a row of buttons. */
-  ariaLabel: string;
   values: ReadonlyArray<T>;
   labels: Record<T, string>;
   selected: T;
@@ -45,7 +42,6 @@ interface FilterChoiceProps<T extends string> {
 function FilterChoice<T extends string>({
   id,
   label,
-  ariaLabel,
   values,
   labels,
   selected,
@@ -71,17 +67,22 @@ function FilterChoice<T extends string>({
     );
   }
   return (
-    <ContentSwitcher
-      className={styles.filter}
-      aria-label={ariaLabel}
-      size="lg"
-      selectedIndex={values.indexOf(selected)}
-      onChange={({ name }) => onChange(name as T)}
-    >
-      {values.map((value) => (
-        <Switch key={value} name={value} text={labels[value]} />
-      ))}
-    </ContentSwitcher>
+    <div className={styles.filterChoice}>
+      <span id={`${id}-label`} className="cds--label">
+        {label}
+      </span>
+      <ContentSwitcher
+        className={styles.filter}
+        aria-labelledby={`${id}-label`}
+        size="lg"
+        selectedIndex={values.indexOf(selected)}
+        onChange={({ name }) => onChange(name as T)}
+      >
+        {values.map((value) => (
+          <Switch key={value} name={value} text={labels[value]} />
+        ))}
+      </ContentSwitcher>
+    </div>
   );
 }
 
@@ -92,11 +93,12 @@ function getStatus(course: Course): Exclude<StatusFilter, 'all'> {
   return course.published ? 'published' : 'unpublished';
 }
 
-function getProgress(enrollment: CourseEnrollment | undefined): ProgressFilter {
-  if (!enrollment) {
-    return 'notStarted';
+/** The student's progress in the course, as the report of assigned training counts it: started once a module is opened. */
+function getProgress(enrollment: CourseEnrollment | undefined): Exclude<ProgressFilter, 'assigned'> {
+  if (enrollment?.dateCompleted != null) {
+    return 'completed';
   }
-  return enrollment.dateCompleted != null ? 'completed' : 'inProgress';
+  return enrollment?.lastAccessedModule ? 'inProgress' : 'notStarted';
 }
 
 const CourseCatalog: React.FC = () => {
@@ -127,6 +129,7 @@ const CourseCatalog: React.FC = () => {
   };
   const progressLabels: Record<ProgressFilter, string> = {
     all: t('all', 'All'),
+    assigned: t('assignedToMe', 'Assigned to me'),
     inProgress: t('inProgress', 'In progress'),
     completed: t('completed', 'Completed'),
     notStarted: t('notStarted', 'Not started'),
@@ -142,11 +145,26 @@ const CourseCatalog: React.FC = () => {
   const error = coursesError ?? enrollmentsError;
   const findEnrollment = (courseUuid: string) =>
     enrollments.find((enrollment) => enrollment.course.uuid === courseUuid);
+  const matchesProgress = (course: Course) => {
+    const enrollment = findEnrollment(course.uuid);
+    if (progressFilter === 'assigned') {
+      return Boolean(enrollment?.assigned);
+    }
+    return progressFilter === 'all' || getProgress(enrollment) === progressFilter;
+  };
   const shownCourses = courses.filter(
     (course) =>
-      (progressFilter === 'all' || getProgress(findEnrollment(course.uuid)) === progressFilter) &&
-      (statusFilter === 'all' ? !course.retired : getStatus(course) === statusFilter),
+      matchesProgress(course) && (statusFilter === 'all' ? !course.retired : getStatus(course) === statusFilter),
   );
+  // The assigned courses still to do come first, the one due soonest first, in place of the chosen sort.
+  if (progressFilter === 'assigned') {
+    const isDone = (course: Course) => findEnrollment(course.uuid)?.dateCompleted != null;
+    shownCourses.sort(
+      (a, b) =>
+        Number(isDone(a)) - Number(isDone(b)) ||
+        compareDueDates(findEnrollment(a.uuid)?.dateDue, findEnrollment(b.uuid)?.dateDue),
+    );
+  }
 
   // The observer reports a visible end again on every render, so a page already loading is not asked for again.
   const onScrollToEnd = useCallback(() => {
@@ -155,15 +173,23 @@ const CourseCatalog: React.FC = () => {
     }
   }, [hasMore, isValidating, loadMore]);
   const ref = useOnVisible(onScrollToEnd);
+  // Sorting by due date needs every course, so the assigned ones are shown once all pages are in.
+  const isLoadingAllPages = progressFilter === 'assigned' && hasMore;
+  useEffect(() => {
+    if (isLoadingAllPages && !isValidating) {
+      loadMore();
+    }
+  }, [isLoadingAllPages, isValidating, loadMore]);
 
   const courseCount = t('coursesShown', '{{count}} courses', {
     count: shownCourses.length,
     defaultValue_one: '{{count}} course',
   });
-  const isSettled = !isLoadingCourses && !isLoadingEnrollments && !error && (shownCourses.length > 0 || !hasMore);
+  const isSettled =
+    !isLoadingCourses && !isLoadingEnrollments && !error && !isLoadingAllPages && (shownCourses.length > 0 || !hasMore);
 
   let content: React.ReactNode;
-  if (isLoadingCourses || isLoadingEnrollments) {
+  if (isLoadingCourses || isLoadingEnrollments || (isLoadingAllPages && !error)) {
     content = <InlineLoading description={t('loading', 'Loading...')} />;
   } else if (error) {
     content = <ErrorState headerTitle={title} error={error} />;
@@ -189,7 +215,7 @@ const CourseCatalog: React.FC = () => {
   return (
     <div className={styles.catalogContainer}>
       <PageHeader className={styles.header}>
-        <PageHeaderContent title={title} illustration={<CoursesPictogram />} />
+        <PageHeaderContent title={<PageTitle>{title}</PageTitle>} illustration={<CoursesPictogram />} />
         {canManageCourses && (
           <div className={styles.headerActions}>
             <ImportCourseButton />
@@ -220,7 +246,6 @@ const CourseCatalog: React.FC = () => {
         <FilterChoice
           id="course-progress-filter"
           label={t('progress', 'Progress')}
-          ariaLabel={t('filterCoursesByProgress', 'Filter courses by progress')}
           values={progressFilters}
           labels={progressLabels}
           selected={progressFilter}
@@ -231,7 +256,6 @@ const CourseCatalog: React.FC = () => {
           <FilterChoice
             id="course-status-filter"
             label={t('status', 'Status')}
-            ariaLabel={t('filterCoursesByStatus', 'Filter courses by status')}
             values={statusFilters}
             labels={statusLabels}
             selected={statusFilter}
@@ -239,19 +263,21 @@ const CourseCatalog: React.FC = () => {
             isPhone={isPhone}
           />
         )}
-        <Layer className={styles.dropdown}>
-          <Dropdown<CourseSort>
-            translateWithId={translateListBox(t)}
-            id="course-sort"
-            type="inline"
-            titleText={t('sortBy', 'Sort by')}
-            label={sortLabels[sort]}
-            items={Object.keys(sortLabels) as Array<CourseSort>}
-            itemToString={(item) => (item ? sortLabels[item] : '')}
-            selectedItem={sort}
-            onChange={({ selectedItem }) => setSort(selectedItem)}
-          />
-        </Layer>
+        {progressFilter !== 'assigned' && (
+          <Layer className={styles.dropdown}>
+            <Dropdown<CourseSort>
+              translateWithId={translateListBox(t)}
+              id="course-sort"
+              type="inline"
+              titleText={t('sortBy', 'Sort by')}
+              label={sortLabels[sort]}
+              items={Object.keys(sortLabels) as Array<CourseSort>}
+              itemToString={(item) => (item ? sortLabels[item] : '')}
+              selectedItem={sort}
+              onChange={({ selectedItem }) => setSort(selectedItem)}
+            />
+          </Layer>
+        )}
       </div>
 
       {/* Says how many courses a search or a filter left, for those who cannot see the cards change. */}

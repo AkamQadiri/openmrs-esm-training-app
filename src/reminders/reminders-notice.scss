@@ -2,3 +2,8 @@
 .notice {
   max-inline-size: none;
 }
+
+// Carbon lays out the notification's text in a wrapping row, so the lines are one item that takes a row of its own.
+.lines {
+  flex-basis: 100%;
+}

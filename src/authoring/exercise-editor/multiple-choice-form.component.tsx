@@ -9,7 +9,13 @@ import { type ExerciseTypeFormProps, nextLetterId, useEnglishTextError } from '.
 /** The most options the multiple choice schema allows. */
 const MAX_OPTIONS = 10;
 
-type MultipleChoiceFormProps = ExerciseTypeFormProps<MultipleChoiceContent, { correctAnswer: string }>;
+type MultipleChoiceValidation = { correctAnswer?: string };
+type MultipleChoiceFormProps = ExerciseTypeFormProps<MultipleChoiceContent, MultipleChoiceValidation>;
+
+/** Whether one of the options is chosen as the correct answer. */
+export function hasCorrectOption(content: MultipleChoiceContent, validation: MultipleChoiceValidation) {
+  return content.options.some((option) => option.id === validation.correctAnswer);
+}
 
 const MultipleChoiceForm: React.FC<MultipleChoiceFormProps> = ({ id, content, validation, onChange, showErrors }) => {
   const { t } = useTranslation();
@@ -31,11 +37,8 @@ const MultipleChoiceForm: React.FC<MultipleChoiceFormProps> = ({ id, content, va
         <ListEditor
           items={content.options}
           onChange={(options) => {
-            const ids = options.map((option) => option.id);
-            onChange(
-              { ...content, options },
-              { correctAnswer: ids.includes(validation.correctAnswer) ? validation.correctAnswer : ids[0] },
-            );
+            const keepsAnswer = options.some((option) => option.id === validation.correctAnswer);
+            onChange({ ...content, options }, keepsAnswer ? validation : {});
           }}
           createItem={
             content.options.length < MAX_OPTIONS

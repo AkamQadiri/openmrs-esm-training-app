@@ -2,7 +2,10 @@ import { createContext, useContext, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getLocale } from '@openmrs/esm-framework';
 import { type LocalizedText } from '../types';
-import { getTextLanguage } from './helpers';
+import { getLocalizedText, getTextLanguage } from './helpers';
+
+/** Characters of the scripts written right to left, such as Hebrew and Arabic, without the byte order mark. */
+export const RIGHT_TO_LEFT_LETTER = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]/;
 
 const ContentLanguageContext = createContext<string | undefined>(undefined);
 
@@ -24,16 +27,21 @@ export function useContentLanguage() {
  */
 export function useTextLanguageAttributes(): (text: LocalizedText | undefined) => {
   lang?: string;
-  dir?: 'ltr' | 'rtl';
+  dir?: 'rtl' | 'auto';
 } {
   const { i18n } = useTranslation();
   const language = useContentLanguage();
   return (text) => {
     const textLanguage = getTextLanguage(language, text);
     if (!textLanguage || [i18n.language, i18n.language?.split(/[-_]/)[0]].includes(textLanguage)) {
-      return {};
+      // Arabic typed into the English text still reads right to left on an English page.
+      return i18n.dir(textLanguage) === 'ltr' && RIGHT_TO_LEFT_LETTER.test(getLocalizedText(language, text))
+        ? { dir: 'auto' }
+        : {};
     }
-    return { lang: textLanguage, dir: i18n.dir(textLanguage) };
+    // A text filed under a left-to-right language may still be written right to left, such as Arabic typed into the
+    // English field, so its own letters decide.
+    return { lang: textLanguage, dir: i18n.dir(textLanguage) === 'rtl' ? 'rtl' : 'auto' };
   };
 }
 

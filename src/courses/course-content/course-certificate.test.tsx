@@ -51,13 +51,13 @@ describe('CourseCertificate', () => {
     expect(screen.getByRole('region', { name: 'Certificate of completion' })).toHaveTextContent(/with a score of 90/);
   });
 
-  it('gives the verification code of the completion', () => {
+  it('gives the verification code of the completion and where to verify it', () => {
     mockCourse('2026-12-01T10:00:00.000+0000', { verificationCode: 'K7QX-2M9P' });
     render(<CourseCertificate />);
 
-    expect(screen.getByRole('region', { name: 'Certificate of completion' })).toHaveTextContent(
-      'Verification code: {{code}}',
-    );
+    const certificate = screen.getByRole('region', { name: 'Certificate of completion' });
+    expect(certificate).toHaveTextContent('Verification code: {{code}}');
+    expect(certificate).toHaveTextContent('Training managers can verify this certificate at {{url}}');
   });
 
   it('leaves the verification code out of a completion without one, such as a test enrollment', () => {

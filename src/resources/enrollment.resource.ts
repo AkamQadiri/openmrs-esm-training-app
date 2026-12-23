@@ -5,7 +5,7 @@ const enrollmentUrl = `${restBaseUrl}/training/enrollment`;
 /** The fields of an enrollment the app reads; searches would otherwise return only uuid and display. */
 const enrollmentRepresentation =
   'custom:(uuid,course:(uuid,display),dateCompleted,progressPercentage,lastAccessedModule:(uuid),' +
-  'assigned,dateAssigned,dateDue,test,score,passMark,passed,verificationCode)';
+  'assigned,dateAssigned,dateDue,overdue,test,score,passMark,passed,verificationCode)';
 
 /** Fetches every enrollment of the signed-in user. */
 export function useEnrollments() {
@@ -41,15 +41,46 @@ export function useEnrollment(courseUuid: string) {
   );
 
   const startedModuleUuids = new Set((progress ?? []).map((entry) => entry.courseModule.uuid));
+  const unscoredModuleUuids = new Set(
+    (progress ?? []).filter((entry) => entry.countedInScore === false).map((entry) => entry.courseModule.uuid),
+  );
 
   return {
     enrollment,
     completedModuleUuids,
     startedModuleUuids,
+    /** The modules whose exercise the completed course's score left out. */
+    unscoredModuleUuids,
     isLoading: isLoading || isLoadingProgress,
     error: error ?? progressError,
     mutate: () => Promise.all([mutate(), mutateProgress()]),
   };
+}
+
+type GradedAttempt = Pick<ExerciseAttempt, 'exercise' | 'correct'> & { attemptNumber: number };
+
+/**
+ * Fetches whether the first graded answer to each exercise of the enrollment was right, by exercise uuid, which is what
+ * the score counts.
+ */
+export function useFirstTryResults(enrollmentUuid: string | undefined) {
+  const { data, isLoading, error, mutate } = useOpenmrsFetchAll<GradedAttempt>(
+    enrollmentUuid
+      ? `${enrollmentUrl}/${enrollmentUuid}/attempt?v=custom:(exercise:(uuid),attemptNumber,correct)`
+      : null,
+  );
+  return { firstTryResults: getFirstTryResults(data ?? []), isLoading, error, mutate };
+}
+
+function getFirstTryResults(attempts: Array<GradedAttempt>): Map<string, boolean> {
+  const results = new Map<string, boolean>();
+  const graded = attempts.filter((attempt) => attempt.correct != null);
+  for (const { exercise, correct } of graded.sort((a, b) => a.attemptNumber - b.attemptNumber)) {
+    if (!results.has(exercise.uuid)) {
+      results.set(exercise.uuid, correct);
+    }
+  }
+  return results;
 }
 
 /** Fetches every enrollment of the user, outside React. */

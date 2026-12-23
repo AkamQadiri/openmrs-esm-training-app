@@ -21,12 +21,15 @@ export function hasEnglish(text: LocalizedText | undefined): boolean {
   return Boolean(text?.en?.trim());
 }
 
-/** Formats a date from the server without its time, or a dash when there is none. */
+/**
+ * Formats a date from the server without its time, or a dash when there is none. Always as a date, not "Today", so
+ * that dates in a table or a sentence look alike.
+ */
 export function formatOptionalDate(date: string | number | undefined): string {
   if (!date) {
     return '-';
   }
-  return formatDate(toDate(date), { time: false });
+  return formatDate(toDate(date), { time: false, noToday: true });
 }
 
 /** Formats a number as the user's language writes it: "1,234.5", "1 234,5". */
@@ -96,7 +99,13 @@ export function isSameAnswer(a: string, b: string): boolean {
 
 /** A percentage from 0 to 100, rounded to one decimal and written as the user's language writes it: "66.7%", "66,7 %". */
 export function formatPercentage(value: number): string {
-  return new Intl.NumberFormat(getLocale(), { style: 'percent', maximumFractionDigits: 1 }).format(value / 100);
+  // A share that one decimal would round to 0% or 100% gets more decimals, so that 1 of 4,000 does not read as none,
+  // and one that even three would round there shows the nearest share that is not.
+  const isNearEnd = (value > 0 && value < 0.05) || (value >= 99.95 && value < 100);
+  const shown = isNearEnd ? Math.min(Math.max(Math.round(value * 1000) / 1000, 0.001), 99.999) : value;
+  return new Intl.NumberFormat(getLocale(), { style: 'percent', maximumFractionDigits: isNearEnd ? 3 : 1 }).format(
+    shown / 100,
+  );
 }
 
 /** A score as a percentage, or a dash for none. */
@@ -112,14 +121,28 @@ export function formatPassed(t: TFunction, passed: boolean | null | undefined): 
   return passed ? t('yes', 'Yes') : t('no', 'No');
 }
 
-/** The end of the chosen day in the user's time zone, so that a course is due through that day. */
-export function toDueDate(date: Date): string {
-  const end = new Date(date);
-  end.setHours(23, 59, 59, 999);
-  return end.toISOString();
+/** The day of a date in the user's time zone, as the server takes a day: "2026-12-31". */
+export function toDateString(date: Date): string {
+  const pad = (number: number) => String(number).padStart(2, '0');
+  // Four digits, as the server reads a year, also for a two-digit year typed into a date picker.
+  return `${String(date.getFullYear()).padStart(4, '0')}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-/** A date written out, such as "20 December 2026", for a certificate, where "Today" would not do. */
+/**
+ * Sorts due dates, such as "2026-12-31", the soonest first and none last. A due date is a day, so the strings compare in
+ * date order.
+ */
+export function compareDueDates(a: string | null | undefined, b: string | null | undefined): number {
+  return (a ?? '\uffff').localeCompare(b ?? '\uffff');
+}
+
+/** The end of the day a course is due, such as "2026-12-31", in the user's time zone: it is due through that day. */
+export function parseDueDate(dateDue: string): Date {
+  const [year, month, day] = dateDue.split('-').map(Number);
+  return new Date(year, month - 1, day, 23, 59, 59, 999);
+}
+
+/** A date written out, such as "20 December 2026", for a certificate. */
 export function formatLongDate(date: string): string {
   return new Intl.DateTimeFormat(getLocale(), { dateStyle: 'long' }).format(parseDate(date));
 }
@@ -188,9 +211,30 @@ export function withUsername(name: string, user: { username: string; systemId: s
   return `${name} - ${user?.username?.trim() ? user.username : user?.systemId}`;
 }
 
-/** The address of a lesson's media file: an uploaded file by its uuid, or else an external URL. */
+/**
+ * Whether the address is a web address, the only kind the server takes for a linked media file: any other, such as a
+ * javascript: one, could run script when it is opened.
+ */
+export function isWebAddress(url: string | undefined): boolean {
+  // Only the characters a URI may have, as the server checks: a space or a letter outside ASCII is left for the browser
+  // to encode, but the server refuses it.
+  if (url == null || !/^https?:\/\/(?:[\w\-.~:/?#[\]@!$&'()*+,;=]|%[0-9a-f]{2})+$/i.test(url)) {
+    return false;
+  }
+  try {
+    new URL(url);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The address of a lesson's or exercise's media file: an uploaded file by its uuid, or else a web address. */
 export function getMediaUrl({ uuid, url }: { uuid?: string; url?: string }) {
-  return uuid ? `${window.openmrsBase}${restBaseUrl}/training/media/${uuid}` : url;
+  if (uuid) {
+    return `${window.openmrsBase}${restBaseUrl}/training/media/${uuid}`;
+  }
+  return isWebAddress(url) ? url : undefined;
 }
 
 /**
@@ -292,6 +336,14 @@ export function getCourseActionLabel(
   return enrollment.progressPercentage > 0 ? t('continueCourse', 'Continue course') : t('startCourse', 'Start course');
 }
 
+/** Whether the enrollment is a manager's try-out of a course published since, which enrolling turns into a real one. */
+export function isTryOutOfPublishedCourse(
+  course: { published?: boolean; retired?: boolean },
+  enrollment: Pick<CourseEnrollment, 'test'> | null | undefined,
+): boolean {
+  return Boolean(enrollment?.test && course.published && !course.retired);
+}
+
 export function getModuleUrl(courseUuid: string, module: CourseModule) {
   const contentUuid = module.moduleType === 'LESSON' ? module.lesson?.uuid : module.exercise?.uuid;
   return `${window.spaBase}/training/courses/${courseUuid}/${module.moduleType.toLowerCase()}/${contentUuid}`;
@@ -335,7 +387,7 @@ export function getResumeModule(
 
 /**
  * Tells whether the server opens the module at the index: every required module before it must be completed, and a
- * started lesson just before it completes when the student leaves it. An exercise completes only once answered.
+ * started lesson before it completes when the student opens a later module. An exercise completes only once answered.
  */
 export function canOpenModule(
   modules: CourseModule[],
@@ -343,14 +395,13 @@ export function canOpenModule(
   completedModuleUuids: Set<string>,
   startedModuleUuids: Set<string>,
 ) {
-  const previous = modules[index - 1];
-  const previousCompletesWhenLeft =
-    previous != null && previous.moduleType === 'LESSON' && startedModuleUuids.has(previous.uuid);
   return modules
     .slice(0, index)
     .every(
       (module) =>
-        !module.required || completedModuleUuids.has(module.uuid) || (module === previous && previousCompletesWhenLeft),
+        !module.required ||
+        completedModuleUuids.has(module.uuid) ||
+        (module.moduleType === 'LESSON' && startedModuleUuids.has(module.uuid)),
     );
 }
 
@@ -359,7 +410,7 @@ export function getEnrollmentStatus(enrollment: AssignedEnrollment): EnrollmentS
   if (enrollment.dateCompleted) {
     return enrollment.passed === false ? 'NOT_PASSED' : 'COMPLETED';
   }
-  if (enrollment.dateDue && toDate(enrollment.dateDue).getTime() < Date.now()) {
+  if (enrollment.overdue) {
     return 'OVERDUE';
   }
   return enrollment.lastAccessedModule ? 'IN_PROGRESS' : 'NOT_STARTED';

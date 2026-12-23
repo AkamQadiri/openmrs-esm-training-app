@@ -20,7 +20,7 @@
 }
 
 .comments {
-  h5 {
+  h3 {
     @include type.type-style('heading-compact-01');
     color: $text-02;
     padding-bottom: layout.$spacing-03;
@@ -58,7 +58,7 @@
     }
   }
 
-  h5 {
+  h3 {
     @include type.type-style('heading-compact-01');
     padding-block-end: layout.$spacing-03;
   }

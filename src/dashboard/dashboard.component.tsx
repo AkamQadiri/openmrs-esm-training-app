@@ -2,7 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { DataTableSkeleton } from '@carbon/react';
 import { ErrorState, PageHeader, useSession } from '@openmrs/esm-framework';
-import { ProgressPictogram, UserProgress } from '../components';
+import { PageTitle, ProgressPictogram, UserProgress } from '../components';
 import { useUserAnalytics } from '../resources/analytics.resource';
 import RemindersNotice from '../reminders/reminders-notice.component';
 import ContinueLearning, { getCoursesToContinue } from './continue-learning.component';
@@ -32,7 +32,8 @@ const Dashboard: React.FC<DashboardProps> = ({ title: titleProp }) => {
         {coursesToContinue.length > 0 ? (
           <ContinueLearning courseUuids={coursesToContinue} />
         ) : (
-          <StartLearning allCompleted={userAnalytics.courseDetails.length > 0} />
+          // A test enrollment in a draft is not one of the user's courses.
+          <StartLearning allCompleted={userAnalytics.courseDetails.some((detail) => !detail.test)} />
         )}
         <UserProgress userAnalytics={userAnalytics} linkCourses />
       </>
@@ -41,7 +42,7 @@ const Dashboard: React.FC<DashboardProps> = ({ title: titleProp }) => {
 
   return (
     <div className={styles.dashboardContainer}>
-      <PageHeader title={title} illustration={<ProgressPictogram />} />
+      <PageHeader title={<PageTitle>{title}</PageTitle>} illustration={<ProgressPictogram />} />
       {content}
     </div>
   );

@@ -5,7 +5,13 @@ import { type TrueFalseContent } from '../../types';
 import LocalizedTextInput from '../localized-text-input.component';
 import { type ExerciseTypeFormProps, useEnglishTextError } from './exercise-content';
 
-type TrueFalseFormProps = ExerciseTypeFormProps<TrueFalseContent, { correctAnswer: boolean }>;
+type TrueFalseValidation = { correctAnswer?: boolean };
+type TrueFalseFormProps = ExerciseTypeFormProps<TrueFalseContent, TrueFalseValidation>;
+
+/** Whether the statement is marked true or false. */
+export function hasRightAnswer(validation: TrueFalseValidation) {
+  return typeof validation.correctAnswer === 'boolean';
+}
 
 const TrueFalseForm: React.FC<TrueFalseFormProps> = ({ id, content, validation, onChange, showErrors }) => {
   const { t } = useTranslation();
@@ -24,7 +30,8 @@ const TrueFalseForm: React.FC<TrueFalseFormProps> = ({ id, content, validation, 
       <RadioButtonGroup
         name={`${id}-correct`}
         legendText={t('rightAnswer', 'Right answer')}
-        valueSelected={String(validation.correctAnswer)}
+        // An empty value selects neither button until the author chooses.
+        valueSelected={hasRightAnswer(validation) ? String(validation.correctAnswer) : ''}
         onChange={(value) => onChange(content, { correctAnswer: value === 'true' })}
       >
         <RadioButton id={`${id}-true`} labelText={t('true', 'True')} value="true" />

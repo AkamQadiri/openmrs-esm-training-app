@@ -8,6 +8,12 @@
   grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
   gap: layout.$spacing-05;
   max-width: 60rem;
+
+  // As wide as the column, like the fields above them, rather than Carbon's fixed width.
+  :global(.cds--date-picker--single),
+  :global(.cds--date-picker-container) {
+    width: 100%;
+  }
 }
 
 .empty {

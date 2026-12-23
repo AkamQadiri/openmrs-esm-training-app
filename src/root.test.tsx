@@ -19,7 +19,9 @@ vi.mock('./courses/course-content/course-content.component', () => ({ default: (
 vi.mock('./courses/course-content/course-completion.component', () => ({
   default: () => <p>Course completion page</p>,
 }));
-vi.mock('./courses/course-overview/course-overview.component', () => ({ default: () => <p>Course overview page</p> }));
+vi.mock('./courses/course-overview/course-overview.component', () => ({
+  default: () => <h1>Course overview page</h1>,
+}));
 vi.mock('./dashboard/dashboard.component', () => ({ default: () => <p>Dashboard page</p> }));
 vi.mock('./management/bulk-student-creation.component', () => ({ default: () => <p>Bulk creation page</p> }));
 vi.mock('./management/student-metadata.component', () => ({ default: () => <p>Student metadata page</p> }));
@@ -63,6 +65,12 @@ describe('Root', () => {
     showPage('/courses/course-uuid/edit', [PRIVILEGE_MANAGE_COURSES]);
 
     expect(screen.getByText('Course editor page')).toBeInTheDocument();
+  });
+
+  it("moves the focus to the heading of the page that opens, as a new page's would be read", () => {
+    showPage('/courses/course-uuid', [PRIVILEGE_TAKE_COURSES]);
+
+    expect(screen.getByRole('heading', { name: 'Course overview page' })).toHaveFocus();
   });
 
   it('sends a user without access to the training app to the home page', () => {

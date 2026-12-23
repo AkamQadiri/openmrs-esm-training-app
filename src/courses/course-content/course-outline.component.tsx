@@ -16,6 +16,8 @@ interface CourseOutlineProps {
   enrollment: CourseEnrollment;
   completedModuleUuids: Set<string>;
   startedModuleUuids: Set<string>;
+  /** Whether the student's first answer to each exercise was right, by exercise uuid. */
+  firstTryResults: Map<string, boolean>;
   /** Folds the outline away until the student opens it, for a page too narrow to show it beside the module. */
   collapsible?: boolean;
   className?: string;
@@ -29,6 +31,7 @@ const CourseOutline: React.FC<CourseOutlineProps> = ({
   enrollment,
   completedModuleUuids,
   startedModuleUuids,
+  firstTryResults,
   collapsible = false,
   className,
 }) => {
@@ -42,6 +45,7 @@ const CourseOutline: React.FC<CourseOutlineProps> = ({
         {modules.map((module, index) => {
           const isCurrent = module.uuid === currentModuleUuid;
           const isLocked = !canOpenModule(modules, index, completedModuleUuids, startedModuleUuids);
+          const isRightFirstTime = module.exercise && firstTryResults.get(module.exercise.uuid);
 
           return (
             <li
@@ -70,6 +74,13 @@ const CourseOutline: React.FC<CourseOutlineProps> = ({
                 isStarted={startedModuleUuids.has(module.uuid)}
                 size={16}
               />
+              {isRightFirstTime != null && (
+                <span className={styles.firstTry}>
+                  {isRightFirstTime
+                    ? t('rightOnFirstTry', 'Right on the first try')
+                    : t('wrongOnFirstTry', 'Wrong on the first try')}
+                </span>
+              )}
             </li>
           );
         })}

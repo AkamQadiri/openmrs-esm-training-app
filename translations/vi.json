@@ -212,6 +212,7 @@
   "courseSaved": "Đã lưu khóa học",
   "coursesCompleted": "Khóa học đã hoàn thành",
   "coursesInProgress": "Khóa học đang học",
+  "coursesNotPassed": "Khóa học chưa đạt",
   "coursesPassed": "Khóa học đã đạt",
   "coursesShown_other": "{{count}} khóa học",
   "courseStudentsFileName": "Học viên {{course}}",

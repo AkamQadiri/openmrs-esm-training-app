@@ -224,6 +224,7 @@
   "courseSaved": "Corso salvato",
   "coursesCompleted": "Corsi completati",
   "coursesInProgress": "Corsi in corso",
+  "coursesNotPassed": "Corsi non superati",
   "coursesPassed": "Corsi superati",
   "coursesShown_many": "{{count}} corsi",
   "coursesShown_one": "{{count}} corso",

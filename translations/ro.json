@@ -224,6 +224,7 @@
   "courseSaved": "Curs salvat",
   "coursesCompleted": "Cursuri finalizate",
   "coursesInProgress": "Cursuri în desfășurare",
+  "coursesNotPassed": "Cursuri nepromovate",
   "coursesPassed": "Cursuri promovate",
   "coursesShown_few": "{{count}} cursuri",
   "coursesShown_one": "{{count}} curs",

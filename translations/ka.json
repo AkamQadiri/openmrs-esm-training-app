@@ -218,6 +218,7 @@
   "courseSaved": "კურსი შენახულია",
   "coursesCompleted": "დასრულებული კურსები",
   "coursesInProgress": "მიმდინარე კურსები",
+  "coursesNotPassed": "ჩაუბარებელი კურსები",
   "coursesPassed": "ჩაბარებული კურსები",
   "coursesShown_one": "{{count}} კურსი",
   "coursesShown_other": "{{count}} კურსი",

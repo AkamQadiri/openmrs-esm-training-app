@@ -130,7 +130,13 @@ describe('Dashboard', () => {
     const user = userEvent.setup();
     const notPassed = { ...courseDetails[0], courseUuid: 'failed', passed: false };
     vi.mocked(useUserAnalytics).mockReturnValue({
-      userAnalytics: { totalCoursesEnrolled: 1, coursesCompleted: 1, coursesInProgress: 0, courseDetails: [notPassed] },
+      userAnalytics: {
+        totalCoursesEnrolled: 1,
+        coursesCompleted: 0,
+        coursesNotPassed: 1,
+        coursesInProgress: 0,
+        courseDetails: [notPassed],
+      },
       isLoading: false,
     } as ReturnType<typeof useUserAnalytics>);
     vi.mocked(useCourseStructure).mockReturnValue({
@@ -157,13 +163,13 @@ describe('Dashboard', () => {
     expect(screen.getByText(/Ask your supervisor to reset the course/)).toBeInTheDocument();
     // Said once in the table of courses, by the tag beside the progress.
     expect(screen.getAllByText('Not passed')).toHaveLength(1);
-    // Completed, but not passed.
     const values = screen.getAllByRole('definition').map((value) => value.textContent);
     const tiles = screen.getAllByRole('term').map((term, index) => `${term.textContent}=${values[index]}`);
     expect(tiles).toEqual([
       'Total courses enrolled=1',
-      'Courses completed=1',
+      'Courses completed=0',
       'Courses passed=0',
+      'Courses not passed=1',
       'Courses in progress=0',
     ]);
 
@@ -230,14 +236,13 @@ describe('getCoursesToContinue', () => {
     expect(screen.getByRole('heading', { name: 'You are not enrolled in a course yet' })).toBeInTheDocument();
   });
 
-  it('counts the courses passed and in progress by the rules of the table and the catalog', () => {
+  it('counts the courses passed by the rule of the table, and those in progress as the server does', () => {
     vi.mocked(useUserAnalytics).mockReturnValue({
       userAnalytics: {
         totalCoursesEnrolled: 4,
         coursesCompleted: 2,
-        coursesInProgress: 2,
-        // A completed course without a pass mark, which the table shows neither as passed nor not, and a course not
-        // started yet.
+        coursesInProgress: 1,
+        // A completed course without a pass mark, which the table shows neither as passed nor not.
         courseDetails: [
           ...courseDetails.map((detail) => ({ ...detail, passed: null })),
           { ...courseDetails[0], courseUuid: 'passed', passed: true },

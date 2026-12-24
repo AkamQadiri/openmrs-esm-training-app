@@ -18,6 +18,7 @@ const courseAnalytics: CourseAnalytics = {
   inProgressEnrollments: 3,
   notStartedEnrollments: 2,
   completedEnrollments: 0,
+  notPassedEnrollments: 0,
   completionRate: 45.24,
   assignedEnrollments: 0,
   overdueEnrollments: 0,

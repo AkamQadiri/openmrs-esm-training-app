@@ -165,6 +165,9 @@ const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ cour
             rate: formatPercentage(courseAnalytics.completionRate),
           })}
         />
+        {courseAnalytics.notPassedEnrollments > 0 && (
+          <StatisticTile label={t('notPassedCount', 'Not passed')} value={courseAnalytics.notPassedEnrollments} />
+        )}
         {courseAnalytics.averageScore != null && (
           <StatisticTile
             label={t('averageScore', 'Average score')}

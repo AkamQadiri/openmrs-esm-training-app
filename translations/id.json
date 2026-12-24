@@ -212,6 +212,7 @@
   "courseSaved": "Kursus disimpan",
   "coursesCompleted": "Kursus yang selesai",
   "coursesInProgress": "Kursus yang sedang berjalan",
+  "coursesNotPassed": "Kursus yang tidak lulus",
   "coursesPassed": "Kursus yang lulus",
   "coursesShown_other": "{{count}} kursus",
   "courseStudentsFileName": "Siswa {{course}}",

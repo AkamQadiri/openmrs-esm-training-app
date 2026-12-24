@@ -242,6 +242,7 @@
   "courseSaved": "تم حفظ الدورة",
   "coursesCompleted": "الدورات المكتملة",
   "coursesInProgress": "الدورات قيد التقدم",
+  "coursesNotPassed": "الدورات غير المجتازة",
   "coursesPassed": "الدورات المجتازة",
   "coursesShown_few": "{{count}} دورات",
   "coursesShown_many": "{{count}} دورة",

@@ -145,15 +145,10 @@ const UserProgress: React.FC<UserProgressProps> = ({ userAnalytics, linkCourses 
             value={userAnalytics.courseDetails.filter((detail) => detail.passed === true).length}
           />
         )}
-        {/* A course with no progress yet is one to start, as its button says, rather than one in progress. */}
-        <StatisticTile
-          label={t('coursesInProgress', 'Courses in progress')}
-          value={
-            userAnalytics.courseDetails.filter(
-              (detail) => detail.dateCompleted == null && detail.progressPercentage > 0,
-            ).length
-          }
-        />
+        {userAnalytics.coursesNotPassed > 0 && (
+          <StatisticTile label={t('coursesNotPassed', 'Courses not passed')} value={userAnalytics.coursesNotPassed} />
+        )}
+        <StatisticTile label={t('coursesInProgress', 'Courses in progress')} value={userAnalytics.coursesInProgress} />
       </StatisticsGrid>
 
       {rows.length > 0 ? (

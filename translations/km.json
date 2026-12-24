@@ -212,6 +212,7 @@
   "courseSaved": "បានរក្សាទុកវគ្គសិក្សា",
   "coursesCompleted": "វគ្គសិក្សាដែលបានបញ្ចប់",
   "coursesInProgress": "វគ្គសិក្សាដែលកំពុងសិក្សា",
+  "coursesNotPassed": "វគ្គសិក្សាដែលប្រឡងមិនជាប់",
   "coursesPassed": "វគ្គសិក្សាដែលបានប្រឡងជាប់",
   "coursesShown_other": "វគ្គសិក្សា {{count}}",
   "courseStudentsFileName": "អ្នកសិក្សា {{course}}",

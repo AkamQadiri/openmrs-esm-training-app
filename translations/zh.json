@@ -212,6 +212,7 @@
   "courseSaved": "课程已保存",
   "coursesCompleted": "已完成的课程",
   "coursesInProgress": "进行中的课程",
+  "coursesNotPassed": "未通过的课程",
   "coursesPassed": "已通过的课程",
   "coursesShown_other": "{{count}}门课程",
   "courseStudentsFileName": "{{course}} 学员",

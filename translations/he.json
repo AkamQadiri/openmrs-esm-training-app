@@ -224,6 +224,7 @@
   "courseSaved": "הקורס נשמר",
   "coursesCompleted": "קורסים שהושלמו",
   "coursesInProgress": "קורסים בתהליך",
+  "coursesNotPassed": "קורסים ללא ציון עובר",
   "coursesPassed": "קורסים עם ציון עובר",
   "coursesShown_one": "קורס אחד",
   "coursesShown_other": "{{count}} קורסים",

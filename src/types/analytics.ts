@@ -8,11 +8,15 @@ export interface CourseAnalytics {
   inProgressEnrollments: number;
   /** The enrollments whose students have opened no module since enrolling or since the course was last reset. */
   notStartedEnrollments: number;
+  /** The enrollments completed with a pass or without a pass mark. */
   completedEnrollments: number;
+  /** The enrollments completed below the pass mark. */
+  notPassedEnrollments: number;
   completionRate: number;
   assignedEnrollments: number;
   overdueEnrollments: number;
-  /** The average score in percent of the completed enrollments, if any is completed and the course needs exercises. */
+  /** The average score in percent of the enrollments completed, passed or not, if there are any and the course needs
+   * exercises. */
   averageScore?: number;
   passMark?: number;
   /** The completed enrollments that reach the pass mark, if the course has one. */
@@ -23,7 +27,11 @@ export interface CourseAnalytics {
 
 export interface UserAnalytics {
   totalCoursesEnrolled: number;
+  /** The courses completed with a pass or without a pass mark. */
   coursesCompleted: number;
+  /** The courses completed below the pass mark. */
+  coursesNotPassed: number;
+  /** The courses the user has opened a module of, without completing them. */
   coursesInProgress: number;
   courseDetails: CourseDetail[];
 }

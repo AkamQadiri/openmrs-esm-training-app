@@ -50,6 +50,26 @@ describe('VerifyCertificate', () => {
     expect(screen.getByText('Certificate found: {{student}}, {{course}}')).toHaveAttribute('role', 'status');
   });
 
+  it('says that a record completed below the pass mark is no certificate', () => {
+    vi.mocked(useCompletionByCode).mockReturnValue({
+      completion: {
+        uuid: 'completion-uuid',
+        verificationCode: 'K7QX2M9PWQ',
+        user: { uuid: 'amina-uuid', display: 'adiallo', person: { display: 'Amina Diallo' } },
+        course: { uuid: 'c1', display: 'Registering patients' },
+        dateCompleted: '2026-12-01T10:00:00.000+0000',
+        score: 50,
+        passMark: 80,
+        passed: false,
+      },
+      isLoading: false,
+    } as ReturnType<typeof useCompletionByCode>);
+    showPage('/verify?code=K7QX2M9PWQ');
+
+    expect(screen.getByRole('region', { name: 'Completion record found, not passed' })).toHaveTextContent('No');
+    expect(screen.queryByRole('region', { name: 'Certificate found' })).not.toBeInTheDocument();
+  });
+
   it('says when no certificate has the code that was entered, without its spaces, dashes and direction marks', async () => {
     const user = userEvent.setup();
     vi.mocked(useCompletionByCode).mockImplementation(

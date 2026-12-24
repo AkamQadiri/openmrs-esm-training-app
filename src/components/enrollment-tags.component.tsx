@@ -60,7 +60,7 @@ const AssignmentTag: React.FC<{ dateDue?: string; overdue?: boolean }> = ({ date
   };
   return overdue ? (
     <Tag type="red" size="sm">
-      {t('overdueSince', 'Overdue since {{date}}', options)}
+      {t('overdueWasDue', 'Overdue, was due {{date}}', options)}
     </Tag>
   ) : (
     <Tag type="blue" size="sm">

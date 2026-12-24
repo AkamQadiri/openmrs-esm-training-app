@@ -22,10 +22,12 @@ const CourseAnalyticsPanel: React.FC<CourseAnalyticsPanelProps> = ({ onSelectStu
   // The first course until the user chooses one, and none once they clear the field.
   const [selectedCourseUuid, setSelectedCourseUuid] = useState<string | null>();
   const { courses, isLoading: isLoadingCourses, error: coursesError } = useAllCourses();
-  // Published courses come first, and two courses with the same name differ by the status shown with them.
+  // Open courses come first and retired ones last, and two courses with the same name differ by the status shown with
+  // them.
   const sortedCourses = [
-    ...courses.filter((course) => course.published),
-    ...courses.filter((course) => !course.published),
+    ...courses.filter((course) => course.published && !course.retired),
+    ...courses.filter((course) => !course.published && !course.retired),
+    ...courses.filter((course) => course.retired),
   ];
   const selectedCourse =
     selectedCourseUuid === undefined
@@ -69,10 +71,11 @@ const CourseAnalyticsPanel: React.FC<CourseAnalyticsPanelProps> = ({ onSelectStu
           selectedItem={selectedCourse ?? null}
           itemToString={(course) => course?.name ?? ''}
           itemToElement={(course) => (
-            <span className={styles.courseOption}>
+            <span className={panelStyles.courseOption}>
               <span dir="auto">{course.name}</span>
-              <span className={styles.courseStatus}>
-                {course.published ? t('published', 'Published') : t('unpublished', 'Unpublished')}
+              <span className={panelStyles.courseStatus}>
+                {course.retired && t('retired', 'Retired')}
+                {!course.retired && (course.published ? t('published', 'Published') : t('unpublished', 'Unpublished'))}
               </span>
             </span>
           )}
@@ -112,7 +115,7 @@ const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ cour
     { key: 'studentsStarted', header: t('startedCount', 'Started') },
     { key: 'studentsCompleted', header: t('completedCount', 'Completed') },
     { key: 'studentsAnswered', header: t('answered', 'Answered') },
-    { key: 'firstTryPassRate', header: t('passedOnFirstTry', 'Passed on first try') },
+    { key: 'firstTryPassRate', header: t('rightOnFirstTry', 'Right on the first try') },
     { key: 'averageAttempts', header: t('averageAttempts', 'Average attempts') },
     { key: 'medianTimeSpent', header: t('medianTime', 'Median time') },
   ];

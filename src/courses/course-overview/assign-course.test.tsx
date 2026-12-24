@@ -25,7 +25,9 @@ function mockLookups() {
     ],
     isLoading: false,
   } as ReturnType<typeof useRoles>);
-  vi.mocked(assignCourse).mockResolvedValue({ data: { assigned: 1 } } as Awaited<ReturnType<typeof assignCourse>>);
+  vi.mocked(assignCourse).mockResolvedValue({ data: { assigned: 1, alreadyAssigned: 0 } } as Awaited<
+    ReturnType<typeof assignCourse>
+  >);
 }
 
 describe('AssignCourseModal', () => {
@@ -124,7 +126,9 @@ describe('AssignCourseModal', () => {
   it('warns and stays open when the role reaches nobody who can take courses', async () => {
     const user = userEvent.setup();
     mockLookups();
-    vi.mocked(assignCourse).mockResolvedValue({ data: { assigned: 0 } } as Awaited<ReturnType<typeof assignCourse>>);
+    vi.mocked(assignCourse).mockResolvedValue({ data: { assigned: 0, alreadyAssigned: 0 } } as Awaited<
+      ReturnType<typeof assignCourse>
+    >);
     const close = vi.fn();
     render(<AssignCourseModal courseUuid="c1" courseName="Forms" close={close} />);
 
@@ -134,5 +138,64 @@ describe('AssignCourseModal', () => {
     expect(await screen.findByText('Nobody was assigned')).toBeInTheDocument();
     expect(close).not.toHaveBeenCalled();
     expect(showSnackbar).not.toHaveBeenCalled();
+  });
+
+  it('says who already had the course assigned and kept their due date', async () => {
+    const user = userEvent.setup();
+    mockLookups();
+    vi.mocked(assignCourse).mockResolvedValue({ data: { assigned: 3, alreadyAssigned: 27 } } as Awaited<
+      ReturnType<typeof assignCourse>
+    >);
+    render(<AssignCourseModal courseUuid="c1" courseName="Forms" close={vi.fn()} />);
+
+    await user.click(screen.getByLabelText('Everyone with a role'));
+    await user.selectOptions(screen.getByRole('combobox', { name: /Role/ }), 'nurse');
+    await user.click(screen.getByRole('button', { name: 'Assign' }));
+
+    await waitFor(() =>
+      expect(showSnackbar).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Course assigned to {{count}} students',
+          subtitle: '{{count}} students already had it assigned and keep their due date.',
+        }),
+      ),
+    );
+  });
+
+  it('stays open when everyone already had the course assigned', async () => {
+    const user = userEvent.setup();
+    mockLookups();
+    vi.mocked(assignCourse).mockResolvedValue({ data: { assigned: 0, alreadyAssigned: 30 } } as Awaited<
+      ReturnType<typeof assignCourse>
+    >);
+    const close = vi.fn();
+    render(<AssignCourseModal courseUuid="c1" courseName="Forms" close={close} />);
+
+    await user.click(screen.getByLabelText('Everyone with a role'));
+    await user.selectOptions(screen.getByRole('combobox', { name: /Role/ }), 'nurse');
+    await user.click(screen.getByRole('button', { name: 'Assign' }));
+
+    expect(
+      await screen.findByText('All {{count}} students already have this course assigned and keep their due date.'),
+    ).toBeInTheDocument();
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it('takes the warning that nobody was assigned away once the chosen users change', async () => {
+    const user = userEvent.setup();
+    mockLookups();
+    vi.mocked(assignCourse).mockResolvedValue({ data: { assigned: 0, alreadyAssigned: 1 } } as Awaited<
+      ReturnType<typeof assignCourse>
+    >);
+    render(<AssignCourseModal courseUuid="c1" courseName="Forms" close={vi.fn()} />);
+
+    await user.type(screen.getByRole('searchbox', { name: 'Find a user' }), 'nad');
+    await user.click(await screen.findByRole('button', { name: '{{name}} ({{username}})' }));
+    await user.click(screen.getByRole('button', { name: 'Assign' }));
+    expect(await screen.findByText('Nobody was assigned')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Remove {{item}}' }));
+
+    expect(screen.queryByText('Nobody was assigned')).not.toBeInTheDocument();
   });
 });

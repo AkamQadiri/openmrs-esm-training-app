@@ -43,8 +43,9 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({ courseUuid, cours
   const [dateDue, setDateDue] = useState<Date | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // A role whose members cannot take courses assigns nobody, which the modal stays open to say.
-  const [assignedNobody, setAssignedNobody] = useState(false);
+  // An assignment that reaches nobody new, as when nobody with the role can take courses or everyone already had the
+  // course assigned, keeps the modal open to say so, until the choices change. It holds how many already had it.
+  const [assignedNobody, setAssignedNobody] = useState<{ alreadyAssigned: number } | null>(null);
   const rolesResult = useRoles();
   // The server refuses a day before today, which the picker lets the user type.
   const isDueDatePast = dateDue != null && toDateString(dateDue) < toDateString(new Date());
@@ -55,7 +56,7 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({ courseUuid, cours
   const handleAssign = async () => {
     setIsSaving(true);
     setError(null);
-    setAssignedNobody(false);
+    setAssignedNobody(null);
     try {
       const { data } = await assignCourse(
         courseUuid,
@@ -63,7 +64,7 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({ courseUuid, cours
         dateDue && toDateString(dateDue),
       );
       if (data.assigned === 0) {
-        setAssignedNobody(true);
+        setAssignedNobody({ alreadyAssigned: data.alreadyAssigned });
         return;
       }
       showSnackbar({
@@ -73,6 +74,13 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({ courseUuid, cours
           count: data.assigned,
           defaultValue_one: 'Course assigned to {{count}} student',
         }),
+        subtitle:
+          data.alreadyAssigned > 0
+            ? t('alreadyAssignedKeepDueDate', '{{count}} students already had it assigned and keep their due date.', {
+                count: data.alreadyAssigned,
+                defaultValue_one: '{{count}} student already had it assigned and keeps their due date.',
+              })
+            : undefined,
       });
       close();
     } catch (assignError) {
@@ -110,7 +118,18 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({ courseUuid, cours
               lowContrast
               hideCloseButton
               title={t('nobodyAssigned', 'Nobody was assigned')}
-              subtitle={t('nobodyWithRoleCanTakeCourses', 'No user with this role can take courses.')}
+              subtitle={
+                assignedNobody.alreadyAssigned > 0
+                  ? t(
+                      'allAlreadyAssigned',
+                      'All {{count}} students already have this course assigned and keep their due date.',
+                      {
+                        count: assignedNobody.alreadyAssigned,
+                        defaultValue_one: 'The student already has this course assigned and keeps their due date.',
+                      },
+                    )
+                  : t('nobodyWithRoleCanTakeCourses', 'No user with this role can take courses.')
+              }
             />
           )}
           <RadioButtonGroup
@@ -119,21 +138,27 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({ courseUuid, cours
             valueSelected={target}
             onChange={(value: 'users' | 'role') => {
               setTarget(value);
-              setAssignedNobody(false);
+              setAssignedNobody(null);
             }}
           >
             <RadioButton id="assign-users" labelText={t('chosenUsers', 'Chosen users')} value="users" autoFocus />
             <RadioButton id="assign-role" labelText={t('everyoneWithRole', 'Everyone with a role')} value="role" />
           </RadioButtonGroup>
           {target === 'users' ? (
-            <UserPicker users={users} onChange={setUsers} />
+            <UserPicker
+              users={users}
+              onChange={(chosen) => {
+                setUsers(chosen);
+                setAssignedNobody(null);
+              }}
+            />
           ) : (
             <RolePicker
               rolesResult={rolesResult}
               roleUuid={roleUuid}
               onChange={(uuid) => {
                 setRoleUuid(uuid);
-                setAssignedNobody(false);
+                setAssignedNobody(null);
               }}
             />
           )}
@@ -144,7 +169,10 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({ courseUuid, cours
             invalid={isDueDatePast}
             invalidText={t('dueDatePassed', 'The due date has already passed')}
             value={dateDue}
-            onChange={(date) => setDateDue(date ?? null)}
+            onChange={(date) => {
+              setDateDue(date ?? null);
+              setAssignedNobody(null);
+            }}
           />
         </Stack>
       </ModalBody>

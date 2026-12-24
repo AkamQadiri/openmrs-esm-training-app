@@ -3,17 +3,6 @@
 @use '@openmrs/esm-styleguide/src/vars' as *;
 @use '../mixins';
 
-.courseOption {
-  display: flex;
-  justify-content: space-between;
-  gap: layout.$spacing-05;
-  width: 100%;
-}
-
-.courseStatus {
-  color: $text-02;
-}
-
 // A module name or an answer, with its tags.
 .textWithTags {
   @include mixins.text-with-tags;

@@ -517,6 +517,56 @@ describe('ExerciseViewer', () => {
     expect(mockSubmitExerciseAttempt).toHaveBeenLastCalledWith('enrollment-uuid', 'attempt-uuid', {});
   });
 
+  it('says beside the button why a check did not count, and that it did not, while the attempt stays open', async () => {
+    const user = userEvent.setup();
+    mockUseExercise.mockReturnValue({
+      exercise: {
+        uuid: exercise.uuid,
+        name: 'Create a concept',
+        exerciseType: 'CONCEPT_CREATION',
+        content: { requirements: { name: { primary: { en: 'Weight' } } } },
+      } as Exercise,
+      isLoading: false,
+    } as ReturnType<typeof useExercise>);
+    mockSubmitExerciseAttempt.mockRejectedValueOnce({
+      responseBody: { error: { message: '[No concept of yours is named Weight.]' } },
+    });
+    gradeNextSubmission({ correct: true, canRetry: false });
+    showExerciseViewer();
+
+    await user.click(screen.getByRole('button', { name: 'Start exercise' }));
+    await user.click(screen.getByRole('button', { name: 'Check my work' }));
+
+    expect(screen.getByText('Your work was not checked')).toBeInTheDocument();
+    expect(focusedText()).toContain('No concept of yours is named Weight.');
+
+    await user.click(screen.getByRole('button', { name: 'Check my work' }));
+    expect(screen.queryByText('Your work was not checked')).not.toBeInTheDocument();
+  });
+
+  it('says an answer was not submitted when another tab closed the attempt, but not on the next attempt', async () => {
+    const user = userEvent.setup();
+    mockSubmitExerciseAttempt.mockImplementationOnce(async () => {
+      // Another tab submitted the attempt meanwhile, which the refreshed list shows.
+      savedAttempts = [attempt({ status: 'COMPLETED', correct: false, canRetry: true })];
+      throw { responseBody: { error: { message: '[The attempt is closed]' } } };
+    });
+    showExerciseViewer();
+
+    await user.click(screen.getByRole('button', { name: 'Start exercise' }));
+    await user.click(screen.getByRole('radio', { name: 'True' }));
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(screen.getByText('The attempt is closed')).toBeInTheDocument();
+
+    mockStartExerciseAttempt.mockImplementationOnce(async () => {
+      savedAttempts = [attempt({ uuid: 'retry-uuid' }), ...savedAttempts];
+      return { data: savedAttempts[0] } as Awaited<ReturnType<typeof startExerciseAttempt>>;
+    });
+    await user.click(screen.getByRole('button', { name: 'Retry exercise' }));
+    expect(screen.getByRole('button', { name: 'Submit' })).toBeInTheDocument();
+    expect(screen.queryByText('Your answer was not submitted')).not.toBeInTheDocument();
+  });
+
   it('sends the uuid of a practical exercise when the student enters one', async () => {
     const user = userEvent.setup();
     mockUseExercise.mockReturnValue({

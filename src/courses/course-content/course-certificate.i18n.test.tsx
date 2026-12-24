@@ -59,7 +59,7 @@ describe('CourseCertificate with i18next', () => {
     render(<CourseCertificate />);
 
     expect(screen.getByRole('region', { name: 'Certificate of completion' })).toHaveTextContent(
-      `Training managers can verify this certificate at \u2068${window.location.origin}/spa/training/verify?code=K7QX-2M9P`,
+      `Training managers and analysts can verify this certificate at \u2068${window.location.origin}/spa/training/verify?code=K7QX-2M9P`,
     );
   });
 });

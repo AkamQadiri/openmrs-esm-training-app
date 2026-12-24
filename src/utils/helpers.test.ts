@@ -3,6 +3,7 @@ import { formatDuration, getLocale } from '@openmrs/esm-framework';
 import { type TFunction } from 'i18next';
 import { type AssignedEnrollment, type CourseModule } from '../types';
 import {
+  getCourseActionLabel,
   getMediaUrl,
   toDateString,
   canOpenModule,
@@ -126,6 +127,15 @@ describe('getUploadErrorMessage', () => {
     const error = { response: { status: 400 }, responseBody: { error: { message: 'Invalid file type: text/html' } } };
 
     expect(getUploadErrorMessage(t, error)).toBe('Invalid file type: text/html');
+  });
+});
+
+describe('getCourseActionLabel', () => {
+  it('offers to continue a course once a module has been opened, as its status says it is in progress', () => {
+    expect(getCourseActionLabel(t, { progressPercentage: 0, dateCompleted: null })).toBe('Start course');
+    expect(
+      getCourseActionLabel(t, { progressPercentage: 0, dateCompleted: null, lastAccessedModule: { uuid: 'm1' } }),
+    ).toBe('Continue course');
   });
 });
 

@@ -64,8 +64,8 @@ interface AssignedTrainingPanelProps {
 }
 
 /**
- * The courses assigned to students across every open course, filtered by course, role and status, so that the
- * students who are behind on required training can be found and the list exported.
+ * The courses assigned to students across every course, retired ones too, filtered by course, role and status, so
+ * that the students who are behind on required training can be found and the list exported.
  */
 const AssignedTrainingPanel: React.FC<AssignedTrainingPanelProps> = ({ onSelectStudent }) => {
   const { t } = useTranslation();
@@ -100,11 +100,18 @@ const AssignedTrainingPanel: React.FC<AssignedTrainingPanelProps> = ({ onSelectS
           id="assigned-course"
           titleText={t('course', 'Course')}
           placeholder={t('allCourses', 'All courses')}
-          items={courses.filter((item) => !item.retired)}
+          // Retired courses come last; their students can still finish them.
+          items={[...courses.filter((item) => !item.retired), ...courses.filter((item) => item.retired)]}
           invalid={Boolean(coursesError)}
           invalidText={coursesError && getErrorMessage(t, coursesError)}
           selectedItem={course}
           itemToString={(item) => item?.name ?? ''}
+          itemToElement={(item) => (
+            <span className={panelStyles.courseOption}>
+              <span dir="auto">{item.name}</span>
+              {item.retired && <span className={panelStyles.courseStatus}>{t('retired', 'Retired')}</span>}
+            </span>
+          )}
           onChange={({ selectedItem }) => setCourse(selectedItem ?? null)}
         />
         <ComboBox<{ uuid: string; display: string }>

@@ -325,15 +325,20 @@ export function getUploadErrorMessage(t: TFunction, error: unknown): string {
   return getErrorMessage(t, error);
 }
 
-/** The label of the button that opens a course the student is enrolled in. */
+/**
+ * The label of the button that opens a course the student is enrolled in. A course is under way once a module has been
+ * opened, as its status says.
+ */
 export function getCourseActionLabel(
   t: TFunction,
-  enrollment: Pick<CourseEnrollment, 'dateCompleted' | 'progressPercentage'>,
+  enrollment: Pick<CourseEnrollment, 'dateCompleted' | 'progressPercentage' | 'lastAccessedModule'>,
 ): string {
   if (enrollment.dateCompleted) {
     return t('reviewCourse', 'Review course');
   }
-  return enrollment.progressPercentage > 0 ? t('continueCourse', 'Continue course') : t('startCourse', 'Start course');
+  return enrollment.progressPercentage > 0 || enrollment.lastAccessedModule
+    ? t('continueCourse', 'Continue course')
+    : t('startCourse', 'Start course');
 }
 
 /** Whether the enrollment is a manager's try-out of a course published since, which enrolling turns into a real one. */

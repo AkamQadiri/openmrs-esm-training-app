@@ -133,7 +133,7 @@ const CourseForm: React.FC<CourseFormProps> = ({ course, onSaved }) => {
             label={t('passMarkPercent', 'Pass mark (%)')}
             helperText={t(
               'passMarkHelp',
-              'The share of required exercises a student must answer correctly to pass and get a certificate. Leave it empty to give every student who completes the course a certificate.',
+              'The share of required exercises, or of all exercises when none is required, that a student must answer correctly on the first try to pass and get a certificate. Leave it empty to give every student who completes the course a certificate.',
             )}
             invalidText={t('passMarkInvalid', 'Enter a percentage from 1 to 100')}
             min={1}

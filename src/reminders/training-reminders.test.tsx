@@ -55,6 +55,18 @@ describe('getTrainingReminders', () => {
     expect(reminders.dueSoon.map((item) => item.uuid)).toEqual(['tomorrow']);
   });
 
+  it('counts a course due a week from today as due within a week, and one due the day after as not', () => {
+    const reminders = getTrainingReminders(
+      [
+        enrollment('week', { dateDue: '2026-12-28', lastAccessedModule: { uuid: 'm1' } }),
+        enrollment('eightDays', { dateDue: '2026-12-29', lastAccessedModule: { uuid: 'm1' } }),
+      ],
+      now,
+    );
+
+    expect(reminders.dueSoon.map((item) => item.uuid)).toEqual(['week']);
+  });
+
   it('leaves out completed courses, test enrollments, and courses started, chosen or assigned long ago', () => {
     const reminders = getTrainingReminders(
       [

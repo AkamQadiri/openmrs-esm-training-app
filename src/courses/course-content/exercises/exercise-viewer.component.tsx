@@ -60,6 +60,9 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
   // The reply to the last submission, which alone lists why the answer is wrong.
   const [submission, setSubmission] = useState<ExerciseAttempt | null>(null);
   const [isBusy, setIsBusy] = useState(false);
+  // Why the last submission was refused, such as a check that found nothing yet, and the attempt it was for. The
+  // refusal does not count, which the student is told beside the button rather than in a toast that soon goes away.
+  const [submitError, setSubmitError] = useState<{ attemptUuid: string; message: string } | null>(null);
   // Start, Retry and Submit go away when pressed, so the focus moves to what replaces them: the exercise after a
   // start, and the result after a submission, which a screen reader then reads.
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -85,11 +88,15 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
   if (contentKey !== answeredContentKey) {
     setAnsweredContentKey(contentKey);
     setResponse(null);
+    setSubmitError(null);
   }
   const isLoading = isLoadingExercise || isLoadingAttempts;
   const error = exerciseError ?? attemptsError;
 
   const openAttemptUuid = attempts.find((attempt) => attempt.status === 'IN_PROGRESS')?.uuid;
+  // Shown while the refused attempt is still open, or once another tab or a reset has closed it, but not on a later one.
+  const shownSubmitError =
+    submitError && (openAttemptUuid === undefined || openAttemptUuid === submitError.attemptUuid) ? submitError : null;
   const lastCompleted = attempts.find((attempt) => attempt.status === 'COMPLETED');
   const gradedAttempt = submission?.uuid === lastCompleted?.uuid ? submission : lastCompleted;
   const isFinished = gradedAttempt != null && (gradedAttempt.correct || !gradedAttempt.canRetry);
@@ -151,6 +158,7 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
 
   const handleSubmit = async () => {
     setIsBusy(true);
+    setSubmitError(null);
     try {
       const { data } = await submitExerciseAttempt(enrollment.uuid, openAttemptUuid, response);
       setSubmission(data);
@@ -162,11 +170,8 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
     } catch (error) {
       // The attempt may have been graded or closed meanwhile, such as by a submission from another tab.
       mutateAttempts();
-      showSnackbar({
-        title: t('failedToSubmitExercise', 'Failed to submit exercise'),
-        subtitle: getErrorMessage(t, error),
-        kind: 'error',
-      });
+      setSubmitError({ attemptUuid: openAttemptUuid, message: getErrorMessage(t, error) });
+      setFocusTarget('result');
     } finally {
       setIsBusy(false);
     }
@@ -178,7 +183,10 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
   // What the student should know before answering for the first time.
   const attemptNotes = [
     exercise.allowRetry === false && t('oneAttemptOnly', 'This exercise allows one attempt.'),
-    countsTowardScore && t('firstAnswerCounts', 'Your first answer counts toward your score.'),
+    countsTowardScore &&
+      (isPractical
+        ? t('firstCheckCounts', 'The first check that finds your work counts toward your score.')
+        : t('firstAnswerCounts', 'Your first answer counts toward your score.')),
   ].filter(Boolean);
 
   return (
@@ -245,6 +253,23 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
       )}
 
       <div ref={resultRef} tabIndex={-1} className={styles.feedbackSection}>
+        {shownSubmitError && (
+          <InlineNotification
+            kind="error"
+            title={
+              isPractical
+                ? t('workNotChecked', 'Your work was not checked')
+                : t('answerNotSubmitted', 'Your answer was not submitted')
+            }
+            lowContrast
+            hideCloseButton
+          >
+            <p className={styles.notificationText} dir="auto">
+              {shownSubmitError.message}
+            </p>
+          </InlineNotification>
+        )}
+
         {showsLastResult && (
           <InlineNotification kind="error" title={t('wrongAnswer', 'Wrong answer')} lowContrast hideCloseButton>
             {/* As children rather than the subtitle, which takes only plain text, so that it gets its direction. */}

@@ -182,7 +182,7 @@ export function assignCourse(
   to: { users: Array<string> } | { role: string },
   dateDue: string | null,
 ) {
-  return openmrsFetch<{ assigned: number }>(`${restBaseUrl}/training/assignment`, {
+  return openmrsFetch<{ assigned: number; alreadyAssigned: number }>(`${restBaseUrl}/training/assignment`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: { course: courseUuid, ...to, ...(dateDue && { dateDue }) },

@@ -24,15 +24,15 @@ export interface TrainingReminders {
 export function getTrainingReminders(enrollments: Array<CourseEnrollment>, now = Date.now()): TrainingReminders {
   const open = enrollments.filter((enrollment) => !enrollment.test && !enrollment.dateCompleted);
   // Due dates are days such as "2026-12-31", which compare as text in date order.
-  const today = toDateString(new Date(now));
+  const date = new Date(now);
+  const today = toDateString(date);
+  const weekFromToday = toDateString(new Date(date.getFullYear(), date.getMonth(), date.getDate() + 7));
   const due = open.filter((enrollment) => enrollment.dateDue);
   // Overdue as the server tells, which the other screens show, while the days ahead are the learner's own.
   const overdue = due.filter((enrollment) => enrollment.overdue);
   // Also a course due yesterday here that the server, whose day may still be yesterday, does not count as overdue yet.
   const dueToday = due.filter((enrollment) => !enrollment.overdue && enrollment.dateDue <= today);
-  const dueSoon = due.filter(
-    (enrollment) => enrollment.dateDue > today && parseDueDate(enrollment.dateDue).getTime() - now <= reminderWindowMs,
-  );
+  const dueSoon = due.filter((enrollment) => enrollment.dateDue > today && enrollment.dateDue <= weekFromToday);
   const newlyAssigned = open.filter(
     (enrollment) =>
       enrollment.dateAssigned &&

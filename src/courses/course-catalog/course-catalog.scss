@@ -19,13 +19,24 @@
   max-width: 37.5rem;
 }
 
-// Equal columns as wide as the longest label, so that a longer translation fits where the line has room. The labels
-// are cut off only on a line narrower than that.
+// Equal columns as wide as the longest label where the line has room. On a narrower line a longer translation wraps
+// in its column instead of being cut off, and the row grows to hold it.
 .filter:global(.cds--content-switcher) {
   display: grid;
   grid-auto-columns: 1fr;
   grid-auto-flow: column;
   inline-size: auto;
+  block-size: auto;
+  min-block-size: layout.$spacing-09;
+
+  :global(.cds--content-switcher-btn) {
+    block-size: auto;
+  }
+
+  :global(.cds--content-switcher__label) {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
 }
 
 .filterChoice {

@@ -183,7 +183,7 @@ const ConceptCreation: React.FC<ConceptCreationProps> = ({
           <p>
             {t(
               'conceptEditDescription',
-              'If you made a mistake or need to modify the concept, you can edit it by navigating to the concept details page and clicking the Edit button. This allows you to correct any fields and resubmit the concept.',
+              'To correct your concept, open its details page in the concept dictionary, click Edit, change the fields and save it. Then check your work again.',
             )}
           </p>
 
@@ -191,7 +191,7 @@ const ConceptCreation: React.FC<ConceptCreationProps> = ({
           <p>
             {t(
               'conceptCheckDescription',
-              'Check my work finds the concept you created with the fully specified name above. If you gave it another name, enter its UUID instead, which the concept details page shows after you click Save Concept.',
+              'Check my work finds the concept you created with the fully specified name above. If several of your concepts have this name, enter the UUID of the one to check, which the concept details page shows after you click Save Concept.',
             )}
           </p>
 

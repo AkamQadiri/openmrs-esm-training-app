@@ -41,11 +41,16 @@ const VerifyCertificate: React.FC = () => {
     } else if (!completion) {
       announcement = t('noCertificateWithCode', 'No certificate with this code');
     } else {
-      announcement = t('certificateFoundFor', 'Certificate found: {{student}}, {{course}}', {
+      const names = {
         student: isolate(completion.user.person?.display ?? completion.user.display),
         course: isolate(completion.course.display),
         interpolation: { escapeValue: false },
-      });
+      };
+      // A student who completed a course below its pass mark has a completion record but no certificate.
+      announcement =
+        completion.passed === false
+          ? t('completionRecordFoundFor', 'Completion record found, not passed: {{student}}, {{course}}', names)
+          : t('certificateFoundFor', 'Certificate found: {{student}}, {{course}}', names);
     }
   }
 
@@ -68,7 +73,14 @@ const VerifyCertificate: React.FC = () => {
   } else {
     result = (
       // The names in a row of their own, where they have the room that the numbers do not need.
-      <section className={styles.result} aria-label={t('certificateFound', 'Certificate found')}>
+      <section
+        className={styles.result}
+        aria-label={
+          completion.passed === false
+            ? t('completionRecordFound', 'Completion record found, not passed')
+            : t('certificateFound', 'Certificate found')
+        }
+      >
         <StatisticsGrid>
           {/* The username under the name, which students can share. */}
           <StatisticTile

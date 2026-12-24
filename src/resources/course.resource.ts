@@ -56,8 +56,11 @@ export function useCourses(
   return { courses: data ?? [], ...rest };
 }
 
+/** Fetches every course, retired ones too, for the analytics, which keep reporting a retired course's students. */
 export function useAllCourses() {
-  const { data, ...rest } = useOpenmrsFetchAll<Course>(`${restBaseUrl}/training/course?v=${courseRepresentation}`);
+  const { data, ...rest } = useOpenmrsFetchAll<Course>(
+    `${restBaseUrl}/training/course?v=${courseRepresentation}&includeAll=true`,
+  );
 
   return { courses: data ?? [], ...rest };
 }

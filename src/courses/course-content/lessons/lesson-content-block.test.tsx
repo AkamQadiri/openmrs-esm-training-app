@@ -114,7 +114,7 @@ describe('LessonContentBlock', () => {
     render(<LessonContentBlock block={block} />);
 
     // The text shows only in browsers without audio, inside the player.
-    const audio = screen.getByText('Your browser does not support the audio tag');
+    const audio = screen.getByText('Your browser cannot play this audio.');
     expect(audio).toHaveAttribute('controls');
     expect(audio).toHaveAttribute('preload', 'metadata');
     expect(audio).toHaveAttribute('src', expect.stringMatching(/\/training\/media\/audio-uuid$/));
@@ -137,7 +137,7 @@ describe('LessonContentBlock', () => {
     expect(track).toHaveAttribute('src', expect.stringMatching(/\/training\/media\/vtt-uuid$/));
 
     rerender(<LessonContentBlock block={{ type: 'audio', properties: { uuid: 'audio-uuid', captionFiles } }} />);
-    expect(screen.getByText('Your browser does not support the audio tag').tagName).toBe('VIDEO');
+    expect(screen.getByText('Your browser cannot play this audio.').tagName).toBe('VIDEO');
   });
 
   it("turns on the captions in the student's language, and no others", () => {
@@ -172,7 +172,7 @@ describe('LessonContentBlock', () => {
       />,
     );
 
-    const player = screen.getByText('Your browser does not support the video tag');
+    const player = screen.getByText('Your browser cannot play this video.');
     expect(player).toHaveAccessibleName('Lavage des mains');
     expect(player).not.toHaveAttribute('lang');
     expect(screen.getByText('Lavage des mains')).toHaveAttribute('lang', 'fr');

@@ -208,8 +208,8 @@ export const MediaBlock: React.FC<MediaBlockProps> = ({ kind, properties, src })
       >
         <CaptionTracks captionFiles={captionFiles} />
         {isVideo
-          ? t('videoNotSupported', 'Your browser does not support the video tag')
-          : t('audioNotSupported', 'Your browser does not support the audio tag')}
+          ? t('videoNotSupported', 'Your browser cannot play this video.')
+          : t('audioNotSupported', 'Your browser cannot play this audio.')}
       </Player>
     );
   }

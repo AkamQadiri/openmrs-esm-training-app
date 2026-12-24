@@ -111,7 +111,7 @@ function assignedEnrollmentSearch(filter: AssignedEnrollmentFilter) {
   return params;
 }
 
-/** Fetches a page of the open courses' assigned enrollments, those due first and the one due soonest first. */
+/** Fetches a page of the assigned enrollments, those due first and the one due soonest first. */
 export function useAssignedEnrollments(filter: AssignedEnrollmentFilter, pageSize: number) {
   const { data, ...rest } = useOpenmrsPagination<AssignedEnrollment>(
     `${restBaseUrl}/training/enrollment?${assignedEnrollmentSearch(filter)}`,

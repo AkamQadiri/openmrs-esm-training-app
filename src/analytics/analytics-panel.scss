@@ -1,4 +1,5 @@
 @use '@carbon/layout';
+@use '@openmrs/esm-styleguide/src/vars' as *;
 
 .panel {
   display: flex;
@@ -8,4 +9,16 @@
 
 .filter {
   max-width: 25rem;
+}
+
+// A course in a course picker, with its status at the end.
+.courseOption {
+  display: flex;
+  justify-content: space-between;
+  gap: layout.$spacing-05;
+  width: 100%;
+}
+
+.courseStatus {
+  color: $text-02;
 }

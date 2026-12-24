@@ -117,7 +117,7 @@ const CourseCertificate: React.FC = () => {
               </p>
               {/* The whole address, which a printed certificate needs. The page that opens checks the code. */}
               <p className={styles.verificationHelp}>
-                {t('verifyCertificateAt', 'Training managers can verify this certificate at {{url}}', {
+                {t('verifyCertificateAt', 'Training managers and analysts can verify this certificate at {{url}}', {
                   url: isolate(getVerificationUrl(enrollment.verificationCode)),
                   interpolation: { escapeValue: false },
                 })}

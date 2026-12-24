@@ -57,7 +57,7 @@ describe('CourseCertificate', () => {
 
     const certificate = screen.getByRole('region', { name: 'Certificate of completion' });
     expect(certificate).toHaveTextContent('Verification code: {{code}}');
-    expect(certificate).toHaveTextContent('Training managers can verify this certificate at {{url}}');
+    expect(certificate).toHaveTextContent('Training managers and analysts can verify this certificate at {{url}}');
   });
 
   it('leaves the verification code out of a completion without one, such as a test enrollment', () => {

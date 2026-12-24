@@ -200,7 +200,7 @@ const FormCreation: React.FC<FormCreationProps> = ({
           <p>
             {t(
               'formCheckDescription',
-              'Check my work finds the form you created with the name above. If you gave it another name, enter its UUID instead, which the Audit Details tab of the form shows after you save it.',
+              'Check my work finds the form you created with the name above. If several of your forms have this name, enter the UUID of the one to check, which the Audit Details tab of the form shows after you save it.',
             )}
           </p>
 

@@ -142,9 +142,10 @@ describe('CourseAnalyticsPanel', () => {
     expect(useCourseStudents).toHaveBeenLastCalledWith('course-uuid', 'nadia r', 10);
   });
 
-  it('offers the published courses first, each with its status, and finds a course by its name', async () => {
+  it('offers the published courses first and the retired ones last, each with its status, and finds a course by its name', async () => {
     const user = userEvent.setup();
     mockAnalytics([
+      { uuid: 'old', name: 'Registering patients v1', published: true, retired: true },
       { uuid: 'draft', name: 'Registering patients', published: false },
       { uuid: 'live', name: 'Registering patients', published: true },
       { uuid: 'forms', name: 'Designing forms', published: true },
@@ -159,6 +160,7 @@ describe('CourseAnalyticsPanel', () => {
       'Registering patientsPublished',
       'Designing formsPublished',
       'Registering patientsUnpublished',
+      'Registering patients v1Retired',
     ]);
 
     await user.clear(field);

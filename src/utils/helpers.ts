@@ -32,6 +32,11 @@ export function formatOptionalDate(date: string | number | undefined): string {
   return formatDate(toDate(date), { time: false, noToday: true });
 }
 
+/** The character before the decimals of a number, by default in the user's language. */
+export function getDecimalSeparator(locale = getLocale()): string {
+  return new Intl.NumberFormat(locale).formatToParts(1.5).find((part) => part.type === 'decimal').value;
+}
+
 /** Formats a number as the user's language writes it: "1,234.5", "1 234,5". */
 export function formatNumber(value: number, options?: Intl.NumberFormatOptions): string {
   return new Intl.NumberFormat(getLocale(), options).format(value);

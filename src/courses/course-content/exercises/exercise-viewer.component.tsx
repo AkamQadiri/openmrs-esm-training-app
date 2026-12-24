@@ -434,6 +434,7 @@ const ExerciseInputs: React.FC<ExerciseInputsProps> = ({
         <ConceptCreation
           content={exercise.content}
           initialResponse={initialResponse as ConceptCreationResponse}
+          decimalSeparator={exercise.decimalSeparator}
           {...props}
         />
       );

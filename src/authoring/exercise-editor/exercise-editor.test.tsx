@@ -103,6 +103,38 @@ describe('ExerciseEditor', () => {
     expect(screen.queryByText('The exercise could not be saved')).not.toBeInTheDocument();
   });
 
+  it('warns about a class the server does not have, and asks for the source and code of a mapping', async () => {
+    const user = userEvent.setup();
+    vi.mocked(useOpenmrsFetchAll).mockReturnValue({ data: [{ name: 'Finding' }] } as never);
+    vi.mocked(useParams).mockReturnValue({ courseUuid: 'c1', exerciseUuid: 'e1' });
+    vi.mocked(useEditableExercise).mockReturnValue({
+      exercise: {
+        uuid: 'e1',
+        names: { en: 'Pain' },
+        exerciseType: 'CONCEPT_CREATION',
+        content: { requirements: { class: 'Findings' } },
+      },
+      mutate: vi.fn(),
+    } as never);
+    vi.mocked(useEditableCourse).mockReturnValue({ course: { modules: [] }, mutate: vi.fn() } as never);
+    render(
+      <MemoryRouter>
+        <ExerciseEditor />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText(/This server has nothing with this name/)).toBeInTheDocument();
+    await user.type(screen.getByRole('combobox', { name: 'Class' }), '{Backspace}');
+    expect(screen.queryByText(/This server has nothing with this name/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Add mapping/ }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(saveExercise).not.toHaveBeenCalled();
+    expect(screen.getByText('Enter the source')).toBeInTheDocument();
+    expect(screen.getByText('Enter the code')).toBeInTheDocument();
+  });
+
   it('saves a new multiple choice exercise only once the author chooses the correct option', async () => {
     const user = userEvent.setup();
     vi.mocked(saveExercise).mockResolvedValue({ data: { uuid: 'e1' } } as never);

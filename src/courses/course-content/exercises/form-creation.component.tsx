@@ -113,11 +113,17 @@ const FormCreation: React.FC<FormCreationProps> = ({
                                   value={yesOrNo(question.required ?? false)}
                                   copyable={false}
                                 />
-                                <RequirementField
-                                  className={styles.questionField}
-                                  label={t('concept', 'Concept')}
-                                  value={localize(question.questionOptions.concept.name)}
-                                />
+                                {(localize(question.questionOptions.concept.name) ||
+                                  question.questionOptions.concept.id) && (
+                                  <RequirementField
+                                    className={styles.questionField}
+                                    label={t('concept', 'Concept')}
+                                    value={
+                                      localize(question.questionOptions.concept.name) ||
+                                      question.questionOptions.concept.id
+                                    }
+                                  />
+                                )}
                                 {question.questionOptions.min && (
                                   <RequirementField
                                     className={styles.questionField}

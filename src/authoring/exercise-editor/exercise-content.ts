@@ -105,6 +105,9 @@ function getTexts(exerciseType: ExerciseType, content: unknown): Texts {
       // The grader finds the form by its name and its pages, sections and questions by their titles and ids, so these
       // are required; the server requires each question's label too.
       const { name, description, pages } = (content as FormCreationContent).requirements;
+      const concepts = pages.flatMap((page) =>
+        page.sections.flatMap((section) => section.questions.map((question) => question.questionOptions.concept)),
+      );
       return {
         required: [
           name,
@@ -116,16 +119,10 @@ function getTexts(exerciseType: ExerciseType, content: unknown): Texts {
               ...section.questions.flatMap((question) => [question.id, question.label]),
             ]),
           ]),
+          // Students look a concept up by its name.
+          ...concepts.filter((concept) => concept.id.trim()).map((concept) => concept.name),
         ],
-        optional: [
-          instructions,
-          hint,
-          ...pages.flatMap((page) =>
-            page.sections.flatMap((section) =>
-              section.questions.map((question) => question.questionOptions.concept.name),
-            ),
-          ),
-        ],
+        optional: [instructions, hint, ...concepts.map((concept) => concept.name)],
       };
     }
   }

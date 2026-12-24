@@ -10,7 +10,9 @@ import {
 import { useNumericLimits } from '../../utils/exercise-types';
 import ListEditor from '../list-editor.component';
 import LocalizedTextInput from '../localized-text-input.component';
+import DecimalInput from './decimal-input.component';
 import { type ExerciseTypeFormProps, useEnglishTextError } from './exercise-content';
+import ServerNameInput from './server-name-input.component';
 import styles from '../editor-page.scss';
 
 type ConceptCreationFormProps = ExerciseTypeFormProps<ConceptCreationContent>;
@@ -30,6 +32,16 @@ const relationships = [
   'Laterality',
   'Severity',
 ];
+
+/** Whether each mapping has the source and code it needs. The grader skips one without them, though students see it. */
+export function hasCompleteMappings({ requirements }: ConceptCreationContent) {
+  return (requirements.mappings ?? []).every(({ source, code }) => source.trim() && code.trim());
+}
+
+/** Whether every limit of a numeric concept that was entered is a number. */
+export function hasValidLimits({ requirements }: ConceptCreationContent) {
+  return !Object.values(requirements.numericProperties ?? {}).some(Number.isNaN);
+}
 
 /** Removes the keys whose value is empty, since the grader reads an empty requirement as one left out. */
 function withoutEmpty<T extends object>(value: T): T {
@@ -160,12 +172,13 @@ const ConceptCreationForm: React.FC<ConceptCreationFormProps> = ({ id, content, 
         multiline
       />
       <div className={styles.row}>
-        <TextInput
+        <ServerNameInput
           id={`${id}-class`}
+          resource="conceptclass"
           labelText={t('class', 'Class')}
           helperText={t('conceptClassHelper', 'Such as Finding, Diagnosis or Test')}
           value={requirements.class ?? ''}
-          onChange={(event) => change({ class: event.target.value })}
+          onChange={(conceptClass) => change({ class: conceptClass })}
         />
         <Select
           id={`${id}-datatype`}
@@ -196,14 +209,12 @@ const ConceptCreationForm: React.FC<ConceptCreationFormProps> = ({ id, content, 
         <fieldset className={styles.row}>
           <legend className="cds--label">{t('numericProperties', 'Numeric properties')}</legend>
           {numericLimits.map(({ key, label }) => (
-            <NumberInput
+            <DecimalInput
               key={key}
               id={`${id}-${key}`}
-              label={label}
-              allowEmpty
-              hideSteppers
-              value={numeric[key] ?? ''}
-              onChange={(_, { value }) => changeNumeric({ [key]: value === '' ? undefined : Number(value) })}
+              labelText={label}
+              value={numeric[key]}
+              onChange={(value) => changeNumeric({ [key]: value })}
             />
           ))}
           <TextInput
@@ -266,17 +277,21 @@ const ConceptCreationForm: React.FC<ConceptCreationFormProps> = ({ id, content, 
                   <SelectItem key={relationship} value={relationship} text={relationship} />
                 ))}
               </Select>
-              <TextInput
+              <ServerNameInput
                 id={`${id}-mapping-${index}-source`}
+                resource="conceptsource"
                 labelText={t('source', 'Source')}
                 value={mapping.source}
-                onChange={(event) => onMappingChange({ ...mapping, source: event.target.value })}
+                onChange={(source) => onMappingChange({ ...mapping, source })}
+                invalidText={showErrors && !mapping.source.trim() ? t('enterSource', 'Enter the source') : undefined}
               />
               <TextInput
                 id={`${id}-mapping-${index}-code`}
                 labelText={t('code', 'Code')}
                 value={mapping.code}
                 onChange={(event) => onMappingChange({ ...mapping, code: event.target.value })}
+                invalid={showErrors && !mapping.code.trim()}
+                invalidText={t('enterCode', 'Enter the code')}
               />
             </div>
           )}

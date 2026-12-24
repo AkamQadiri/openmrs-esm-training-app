@@ -5,7 +5,7 @@ import { useSession } from '@openmrs/esm-framework';
 import { type ConceptCreationContent, type ConceptCreationResponse, type LocalizedText } from '../../../types';
 import { useContentLanguage } from '../../../utils/content-language';
 import { useNumericLimits } from '../../../utils/exercise-types';
-import { getLocalizedText, withUsername } from '../../../utils/helpers';
+import { getDecimalSeparator, getLocalizedText, withUsername } from '../../../utils/helpers';
 import RequirementField from './requirement-field.component';
 import UuidInput from './uuid-input.component';
 import styles from './requirements.scss';
@@ -16,6 +16,8 @@ interface ConceptCreationProps {
   /** The answer the student submitted last, which the inputs start from. */
   initialResponse?: ConceptCreationResponse;
   readOnly?: boolean;
+  /** The character that the concept page takes before the decimals of a number, which a preview does not know. */
+  decimalSeparator?: string;
 }
 
 /* Lists in the requirements have no ids and do not change while shown, so they are keyed by index. */
@@ -24,6 +26,7 @@ const ConceptCreation: React.FC<ConceptCreationProps> = ({
   onResponseChange,
   initialResponse,
   readOnly = false,
+  decimalSeparator = getDecimalSeparator(),
 }) => {
   const { t } = useTranslation();
   const language = useContentLanguage();
@@ -95,7 +98,11 @@ const ConceptCreation: React.FC<ConceptCreationProps> = ({
             {numericLimits.map(
               ({ key, label }) =>
                 numericProperties?.[key] !== undefined && (
-                  <RequirementField key={key} label={label} value={numericProperties[key]} />
+                  <RequirementField
+                    key={key}
+                    label={label}
+                    value={String(numericProperties[key]).replace('.', decimalSeparator)}
+                  />
                 ),
             )}
             {numericProperties?.units && (

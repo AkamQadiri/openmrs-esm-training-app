@@ -10,17 +10,28 @@ import {
 } from '../../types';
 import ListEditor from '../list-editor.component';
 import LocalizedTextInput from '../localized-text-input.component';
+import ConceptReferenceInput from './concept-reference-input.component';
 import { emptyEnglishText, type ExerciseTypeFormProps, useEnglishTextError } from './exercise-content';
+import ServerNameInput from './server-name-input.component';
 import styles from '../editor-page.scss';
 
 type FormCreationFormProps = ExerciseTypeFormProps<FormCreationContent>;
 
+/** A question's limit as forms read it, which ignore one with a decimal comma. */
+function withDecimalPoint(limit: string) {
+  return limit.replace(',', '.');
+}
+
 /**
- * Whether the form has an encounter type and a description. The form builder requires both, and an empty requirement
- * means the form must not have it, so without them no student could build the form.
+ * Whether the form has the encounter type, description and version that students cannot save a form without. OpenMRS
+ * takes only a version that starts with a digit.
  */
-export function hasEncounterTypeAndDescription({ requirements }: FormCreationContent) {
-  return Boolean(requirements.encounterType?.trim() && requirements.description?.en?.trim());
+export function hasRequiredFormDetails({ requirements }: FormCreationContent) {
+  return Boolean(
+    requirements.encounterType?.trim() &&
+      requirements.description?.en?.trim() &&
+      /^\d/.test(requirements.version?.trim() ?? ''),
+  );
 }
 
 const renderings = ['text', 'textarea', 'number', 'date', 'datetime', 'select', 'radio', 'checkbox', 'toggle'];
@@ -36,7 +47,7 @@ const newQuestion = (): FormQuestion => ({
 /**
  * The form the student must build: its details, and its pages, sections and questions in order. The grader finds the
  * form, pages, sections and questions by their names and ids, which are therefore required. Another field left empty
- * means the form must not have it, except a question's type and concept name, which are then not checked.
+ * means the form must not have it, except a question's type, which is then not checked.
  */
 const FormCreationForm: React.FC<FormCreationFormProps> = ({ id, content, onChange, showErrors }) => {
   const { t } = useTranslation();
@@ -87,18 +98,18 @@ const FormCreationForm: React.FC<FormCreationFormProps> = ({ id, content, onChan
           </Select>
         </div>
         <div className={styles.row}>
-          <TextInput
+          <ConceptReferenceInput
             id={`${key}-concept`}
-            labelText={t('conceptId', 'Concept uuid or mapping')}
             value={options.concept.id}
-            onChange={(event) => changeOptions({ concept: { ...options.concept, id: event.target.value } })}
+            hasName={Boolean(options.concept.name?.en?.trim())}
+            onChange={(conceptId) => changeOptions({ concept: { ...options.concept, id: conceptId } })}
           />
           <LocalizedTextInput
             id={`${key}-concept-name`}
             labelText={t('conceptName', 'Concept name')}
             value={options.concept.name}
             onChange={(name) => changeOptions({ concept: { ...options.concept, name: name ?? emptyEnglishText } })}
-            invalidText={englishTextError(options.concept.name, { optional: true })}
+            invalidText={englishTextError(options.concept.name, { optional: !options.concept.id.trim() })}
           />
         </div>
         <div className={styles.row}>
@@ -106,13 +117,13 @@ const FormCreationForm: React.FC<FormCreationFormProps> = ({ id, content, onChan
             id={`${key}-min`}
             labelText={t('minimumAnswers', 'Minimum')}
             value={options.min}
-            onChange={(event) => changeOptions({ min: event.target.value })}
+            onChange={(event) => changeOptions({ min: withDecimalPoint(event.target.value) })}
           />
           <TextInput
             id={`${key}-max`}
             labelText={t('maximumAnswers', 'Maximum')}
             value={options.max}
-            onChange={(event) => changeOptions({ max: event.target.value })}
+            onChange={(event) => changeOptions({ max: withDecimalPoint(event.target.value) })}
           />
         </div>
         <Checkbox
@@ -201,7 +212,7 @@ const FormCreationForm: React.FC<FormCreationFormProps> = ({ id, content, onChan
       <p className="cds--label">
         {t(
           'formToCreate',
-          "The form the student must build. Its name, description and encounter type, the titles of its pages and sections, and each question's label and id are required. Another field left empty means the form must not have it, except a question's type and concept name, which are then not checked.",
+          "The form the student must build. Its name, description, version and encounter type, the titles of its pages and sections, and each question's label and id are required. Another field left empty means the form must not have it, except a question's type, which is then not checked.",
         )}
       </p>
       <LocalizedTextInput
@@ -226,11 +237,12 @@ const FormCreationForm: React.FC<FormCreationFormProps> = ({ id, content, onChan
           value={requirements.version}
           onChange={(event) => change({ version: event.target.value })}
         />
-        <TextInput
+        <ServerNameInput
           id={`${id}-encounter-type`}
+          resource="encountertype"
           labelText={t('encounterType', 'Encounter type')}
           value={requirements.encounterType}
-          onChange={(event) => change({ encounterType: event.target.value })}
+          onChange={(encounterType) => change({ encounterType })}
         />
       </div>
       <Checkbox

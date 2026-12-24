@@ -9,6 +9,7 @@ import { InlineLoading, InlineNotification, SectionCard } from '../../components
 import { ExercisePreview } from '../../courses/course-content/exercises/exercise-viewer.component';
 import {
   type BaseExerciseContent,
+  type ConceptCreationContent,
   type Exercise,
   type ExerciseType,
   type FillInBlankContent,
@@ -41,7 +42,7 @@ import {
 } from '../authoring.resource';
 import EditorPage from '../editor-page.component';
 import LocalizedTextInput from '../localized-text-input.component';
-import ConceptCreationForm from './concept-creation-form.component';
+import ConceptCreationForm, { hasCompleteMappings, hasValidLimits } from './concept-creation-form.component';
 import QuestionImageField, { isQuestionImageComplete } from './question-image-field.component';
 import { createExerciseContent, getPreviewContent, hasEnglishTexts, useEnglishTextError } from './exercise-content';
 import FillInBlankForm, {
@@ -50,7 +51,7 @@ import FillInBlankForm, {
   hasAnswerForEveryBlank,
   withAnswersForBlanks,
 } from './fill-in-blank-form.component';
-import FormCreationForm, { hasEncounterTypeAndDescription } from './form-creation-form.component';
+import FormCreationForm, { hasRequiredFormDetails } from './form-creation-form.component';
 import MatchingForm, { hasMatchForEveryLeftItem } from './matching-form.component';
 import MultipleChoiceForm, { hasCorrectOption } from './multiple-choice-form.component';
 import OrderingForm, { withItemsInAnswerOrder } from './ordering-form.component';
@@ -168,16 +169,21 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
     ) {
       return t('chooseMatchForEveryItem', 'Choose the match of every item in the first column.');
     }
-    if (
-      draft.exerciseType === 'FORM_CREATION' &&
-      !hasEncounterTypeAndDescription(draft.content as FormCreationContent)
-    ) {
+    if (draft.exerciseType === 'FORM_CREATION' && !hasRequiredFormDetails(draft.content as FormCreationContent)) {
       return t(
-        'enterEncounterTypeAndDescription',
-        'Enter the encounter type and the English description of the form. The form builder requires both, so students cannot leave them empty.',
+        'enterFormDetails',
+        'Enter the encounter type, the English description and a version that starts with a digit. Students cannot save a form without them.',
       );
     }
-    if (!hasEnglishTexts(draft) || !isQuestionImageComplete((draft.content as BaseExerciseContent).image)) {
+    if (
+      !hasEnglishTexts(draft) ||
+      !isQuestionImageComplete((draft.content as BaseExerciseContent).image) ||
+      (draft.exerciseType === 'CONCEPT_CREATION' &&
+        !(
+          hasCompleteMappings(draft.content as ConceptCreationContent) &&
+          hasValidLimits(draft.content as ConceptCreationContent)
+        ))
+    ) {
       return t('lessonIncompleteDetail', 'Fix the marked fields, then save again.');
     }
     return undefined;

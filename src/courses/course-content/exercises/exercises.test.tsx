@@ -504,6 +504,7 @@ describe('the concept and form exercises', () => {
     expect(formBuilder).toHaveAttribute('href', expect.stringMatching(/\/form-builder\/new$/));
     expect(formBuilder).toHaveAttribute('target', '_blank');
   });
+
   it('ask a user without a username, such as the admin account, to add their system ID to the names', () => {
     vi.mocked(useSession).mockReturnValue({ user: { username: '', systemId: 'admin' } } as ReturnType<
       typeof useSession
@@ -518,6 +519,47 @@ describe('the concept and form exercises', () => {
 
     expect(screen.getByText('Weight - admin')).toBeInTheDocument();
     expect(screen.getByText('Intake - admin')).toBeInTheDocument();
+  });
+
+  it('show the limits of a numeric concept with the decimal separator that the concept page takes', () => {
+    vi.mocked(useSession).mockReturnValue({ user: { username: 'nadia' } } as ReturnType<typeof useSession>);
+    render(
+      <ConceptCreation
+        content={
+          {
+            requirements: { datatype: 'Numeric', numericProperties: { hiNormal: 17.8, lowNormal: 12 } },
+          } as ConceptCreationContent
+        }
+        onResponseChange={vi.fn()}
+        decimalSeparator=","
+      />,
+    );
+
+    expect(screen.getByText('17,8')).toBeInTheDocument();
+    expect(screen.getByText('12')).toBeInTheDocument();
+  });
+
+  it('show the name of the concept a question must use, or else its uuid, or nothing without either', () => {
+    vi.mocked(useSession).mockReturnValue({ user: { username: 'nadia' } } as ReturnType<typeof useSession>);
+    const getConcept = (id: string, name: string) => {
+      const question = { id: {}, label: {}, questionOptions: { concept: { id, name: { en: name } } } };
+      const pages = [{ label: {}, sections: [{ label: {}, questions: [question] }] }];
+      const { unmount } = render(
+        <FormCreation
+          content={{ requirements: { ...formContent.requirements, pages } } as unknown as FormCreationContent}
+          onResponseChange={vi.fn()}
+        />,
+      );
+      const index = screen.getAllByRole('term').findIndex((term) => term.textContent === 'Concept');
+      const concept = index < 0 ? undefined : screen.getAllByRole('definition')[index].textContent;
+      unmount();
+      return concept;
+    };
+
+    expect(getConcept('CIEL:5089', 'Weight (kg)')).toContain('Weight (kg)');
+    expect(getConcept('', 'Weight (kg)')).toContain('Weight (kg)');
+    expect(getConcept('CIEL:5089', '')).toContain('CIEL:5089');
+    expect(getConcept('', '')).toBeUndefined();
   });
 
   it('show a yes-or-no requirement left out as no, which is graded too', () => {

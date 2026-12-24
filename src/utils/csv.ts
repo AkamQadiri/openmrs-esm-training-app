@@ -1,5 +1,5 @@
 import { getLocale } from '@openmrs/esm-framework';
-import { toDate, toDateString } from './helpers';
+import { getDecimalSeparator, toDate, toDateString } from './helpers';
 import { saveFile } from './download';
 
 export interface CSVRow {
@@ -98,8 +98,7 @@ export function toCSV(rows: Array<Array<string | number>>, delimiter: ',' | ';' 
  * French or Spanish, since Excel there splits columns on semicolons.
  */
 export function getCSVDelimiter(locale: string): ',' | ';' {
-  const decimal = new Intl.NumberFormat(locale).formatToParts(1.5).find((part) => part.type === 'decimal')?.value;
-  return decimal === ',' ? ';' : ',';
+  return getDecimalSeparator(locale) === ',' ? ';' : ',';
 }
 
 /**

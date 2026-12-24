@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { getLocale, useOpenmrsFetchAll, useOpenmrsSWR } from '@openmrs/esm-framework';
 import {
   type FillInBlankContent,
   type FormCreationContent,
@@ -10,14 +11,17 @@ import {
   type OrderingContent,
 } from '../../types';
 import { ContentLanguageProvider } from '../../utils/content-language';
-import { createExerciseContent, type ExerciseTypeFormProps } from './exercise-content';
+import { type EditableExercise } from '../authoring.resource';
+import DecimalInput from './decimal-input.component';
+import { createExerciseContent, type ExerciseTypeFormProps, hasEnglishTexts } from './exercise-content';
+import ConceptReferenceInput from './concept-reference-input.component';
 import FillInBlankForm, {
   getRepeatedOptions,
   getTranslationsWithOtherBlanks,
   hasAnswerForEveryBlank,
   withAnswersForBlanks,
 } from './fill-in-blank-form.component';
-import { hasEncounterTypeAndDescription } from './form-creation-form.component';
+import FormCreationForm, { hasRequiredFormDetails } from './form-creation-form.component';
 import MatchingForm, { hasMatchForEveryLeftItem } from './matching-form.component';
 import MultipleChoiceForm from './multiple-choice-form.component';
 import { withItemsInAnswerOrder } from './ordering-form.component';
@@ -166,7 +170,7 @@ describe('exercise forms', () => {
     expect((exercise.content as OrderingContent).items.map((item) => item.id)).toEqual(['2', '3', '1']);
   });
 
-  it('asks for the encounter type and description that the form builder requires', () => {
+  it('asks for the encounter type, description and version without which OpenMRS saves no form', () => {
     const { content } = createExerciseContent('FORM_CREATION');
     const requirements = {
       ...(content as FormCreationContent).requirements,
@@ -174,7 +178,130 @@ describe('exercise forms', () => {
       description: { en: 'Vital signs' },
     };
 
-    expect(hasEncounterTypeAndDescription(content as FormCreationContent)).toBe(false);
-    expect(hasEncounterTypeAndDescription({ ...content, requirements } as FormCreationContent)).toBe(true);
+    const hasDetails = (changes = {}) =>
+      hasRequiredFormDetails({ ...content, requirements: { ...requirements, ...changes } } as FormCreationContent);
+
+    expect(hasRequiredFormDetails(content as FormCreationContent)).toBe(false);
+    expect(hasDetails()).toBe(true);
+    expect(hasDetails({ version: '' })).toBe(false);
+    expect(hasDetails({ version: 'v1.0' })).toBe(false);
+  });
+
+  it('warns about a concept that the server does not have, and about a name without a concept', async () => {
+    const user = userEvent.setup();
+    vi.mocked(useOpenmrsSWR).mockImplementation(
+      (url) =>
+        ({
+          data: url
+            ? { data: { results: String(url).includes('5089') ? [{ display: 'Weight (kg)' }] : [] } }
+            : undefined,
+        }) as never,
+    );
+    const Host = () => {
+      const [value, setValue] = useState('CIEL:5089');
+      return <ConceptReferenceInput id="concept" value={value} hasName onChange={setValue} />;
+    };
+    render(<Host />);
+    const input = screen.getByLabelText('Concept uuid or mapping');
+    expect(screen.getByText('Weight (kg)')).toBeInTheDocument();
+    expect(screen.queryByText(/This server has no concept/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/The name alone is not checked/)).not.toBeInTheDocument();
+
+    await user.clear(input);
+    await user.type(input, 'CIEL:0');
+    expect(screen.queryByText(/This server has no concept/)).not.toBeInTheDocument();
+    await user.tab();
+    expect(screen.getByText(/This server has no concept/)).toBeInTheDocument();
+
+    await user.clear(input);
+    await user.tab();
+    expect(screen.getByText(/The name alone is not checked/)).toBeInTheDocument();
+  });
+
+  it('takes a decimal with the separator of the language or a point, and marks anything else', async () => {
+    const user = userEvent.setup();
+    vi.mocked(getLocale).mockReturnValue('fr');
+    const latest = { value: undefined as number | undefined };
+    const Host = () => {
+      const [value, setValue] = useState<number>();
+      latest.value = value;
+      return <DecimalInput id="limit" labelText="Normal high" value={value} onChange={setValue} />;
+    };
+    render(<Host />);
+    const input = screen.getByLabelText('Normal high');
+
+    for (const [typed, value] of [
+      ['17,8', 17.8],
+      ['17.8', 17.8],
+      ['-0,5', -0.5],
+    ] as const) {
+      await user.clear(input);
+      await user.type(input, typed);
+      await user.tab();
+      expect(latest.value).toBe(value);
+      expect(input).toHaveValue(typed);
+      expect(input).not.toBeInvalid();
+    }
+    // 150.000 is a hundred and fifty thousand in French.
+    for (const typed of ['1.234,5', '150.000']) {
+      await user.clear(input);
+      await user.type(input, typed);
+      await user.tab();
+      expect(input).toBeInvalid();
+    }
+    await user.clear(input);
+    expect(latest.value).toBeUndefined();
+  });
+
+  it('asks for the name of a concept that a form question must use, which students look it up by', () => {
+    const exercise = (id: string, name: string) =>
+      ({
+        names: { en: 'Vitals' },
+        exerciseType: 'FORM_CREATION',
+        content: {
+          requirements: {
+            name: { en: 'Vitals' },
+            description: { en: 'Vitals' },
+            pages: [
+              {
+                label: { en: 'Page' },
+                sections: [
+                  {
+                    label: { en: 'Section' },
+                    questions: [
+                      {
+                        id: { en: 'weight' },
+                        label: { en: 'Weight' },
+                        questionOptions: { concept: { id, name: { en: name } } },
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      }) as unknown as EditableExercise;
+
+    expect(hasEnglishTexts(exercise('CIEL:5089', ''))).toBe(false);
+    expect(hasEnglishTexts(exercise('CIEL:5089', 'Weight (kg)'))).toBe(true);
+    expect(hasEnglishTexts(exercise('', ''))).toBe(true);
+  });
+
+  it('writes the minimum of a question with a point, since forms ignore a limit with a comma', async () => {
+    const user = userEvent.setup();
+    vi.mocked(useOpenmrsFetchAll).mockReturnValue({ data: undefined } as never);
+    const { content } = createExerciseContent('FORM_CREATION');
+    const Host = () => {
+      const [form, setForm] = useState(content as FormCreationContent);
+      return <FormCreationForm id="form" content={form} validation={undefined} onChange={setForm} />;
+    };
+    render(<Host />);
+    await user.click(screen.getByRole('button', { name: /Add page/ }));
+    await user.click(screen.getByRole('button', { name: /Add section/ }));
+    await user.click(screen.getByRole('button', { name: /Add question/ }));
+
+    await user.type(screen.getByLabelText('Minimum'), '0,5');
+    expect(screen.getByLabelText('Minimum')).toHaveValue('0.5');
   });
 });

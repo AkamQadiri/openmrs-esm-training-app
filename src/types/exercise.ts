@@ -6,6 +6,8 @@ interface ExerciseBase {
   /** Whether a student can try again after a wrong answer. */
   allowRetry?: boolean;
   estimatedMinutes?: number;
+  /** The character that OpenMRS's concept page takes before the decimals of a number, in the user's language. */
+  decimalSeparator?: string;
 }
 
 /** An exercise in the full representation, whose content has the shape its type gives. */

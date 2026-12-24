@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import { Button, Form, TextArea, RadioButtonGroup, RadioButton, SkeletonText, Tag } from '@carbon/react';
@@ -8,6 +8,7 @@ import { submitCourseFeedback, useCourseFeedback, useCourseStructure } from '../
 import { useEnrollment, useFirstTryResults } from '../../resources/enrollment.resource';
 import { type CourseModule } from '../../types';
 import { formatOptionalDate, formatPercentage, getErrorMessage, translateCharacterCounter } from '../../utils/helpers';
+import { useUnsavedChangesPrompt } from '../../utils/unsaved-changes';
 import styles from './course-completion.scss';
 
 type RatingName = 'clarityRating' | 'difficultyRating' | 'usefulnessRating' | 'overallRating';
@@ -125,6 +126,12 @@ const CourseCompletion: React.FC = () => {
   const [comment, setComment] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const setHasUnsavedChanges = useUnsavedChangesPrompt();
+  useEffect(() => {
+    if (existingFeedback) {
+      setHasUnsavedChanges(false);
+    }
+  }, [existingFeedback, setHasUnsavedChanges]);
 
   const isFormValid = Object.values(ratingValues).every((value) => value > 0);
   const ratingInputs: Array<Omit<RatingInputProps, 'value' | 'onChange'>> = [
@@ -161,6 +168,7 @@ const CourseCompletion: React.FC = () => {
         comment: comment.trim() || undefined,
       });
       mutateFeedback();
+      setHasUnsavedChanges(false);
 
       showSnackbar({
         title: t('feedbackSubmitted', 'Feedback submitted successfully'),
@@ -171,6 +179,8 @@ const CourseCompletion: React.FC = () => {
       navigate({ to: `${window.spaBase}/training/dashboard` });
     } catch (err) {
       setSubmitError(getErrorMessage(t, err));
+      // The student may have given feedback in another tab.
+      mutateFeedback();
     } finally {
       setIsSubmitting(false);
     }
@@ -300,7 +310,10 @@ const CourseCompletion: React.FC = () => {
                     key={input.name}
                     {...input}
                     value={ratingValues[input.name]}
-                    onChange={(value) => setRatingValues((current) => ({ ...current, [input.name]: value }))}
+                    onChange={(value) => {
+                      setHasUnsavedChanges(true);
+                      setRatingValues((current) => ({ ...current, [input.name]: value }));
+                    }}
                   />
                 ))}
               </div>
@@ -310,7 +323,10 @@ const CourseCompletion: React.FC = () => {
                 labelText={t('comments', 'Comments')}
                 placeholder={t('optionalComments', 'Optional comments')}
                 value={comment}
-                onChange={(e) => setComment(e.target.value)}
+                onChange={(e) => {
+                  setHasUnsavedChanges(true);
+                  setComment(e.target.value);
+                }}
                 rows={4}
                 maxCount={maxCommentLength}
                 enableCounter

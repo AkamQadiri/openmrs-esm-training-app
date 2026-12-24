@@ -41,6 +41,7 @@ const ConceptCreation: React.FC<ConceptCreationProps> = ({
   return (
     <>
       <h2>{t('requirements', 'Requirements')}</h2>
+      <p>{t('leaveUnlistedEmpty', 'Leave anything not listed here empty.')}</p>
 
       <dl className={styles.requirementsList}>
         {requirements.name?.primary && (
@@ -74,9 +75,12 @@ const ConceptCreation: React.FC<ConceptCreationProps> = ({
           <RequirementField label={t('description', 'Description')} value={localize(requirements.description)} />
         )}
 
-        {requirements.class && (
-          <RequirementField label={t('class', 'Class')} value={requirements.class} copyable={false} />
-        )}
+        {/* The concept page always asks for a class and a datatype, so the list says when they are not checked. */}
+        <RequirementField
+          label={t('class', 'Class')}
+          value={requirements.class || t('notChecked', 'Not checked')}
+          copyable={false}
+        />
 
         <RequirementField label={t('isSet', 'Is set')} value={yesOrNo(requirements.isSet ?? false)} copyable={false} />
 
@@ -88,9 +92,11 @@ const ConceptCreation: React.FC<ConceptCreationProps> = ({
           />
         ))}
 
-        {requirements.datatype && (
-          <RequirementField label={t('datatype', 'Datatype')} value={requirements.datatype} copyable={false} />
-        )}
+        <RequirementField
+          label={t('datatype', 'Datatype')}
+          value={requirements.datatype || t('notChecked', 'Not checked')}
+          copyable={false}
+        />
 
         {/* A numeric concept is graded on allowing decimals even when the exercise gives no numeric properties. */}
         {(numericProperties || requirements.datatype === 'Numeric') && (
@@ -141,6 +147,16 @@ const ConceptCreation: React.FC<ConceptCreationProps> = ({
 
         {requirements.version && <RequirementField label={t('version', 'Version')} value={requirements.version} />}
       </dl>
+
+      {/* The Legacy UI, which has the concept page, enforces the change, while O3 lets the student in without it. */}
+      {!readOnly && session?.user?.userProperties?.forcePassword === 'true' && (
+        <p className={styles.passwordNote}>
+          {t(
+            'passwordChangeFirst',
+            'If the new tab asks you to change your password, change it, then come back here and click the button again.',
+          )}
+        </p>
+      )}
 
       {!readOnly && (
         <Button

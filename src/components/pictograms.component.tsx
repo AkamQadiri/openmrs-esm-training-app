@@ -15,7 +15,7 @@ interface TrainingPictogramProps {
 function TrainingPictogram({ children, mirrorInRtl = true }: TrainingPictogramProps) {
   return (
     <svg
-      className={classNames({ [styles.mirrorInRtl]: mirrorInRtl })}
+      className={classNames(styles.pictogram, { [styles.mirrorInRtl]: mirrorInRtl })}
       width={92}
       height={92}
       aria-hidden="true"

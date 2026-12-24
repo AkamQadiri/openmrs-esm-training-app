@@ -49,9 +49,11 @@ const Ordering: React.FC<OrderingProps> = ({ content, onResponseChange, initialR
     }
   }, [focusTarget]);
 
-  // The shown order is already an answer, so it is reported before the student moves anything.
+  // The server puts no item in its right place, so its order becomes an answer only with the first move.
   useEffect(() => {
-    onResponseChange({ order });
+    if (initialResponse) {
+      onResponseChange({ order });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

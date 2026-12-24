@@ -20,6 +20,8 @@ h3.contentHeading {
 .contentParagraph {
   @include type.type-style('body-02');
   color: $text-02;
+  // The line breaks of the author, who types the text in a text area.
+  white-space: pre-line;
 }
 
 .contentList {
@@ -107,6 +109,7 @@ h3.contentHeading {
 
 .alertText {
   @include type.type-style('body-compact-01');
+  white-space: pre-line;
 }
 
 .contentCaption {

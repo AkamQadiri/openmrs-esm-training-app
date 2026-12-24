@@ -103,6 +103,31 @@ describe('ExerciseEditor', () => {
     expect(screen.queryByText('The exercise could not be saved')).not.toBeInTheDocument();
   });
 
+  it('asks before another type drops what was entered', async () => {
+    const user = userEvent.setup();
+    vi.mocked(useParams).mockReturnValue({ courseUuid: 'c1', exerciseUuid: 'new' });
+    vi.mocked(useEditableExercise).mockReturnValue({ exercise: undefined, mutate: vi.fn() } as never);
+    vi.mocked(useEditableCourse).mockReturnValue({ course: { modules: [] }, mutate: vi.fn() } as never);
+    render(
+      <MemoryRouter>
+        <ExerciseEditor />
+      </MemoryRouter>,
+    );
+    const type = screen.getByRole('combobox', { name: 'Exercise type' });
+
+    await user.type(screen.getByRole('textbox', { name: 'Question' }), 'Which one?');
+    await user.selectOptions(type, 'TRUE_FALSE');
+
+    expect(type).toHaveValue('MULTIPLE_CHOICE');
+    expect(screen.getByRole('textbox', { name: 'Question' })).toHaveValue('Which one?');
+
+    const [, props, onClose] = vi.mocked(showModal).mock.lastCall;
+    act(() => (props as unknown as ConfirmModalProps).onConfirm());
+    onClose();
+
+    expect(type).toHaveValue('TRUE_FALSE');
+  });
+
   it('warns about a class the server does not have, and asks for the source and code of a mapping', async () => {
     const user = userEvent.setup();
     vi.mocked(useOpenmrsFetchAll).mockReturnValue({ data: [{ name: 'Finding' }] } as never);

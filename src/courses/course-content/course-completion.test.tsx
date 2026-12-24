@@ -94,6 +94,38 @@ describe('CourseCompletion', () => {
     expect(screen.queryByRole('heading', { name: 'Course completed' })).not.toBeInTheDocument();
   });
 
+  it('asks before the student leaves with feedback they have not sent', async () => {
+    const user = userEvent.setup();
+    mockCourse('2026-12-01T10:00:00.000+0000');
+    render(<CourseCompletion />);
+    const closeTab = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+
+    expect(closeTab()).toBe(false);
+    await user.type(screen.getByRole('textbox', { name: /Comments/ }), 'Clear');
+
+    expect(closeTab()).toBe(true);
+  });
+
+  it('replaces the form when the student already gave feedback in another tab', async () => {
+    const user = userEvent.setup();
+    mockCourse('2026-12-01T10:00:00.000+0000');
+    const { rerender } = render(<CourseCompletion />);
+    const mutate = vi.fn(() => {
+      vi.mocked(useCourseFeedback).mockReturnValue({ feedback: { clarityRating: 4 }, mutate } as never);
+      rerender(<CourseCompletion />);
+    });
+    vi.mocked(useCourseFeedback).mockReturnValue({ feedback: null, mutate } as never);
+    vi.mocked(submitCourseFeedback).mockRejectedValue(new Error('Already submitted'));
+
+    for (const rating of ['Clarity rating', 'Difficulty rating', 'Usefulness rating', 'Overall rating']) {
+      await user.click(within(screen.getByRole('group', { name: rating })).getByRole('radio', { name: '4' }));
+    }
+    await user.click(screen.getByRole('button', { name: 'Submit feedback' }));
+
+    expect(await screen.findByText('You have already given feedback on this course')).toBeInTheDocument();
+    expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
+  });
+
   it('sends the student to their dashboard after they give feedback', async () => {
     const user = userEvent.setup();
     vi.mocked(submitCourseFeedback).mockResolvedValue(undefined);

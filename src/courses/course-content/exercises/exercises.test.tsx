@@ -215,18 +215,18 @@ describe('Ordering', () => {
     render(<Ordering content={orderingContent} onResponseChange={onResponseChange} />);
 
     expect(shownItems()).toEqual(['Register the patient', 'Start a visit', 'Record vitals']);
-    expect(onResponseChange).toHaveBeenLastCalledWith({ order: ['1', '2', '3'] });
+    // No item is in its right place yet, so the untouched order is not an answer to submit.
+    expect(onResponseChange).not.toHaveBeenCalled();
   });
 
   it('reports the order the learner arranges', async () => {
     const user = userEvent.setup();
     const onResponseChange = vi.fn();
     render(<Ordering content={orderingContent} onResponseChange={onResponseChange} />);
-    const [first, second, third] = onResponseChange.mock.lastCall[0].order;
 
     await user.click(screen.getAllByRole('button', { name: 'Move {{item}} down' })[0]);
 
-    expect(onResponseChange).toHaveBeenLastCalledWith({ order: [second, first, third] });
+    expect(onResponseChange).toHaveBeenLastCalledWith({ order: ['2', '1', '3'] });
   });
 
   it('shows the order the learner submitted', () => {
@@ -505,6 +505,20 @@ describe('the concept and form exercises', () => {
     expect(formBuilder).toHaveAttribute('target', '_blank');
   });
 
+  it('say that the concept page may ask for a new password first, only to a user who must change theirs', () => {
+    const note = /asks you to change your password/;
+    const withPassword = (forcePassword: string) =>
+      vi.mocked(useSession).mockReturnValue({
+        user: { username: 'nadia', userProperties: { forcePassword } },
+      } as unknown as ReturnType<typeof useSession>);
+    withPassword('false');
+    const { rerender } = render(<ConceptCreation content={conceptContent} onResponseChange={vi.fn()} />);
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+    withPassword('true');
+    rerender(<ConceptCreation content={conceptContent} onResponseChange={vi.fn()} />);
+    expect(screen.getByText(note)).toBeInTheDocument();
+  });
+
   it('ask a user without a username, such as the admin account, to add their system ID to the names', () => {
     vi.mocked(useSession).mockReturnValue({ user: { username: '', systemId: 'admin' } } as ReturnType<
       typeof useSession
@@ -578,6 +592,7 @@ describe('the concept and form exercises', () => {
         .map((term, index) => [term.textContent, screen.getAllByRole('definition')[index].textContent]),
     );
     expect(requirements).toMatchObject({ 'Keep section expanded': 'No', Published: 'No' });
+    expect(screen.getByText('Leave anything not listed here empty.')).toBeInTheDocument();
   });
 });
 

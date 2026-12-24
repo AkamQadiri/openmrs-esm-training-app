@@ -1,3 +1,8 @@
+// Beside a long title, the page header would otherwise cut the drawing.
+.pictogram {
+  flex-shrink: 0;
+}
+
 :global([dir='rtl']) {
   .mirrorInRtl {
     transform: scaleX(-1);

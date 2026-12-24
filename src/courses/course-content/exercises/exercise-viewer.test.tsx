@@ -364,6 +364,9 @@ describe('ExerciseViewer', () => {
     showExerciseViewer();
 
     await user.click(screen.getByRole('button', { name: 'Retry exercise' }));
+    expect(screen.getByRole('button', { name: 'Submit' })).toHaveAccessibleDescription(
+      'Move the items into the right order to submit them.',
+    );
     // The i18n mock leaves the item out of the name, so the third button moves the third item.
     await user.click(screen.getAllByRole('button', { name: 'Move {{item}} up' })[2]);
     await user.click(screen.getByRole('button', { name: 'Submit' }));

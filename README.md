@@ -101,6 +101,18 @@ The backend module's README lists its known limitations.
 
 See the [deployment guide](https://o3-docs.openmrs.org/) for information on deploying frontend modules. Deploy the app to a training server of its own, not to the one that holds patient records: see the [backend module's README](https://github.com/AkamQadiri/openmrs-module-training#installation) for why.
 
+On that server, have the login app open Training after sign-in. The home page of O3 3.8 is the service queues, which show an error over the page to users who have only the Training: Student role:
+
+```json
+{
+  "@openmrs/esm-login-app": {
+    "links": {
+      "loginSuccess": "${openmrsSpaBase}/training"
+    }
+  }
+}
+```
+
 ## Resources
 
 * [OpenMRS 3.0 Frontend Documentation](https://o3-docs.openmrs.org/)

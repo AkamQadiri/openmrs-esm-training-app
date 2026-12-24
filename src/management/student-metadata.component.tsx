@@ -112,7 +112,11 @@ const StudentMetadataPage: React.FC = () => {
 
   return (
     <div className={styles.container}>
-      <PageHeader title={<PageTitle>{title}</PageTitle>} illustration={<CoursesPictogram />} />
+      <PageHeader
+        className={styles.header}
+        title={<PageTitle>{title}</PageTitle>}
+        illustration={<CoursesPictogram />}
+      />
       <SectionCard>
         <p className={styles.description}>
           {t(

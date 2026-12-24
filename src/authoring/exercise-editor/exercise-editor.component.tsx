@@ -125,8 +125,16 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
     setHasChanges(true);
     setDraft((current) => ({ ...current, ...changes }));
   };
-  const changeAnswer = (content: unknown, validation: unknown) =>
+  const hasEnteredContent = useRef(false);
+  const changeAnswer = (content: unknown, validation: unknown) => {
+    hasEnteredContent.current = true;
     change({ content: content as EditableExercise['content'], validation: validation as object });
+  };
+  const changeType = (type: ExerciseType) => {
+    hasEnteredContent.current = false;
+    setBlockedSaves(0);
+    change(createExerciseContent(type));
+  };
 
   /** Why no student could get the exercise right, if that is so. */
   const getUnpassableReason = () => {
@@ -338,8 +346,20 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
               if (exercise) {
                 return;
               }
-              setBlockedSaves(0);
-              change(createExerciseContent(event.target.value as ExerciseType));
+              const type = event.target.value as ExerciseType;
+              if (!hasEnteredContent.current) {
+                changeType(type);
+                return;
+              }
+              showConfirmModal({
+                title: t('changeExerciseTypeQuestion', 'Change the exercise type?'),
+                explanation: t(
+                  'changeExerciseTypeExplanation',
+                  'What you entered for this type, such as the question and its answers, will be lost.',
+                ),
+                confirmLabel: t('changeType', 'Change type'),
+                onConfirm: () => changeType(type),
+              });
             }}
           >
             {(Object.keys(exerciseTypeLabels) as ExerciseType[]).map((type) => (

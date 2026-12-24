@@ -9,6 +9,13 @@
   gap: layout.$spacing-05;
 }
 
+// The title takes more than two lines on a phone in some languages, so the header grows from the framework's fixed
+// height to hold it.
+.container .header {
+  block-size: auto;
+  min-block-size: layout.$spacing-12;
+}
+
 // Inside the card, as on the bulk creation page.
 .description {
   @include type.type-style('body-01');

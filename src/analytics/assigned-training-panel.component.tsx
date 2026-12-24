@@ -218,7 +218,11 @@ const AssignedTrainingSummary: React.FC<{ filter: AssignedEnrollmentFilter }> = 
       {counts.NOT_PASSED > 0 && <StatisticTile label={t('notPassedCount', 'Not passed')} value={counts.NOT_PASSED} />}
       <StatisticTile label={t('inProgressCount', 'In progress')} value={counts.IN_PROGRESS} />
       <StatisticTile label={t('notStartedCount', 'Not started')} value={counts.NOT_STARTED} />
-      <StatisticTile label={t('overdueStudentCount', 'Overdue')} value={counts.OVERDUE} />
+      <StatisticTile
+        label={t('overdueStudentCount', 'Overdue')}
+        value={counts.OVERDUE}
+        detail={t('overdueCountedOnce', 'Not counted as in progress or not started')}
+      />
     </StatisticsGrid>
   );
 };

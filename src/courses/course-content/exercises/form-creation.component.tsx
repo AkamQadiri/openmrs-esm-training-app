@@ -36,6 +36,7 @@ const FormCreation: React.FC<FormCreationProps> = ({
   return (
     <>
       <h2>{t('requirements', 'Requirements')}</h2>
+      <p>{t('leaveUnlistedEmpty', 'Leave anything not listed here empty.')}</p>
 
       <dl className={requirementStyles.requirementsList}>
         <RequirementField label={t('name', 'Name')} value={withUsername(localize(requirements.name), session?.user)} />

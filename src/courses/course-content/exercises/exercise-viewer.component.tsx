@@ -246,7 +246,9 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
               {/* A practical exercise lacks an answer only while its UUID is not one. */}
               {isPractical
                 ? t('fixUuidToCheck', 'Correct the UUID, or clear it, to check your work.')
-                : t('answerToSubmit', 'Answer every part of the exercise to submit it.')}
+                : exercise.exerciseType === 'ORDERING'
+                  ? t('moveToSubmit', 'Move the items into the right order to submit them.')
+                  : t('answerToSubmit', 'Answer every part of the exercise to submit it.')}
             </p>
           )}
         </div>

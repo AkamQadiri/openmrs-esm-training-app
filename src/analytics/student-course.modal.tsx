@@ -42,8 +42,9 @@ const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, student
   const { courseStructure, isLoading: isLoadingCourse, error: courseError } = useCourseStructure(detail.courseUuid);
   const records = useStudentModuleRecords(detail.enrollmentUuid);
   const revalidateCourseAnalytics = useRevalidateCourseAnalytics();
-  // The detail is a copy taken when the modal opened, so the modal keeps track of removing the assignment itself.
+  // The detail is a copy taken when the modal opened, so the modal keeps track of what it changed itself.
   const [assigned, setAssigned] = useState(detail.assigned);
+  const [completed, setCompleted] = useState(detail.dateCompleted != null);
   const [isWorking, setIsWorking] = useState(false);
   const names = {
     student: isolate(studentName),
@@ -85,22 +86,44 @@ const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, student
     setPendingReset(null);
   };
 
+  const modules = courseStructure?.modules ?? [];
+  // A module counts toward completing the course if it is required, or if none is.
+  const opensCourseAgain =
+    completed &&
+    pendingReset &&
+    (pendingReset === 'course' || pendingReset.module.required || !modules.some((module) => module.required));
+
   const confirmReset = () => {
     setPendingReset(null);
+    const reset = async (action: () => Promise<unknown>) => {
+      await action();
+      if (opensCourseAgain) {
+        setCompleted(false);
+      }
+    };
     if (pendingReset === 'course') {
       run(
-        () => resetEnrollment(detail.enrollmentUuid),
+        () => reset(() => resetEnrollment(detail.enrollmentUuid)),
         t('courseReset', 'Course reset'),
         t('courseNotReset', 'The course could not be reset'),
       );
     } else {
       run(
-        () => resetModule(detail.enrollmentUuid, pendingReset.progressUuid),
+        () => reset(() => resetModule(detail.enrollmentUuid, pendingReset.progressUuid)),
         t('moduleReset', 'Module reset'),
         t('moduleNotReset', 'The module could not be reset'),
       );
     }
   };
+
+  const opensAgainWarning = opensCourseAgain && (
+    <p className={styles.warning}>
+      {t(
+        'resetOpensCourseAgain',
+        'The student completed this course. Resetting opens it again: they have no score or certificate until they complete it again. The record of this completion is kept.',
+      )}
+    </p>
+  );
 
   let content: React.ReactNode;
   if (pendingReset === 'course') {
@@ -115,6 +138,7 @@ const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, student
             'The student starts the course over. Their answers stay in the records but no longer count.',
           )}
         </p>
+        {opensAgainWarning}
       </>
     );
   } else if (pendingReset) {
@@ -132,6 +156,7 @@ const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, student
             'The student does the module again. Their answers stay in the records but no longer count.',
           )}
         </p>
+        {opensAgainWarning}
       </>
     );
   } else if (isLoadingCourse || records.isLoading) {
@@ -145,7 +170,7 @@ const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, student
       { key: 'attempts', header: t('attempts', 'Attempts') },
       ...(canManageCourses ? [{ key: 'action', header: t('actions', 'Actions'), isHidden: true }] : []),
     ];
-    const rows = (courseStructure?.modules ?? []).map((module) => {
+    const rows = modules.map((module) => {
       const progress = records.progressByModule.get(module.uuid);
       const attempts = module.exercise ? records.attemptsByExercise(module.exercise.uuid) : [];
       return {
@@ -179,7 +204,7 @@ const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, student
           <Button
             ref={focusIfCancelled(module.uuid)}
             kind="ghost"
-            aria-label={t('resetModule', 'Reset: {{module}}', {
+            aria-label={t('resetNamedModule', 'Reset: {{module}}', {
               module: module.display,
               interpolation: { escapeValue: false },
             })}

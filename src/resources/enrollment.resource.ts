@@ -135,7 +135,7 @@ export function unassignCourse(enrollmentUuid: string) {
   });
 }
 
-/** Lets the student start the course over. The enrollment and its feedback stay. */
+/** Lets the student start the course over. The enrollment stays. */
 export function resetEnrollment(enrollmentUuid: string) {
   return openmrsFetch(`${enrollmentUrl}/${enrollmentUuid}`, {
     method: 'POST',
@@ -182,11 +182,14 @@ export function assignCourse(
   to: { users: Array<string> } | { role: string },
   dateDue: string | null,
 ) {
-  return openmrsFetch<{ assigned: number; alreadyAssigned: number }>(`${restBaseUrl}/training/assignment`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: { course: courseUuid, ...to, ...(dateDue && { dateDue }) },
-  });
+  return openmrsFetch<{ assigned: number; alreadyAssigned: number; alreadyCompleted: number }>(
+    `${restBaseUrl}/training/assignment`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: { course: courseUuid, ...to, ...(dateDue && { dateDue }) },
+    },
+  );
 }
 
 function postProgress(enrollmentUuid: string, body: { courseModule: string; completed?: boolean }) {

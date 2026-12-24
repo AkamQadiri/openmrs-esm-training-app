@@ -11,3 +11,7 @@
   @include type.type-style('heading-compact-02');
   margin-block-end: layout.$spacing-03;
 }
+
+.warning {
+  margin-block-start: layout.$spacing-03;
+}

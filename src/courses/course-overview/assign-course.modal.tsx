@@ -70,17 +70,30 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({ courseUuid, cours
       showSnackbar({
         kind: 'success',
         isLowContrast: true,
+        // Those who completed the course need a reset, so the message waits to be read.
+        autoClose: !data.alreadyCompleted,
         title: t('courseAssigned', 'Course assigned to {{count}} students', {
           count: data.assigned,
           defaultValue_one: 'Course assigned to {{count}} student',
         }),
-        subtitle:
-          data.alreadyAssigned > 0
-            ? t('alreadyAssignedKeepDueDate', '{{count}} students already had it assigned and keep their due date.', {
-                count: data.alreadyAssigned,
-                defaultValue_one: '{{count}} student already had it assigned and keeps their due date.',
-              })
-            : undefined,
+        subtitle: [
+          data.alreadyAssigned > 0 &&
+            t('alreadyAssignedKeepDueDate', '{{count}} students already had it assigned and keep their due date.', {
+              count: data.alreadyAssigned,
+              defaultValue_one: '{{count}} student already had it assigned and keeps their due date.',
+            }),
+          data.alreadyCompleted > 0 &&
+            t(
+              'alreadyCompletedNeedReset',
+              '{{count}} students had already completed it and only take it again if you reset it.',
+              {
+                count: data.alreadyCompleted,
+                defaultValue_one: '{{count}} student had already completed it and only takes it again if you reset it.',
+              },
+            ),
+        ]
+          .filter(Boolean)
+          .join(' '),
       });
       close();
     } catch (assignError) {

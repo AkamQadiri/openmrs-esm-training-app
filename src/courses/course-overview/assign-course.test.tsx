@@ -162,6 +162,30 @@ describe('AssignCourseModal', () => {
     );
   });
 
+  it('says how many of the assigned students had already completed the course', async () => {
+    const user = userEvent.setup();
+    mockLookups();
+    vi.mocked(assignCourse).mockResolvedValue({
+      data: { assigned: 3, alreadyAssigned: 27, alreadyCompleted: 2 },
+    } as Awaited<ReturnType<typeof assignCourse>>);
+    render(<AssignCourseModal courseUuid="c1" courseName="Forms" close={vi.fn()} />);
+
+    await user.click(screen.getByLabelText('Everyone with a role'));
+    await user.selectOptions(screen.getByRole('combobox', { name: /Role/ }), 'nurse');
+    await user.click(screen.getByRole('button', { name: 'Assign' }));
+
+    await waitFor(() =>
+      expect(showSnackbar).toHaveBeenCalledWith(
+        expect.objectContaining({
+          autoClose: false,
+          subtitle:
+            '{{count}} students already had it assigned and keep their due date. ' +
+            '{{count}} students had already completed it and only take it again if you reset it.',
+        }),
+      ),
+    );
+  });
+
   it('stays open when everyone already had the course assigned', async () => {
     const user = userEvent.setup();
     mockLookups();

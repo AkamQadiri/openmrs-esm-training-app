@@ -27,10 +27,10 @@ const modules = [
 ] as Array<CourseModule>;
 const detail = { enrollmentUuid: 'n1', courseUuid: 'c1', courseName: 'Forms', assigned: false } as CourseDetail;
 
-function showStudentCourse(privileges: Array<string>, assigned = false) {
+function showStudentCourse(privileges: Array<string>, changes: Partial<CourseDetail> = {}, courseModules = modules) {
   vi.mocked(userHasAccess).mockImplementation((privilege) => privileges.includes(privilege as string));
   vi.mocked(useCourseStructure).mockReturnValue({
-    courseStructure: { name: 'Forms', modules } as CourseStructure,
+    courseStructure: { name: 'Forms', modules: courseModules } as CourseStructure,
     isLoading: false,
   } as ReturnType<typeof useCourseStructure>);
   vi.mocked(useStudentModuleRecords).mockReturnValue({
@@ -44,7 +44,7 @@ function showStudentCourse(privileges: Array<string>, assigned = false) {
   } as unknown as ReturnType<typeof useStudentModuleRecords>);
   const onChange = vi.fn();
   render(
-    <StudentCourseModal detail={{ ...detail, assigned }} studentName="Nadia" onChange={onChange} close={vi.fn()} />,
+    <StudentCourseModal detail={{ ...detail, ...changes }} studentName="Nadia" onChange={onChange} close={vi.fn()} />,
   );
   return onChange;
 }
@@ -89,6 +89,39 @@ describe('StudentCourseModal', () => {
     expect(resetEnrollment).toHaveBeenCalledWith('n1');
   });
 
+  it('warns that a reset opens a completed course again, once', async () => {
+    const user = userEvent.setup();
+    vi.mocked(resetModule).mockResolvedValue(undefined as never);
+    const warning = /The student completed this course\. Resetting opens it again/;
+    const onChange = showStudentCourse(['View Training Analytics', 'Manage Training Courses'], {
+      dateCompleted: Date.parse('2026-12-01T10:00:00.000+0000'),
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Reset course' }));
+    expect(screen.getByText(warning)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Reset: {{module}}' }));
+    expect(screen.getByText(warning)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Reset module' }));
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+
+    await user.click(screen.getByRole('button', { name: 'Reset course' }));
+    expect(screen.queryByText(warning)).not.toBeInTheDocument();
+  });
+
+  it('does not warn when the module reset does not count toward the completed course', async () => {
+    const user = userEvent.setup();
+    showStudentCourse(
+      ['View Training Analytics', 'Manage Training Courses'],
+      { dateCompleted: Date.parse('2026-12-01T10:00:00.000+0000') },
+      [modules[0], { ...modules[1], required: false }],
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Reset: {{module}}' }));
+
+    expect(screen.queryByText(/Resetting opens it again/)).not.toBeInTheDocument();
+  });
+
   it('goes back to the modules without resetting when the manager cancels', async () => {
     const user = userEvent.setup();
     showStudentCourse(['View Training Analytics', 'Manage Training Courses']);
@@ -116,7 +149,7 @@ describe('StudentCourseModal', () => {
   it('hides the button to remove the assignment once it is removed', async () => {
     const user = userEvent.setup();
     vi.mocked(unassignCourse).mockResolvedValue(undefined as never);
-    const onChange = showStudentCourse(['View Training Analytics', 'Manage Training Courses'], true);
+    const onChange = showStudentCourse(['View Training Analytics', 'Manage Training Courses'], { assigned: true });
 
     await user.click(screen.getByRole('button', { name: 'Remove assignment' }));
 

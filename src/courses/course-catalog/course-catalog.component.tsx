@@ -24,7 +24,10 @@ import styles from './course-catalog.scss';
 const progressFilters = ['all', 'assigned', 'inProgress', 'completed', 'notStarted'] as const;
 type ProgressFilter = (typeof progressFilters)[number];
 
-/** Managers also see the unpublished and retired courses, which students do not. "All" leaves out the retired ones. */
+/**
+ * Managers also see the unpublished and retired courses; "All" leaves out the retired ones, which the server sends only
+ * when asked. Students get only the courses they can take and those they are enrolled in.
+ */
 const statusFilters = ['all', 'published', 'unpublished', 'retired'] as const;
 type StatusFilter = (typeof statusFilters)[number];
 
@@ -153,8 +156,7 @@ const CourseCatalog: React.FC = () => {
     return progressFilter === 'all' || getProgress(enrollment) === progressFilter;
   };
   const shownCourses = courses.filter(
-    (course) =>
-      matchesProgress(course) && (statusFilter === 'all' ? !course.retired : getStatus(course) === statusFilter),
+    (course) => matchesProgress(course) && (statusFilter === 'all' || getStatus(course) === statusFilter),
   );
   // The assigned courses still to do come first, the one due soonest first, in place of the chosen sort.
   if (progressFilter === 'assigned') {

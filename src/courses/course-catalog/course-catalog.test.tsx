@@ -23,10 +23,12 @@ const enrollments = [
   { uuid: 'n4', course: { uuid: 'c4' }, progressPercentage: 0, assigned: true },
 ] as Array<CourseEnrollment>;
 
-function showCatalog(hasMore = false, shownEnrollments = enrollments) {
+function showCatalog(hasMore = false, shownEnrollments = enrollments, shownCourses = courses) {
   vi.mocked(useDebounce).mockImplementation((value) => value);
   vi.mocked(useOnVisible).mockReturnValue({ current: null });
-  vi.mocked(useCourses).mockReturnValue({ courses, isLoading: false, hasMore } as ReturnType<typeof useCourses>);
+  vi.mocked(useCourses).mockReturnValue({ courses: shownCourses, isLoading: false, hasMore } as ReturnType<
+    typeof useCourses
+  >);
   vi.mocked(useEnrollments).mockReturnValue({ enrollments: shownEnrollments, isLoading: false } as ReturnType<
     typeof useEnrollments
   >);
@@ -112,6 +114,36 @@ describe('CourseCatalog', () => {
     expect(screen.queryByText('No courses found')).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
     expect(screen.getByText('Loading...')).toBeInTheDocument();
+  });
+
+  it('keeps a retired course the student is enrolled in under its progress', async () => {
+    const user = userEvent.setup();
+    showCatalog(
+      false,
+      [
+        ...enrollments,
+        {
+          uuid: 'n5',
+          course: { uuid: 'c5' },
+          progressPercentage: 0,
+          lastAccessedModule: { uuid: 'm5' },
+          assigned: true,
+        },
+      ] as Array<CourseEnrollment>,
+      [...courses, { uuid: 'c5', name: 'Retired course', published: true, retired: true }] as Array<Course>,
+    );
+
+    expect(shownCourseNames()).toEqual([
+      'Finished course',
+      'Started course',
+      'New course',
+      'Assigned course',
+      'Retired course',
+    ]);
+    await user.click(screen.getByRole('tab', { name: 'In progress' }));
+    expect(shownCourseNames()).toEqual(['Started course', 'Retired course']);
+    await user.click(screen.getByRole('tab', { name: 'Assigned to me' }));
+    expect(shownCourseNames()).toEqual(['Assigned course', 'Retired course']);
   });
 
   it('lets managers show only the published or only the unpublished courses', async () => {

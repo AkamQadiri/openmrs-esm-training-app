@@ -30,8 +30,9 @@ const courseRepresentation =
 export type CourseSort = 'oldest' | 'newest' | 'name';
 
 /**
- * Fetches courses page by page, optionally filtered by name. The backend gives students only published courses;
- * publishedOnly also leaves out the drafts for other users, and includeRetired adds the retired courses.
+ * Fetches courses page by page, optionally filtered by name. The backend gives students only the published courses
+ * and those they are enrolled in; publishedOnly does the same for other users, and includeRetired adds the retired
+ * courses.
  */
 export function useCourses(
   query: string,

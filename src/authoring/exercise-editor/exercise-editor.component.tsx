@@ -16,10 +16,17 @@ import {
   type MatchingContent,
   type MultipleChoiceContent,
 } from '../../types';
-import { showConfirmModal } from '../../utils/confirm';
+import { confirmSaveOverNewerChanges, showConfirmModal } from '../../utils/confirm';
 import { useLanguageName } from '../../utils/content-language';
 import { useExerciseTypeLabels } from '../../utils/exercise-types';
-import { formatList, formatLongDate, getErrorMessage, getLocalizedText, isolate } from '../../utils/helpers';
+import {
+  formatList,
+  formatLongDate,
+  getErrorMessage,
+  getLocalizedText,
+  isConflict,
+  isolate,
+} from '../../utils/helpers';
 import { useUnsavedChangesPrompt } from '../../utils/unsaved-changes';
 import {
   addModule,
@@ -28,6 +35,7 @@ import {
   nextSortWeight,
   regradeExercise,
   saveExercise,
+  toComparable,
   useEditableCourse,
   useEditableExercise,
 } from '../authoring.resource';
@@ -57,7 +65,8 @@ const ExerciseEditor: React.FC = () => {
   const exerciseState = useEditableExercise(isNew ? undefined : exerciseUuid);
   const courseState = useEditableCourse(courseUuid);
 
-  const error = exerciseState.error ?? courseState.error;
+  // Loading the exercise again after a regrade can fail too, which keeps the form and what was entered in it.
+  const error = (exerciseState.exercise ? undefined : exerciseState.error) ?? courseState.error;
   if (error) {
     return <ErrorState headerTitle={t('exercise', 'Exercise')} error={error} />;
   }
@@ -70,7 +79,7 @@ const ExerciseEditor: React.FC = () => {
       courseUuid={courseUuid}
       modules={courseState.course?.modules ?? []}
       exercise={exerciseState.exercise}
-      onSaved={() => Promise.all([exerciseState.mutate(), courseState.mutate()])}
+      onRegraded={exerciseState.mutate}
     />
   );
 };
@@ -80,11 +89,11 @@ interface ExerciseEditorFormProps {
   modules: EditableModule[];
   /** The exercise to edit, or nothing for a new one. */
   exercise: EditableExercise | undefined;
-  /** Loads the exercise and the course again, so that the editors do not open the copies from before the save. */
-  onSaved: () => Promise<unknown>;
+  /** Loads the exercise again, which says who regraded it last. */
+  onRegraded: () => Promise<unknown>;
 }
 
-const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, modules, exercise, onSaved }) => {
+const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, modules, exercise, onRegraded }) => {
   const { t } = useTranslation();
   const languageName = useLanguageName();
   const exerciseTypeLabels = useExerciseTypeLabels();
@@ -93,7 +102,9 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
       ? withItemsInAnswerOrder(exercise)
       : { names: {}, allowRetry: true, ...createExerciseContent('MULTIPLE_CHOICE') },
   );
-  const initialGradingKey = useRef(getGradingKey(draft));
+  /** What the draft started from, or nothing until a new exercise is saved. */
+  const [saved, setSaved] = useState(exercise && draft);
+  const hasNewAnswer = Boolean(saved) && getGradingKey(draft) !== getGradingKey(saved);
   // Kept while the content is unchanged, so that a preview opened again shows the same shuffle.
   const { exerciseType, content, validation } = draft;
   const previewContent = useMemo(
@@ -107,7 +118,6 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
   const [hasChanges, setHasChanges] = useState(false);
   const [blockedSaves, setBlockedSaves] = useState(0);
   const unpassableNotice = useRef<HTMLDivElement>(null);
-  const moduleAdded = useRef(false);
   const setHasUnsavedChanges = useUnsavedChangesPrompt();
   const change = (changes: Partial<EditableExercise>) => {
     setHasUnsavedChanges(true);
@@ -187,7 +197,7 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
       setBlockedSaves((count) => count + 1);
       return;
     }
-    if (exercise?.answered && getGradingKey(draft) !== initialGradingKey.current) {
+    if (exercise?.answered && hasNewAnswer) {
       showConfirmModal({
         title: t('changeCorrectAnswerQuestion', 'Change the correct answer?'),
         explanation: t(
@@ -196,32 +206,37 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
         ),
         confirmLabel: t('save', 'Save'),
         isDanger: false,
-        onConfirm: save,
+        onConfirm: () => save(draft),
       });
       return;
     }
-    save();
+    save(draft);
   };
 
-  const save = async () => {
+  const save = async (draft: EditableExercise) => {
+    let current = draft;
     setIsSaving(true);
     try {
-      const { data } = await saveExercise({ ...draft, validation: getSavedValidation(draft) });
-      // A retry after a failure updates the exercise instead of creating another, and adds its module only once.
-      setDraft((current) => ({ ...current, uuid: data.uuid }));
-      if (!exercise && !moduleAdded.current) {
+      const { data } = await saveExercise(
+        { ...draft, validation: getSavedValidation(draft) },
+        saved && { ...saved, validation: getSavedValidation(saved) },
+      );
+      // A retry after the module could not be added updates the exercise instead of creating another.
+      current = { ...draft, uuid: data.uuid, version: data.version };
+      setDraft(current);
+      setSaved(current);
+      if (!exercise) {
         await addModule(courseUuid, {
           moduleType: 'EXERCISE',
           exercise: data.uuid,
           sortWeight: nextSortWeight(modules),
           required: true,
         });
-        moduleAdded.current = true;
       }
-      await onSaved();
       setHasUnsavedChanges(false);
-      // Students' answers keep their grades from the old answer key, which the author can regrade from here.
-      const canRegrade = exercise?.answered && getGradingKey(draft) !== initialGradingKey.current;
+      // Students' answers keep their grades from the old answer key, which the author can regrade from here. Saving
+      // over newer changes, which goes without a version, can also change what a concept or form must have.
+      const canRegrade = data.answered && (hasNewAnswer || (exercise && draft.version === undefined));
       showSnackbar({
         kind: 'success',
         isLowContrast: true,
@@ -235,12 +250,15 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
       });
       navigate({ to: `${window.spaBase}/training/courses/${courseUuid}/edit` });
     } catch (error) {
+      setIsSaving(false);
+      if (isConflict(error) && confirmSaveOverNewerChanges(t, () => save({ ...current, version: undefined }))) {
+        return;
+      }
       showSnackbar({
         kind: 'error',
         title: t('exerciseNotSaved', 'The exercise could not be saved'),
         subtitle: getErrorMessage(t, error),
       });
-      setIsSaving(false);
     }
   };
 
@@ -248,7 +266,7 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
     setIsRegrading(true);
     try {
       if (await regradeAnswers(t, exercise.uuid)) {
-        await onSaved();
+        await onRegraded();
       }
     } finally {
       setIsRegrading(false);
@@ -469,5 +487,5 @@ function getSavedValidation(exercise: EditableExercise) {
 /** What the exercise is graded against: its answer key, or the requirements of a concept or form to create. */
 function getGradingKey(exercise: EditableExercise) {
   const { requirements } = exercise.content as { requirements?: unknown };
-  return JSON.stringify({ validation: getSavedValidation(exercise), requirements });
+  return toComparable({ validation: getSavedValidation(exercise) ?? null, requirements });
 }

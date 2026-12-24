@@ -7,7 +7,8 @@ import { ErrorState, navigate, showSnackbar } from '@openmrs/esm-framework';
 import { InlineLoading, InlineNotification, SectionCard } from '../../components';
 import { type ContentBlock } from '../../types';
 import { LessonBody } from '../../courses/course-content/lessons/lesson-viewer.component';
-import { getErrorMessage, getLocalizedText, hasEnglish } from '../../utils/helpers';
+import { confirmSaveOverNewerChanges } from '../../utils/confirm';
+import { getErrorMessage, getLocalizedText, hasEnglish, isConflict } from '../../utils/helpers';
 import { useUnsavedChangesPrompt } from '../../utils/unsaved-changes';
 import {
   addModule,
@@ -50,7 +51,6 @@ const LessonEditor: React.FC = () => {
       courseUuid={courseUuid}
       modules={courseState.course?.modules ?? []}
       lesson={lessonState.lesson}
-      onSaved={() => Promise.all([lessonState.mutate(), courseState.mutate()])}
     />
   );
 };
@@ -60,16 +60,15 @@ interface LessonFormProps {
   modules: EditableModule[];
   /** The lesson to edit, or nothing for a new one. */
   lesson: EditableLesson | undefined;
-  /** Loads the lesson and the course again, so that the editors do not open the copies from before the save. */
-  onSaved: () => Promise<unknown>;
 }
 
-const LessonForm: React.FC<LessonFormProps> = ({ courseUuid, modules, lesson, onSaved }) => {
+const LessonForm: React.FC<LessonFormProps> = ({ courseUuid, modules, lesson }) => {
   const { t } = useTranslation();
   const blockTypeLabels = useBlockTypeLabels();
   const [draft, setDraft] = useState<EditableLesson>(lesson ?? { names: {}, content: [createBlock('paragraph')] });
+  /** What the draft started from, or nothing until a new lesson is saved. */
+  const [saved, setSaved] = useState(lesson);
   const [isSaving, setIsSaving] = useState(false);
-  const moduleAdded = useRef(false);
   const [isUploading, setIsUploading] = useState(false);
   const setHasUnsavedChanges = useUnsavedChangesPrompt();
   const change = (changes: Partial<EditableLesson>) => {
@@ -112,36 +111,44 @@ const LessonForm: React.FC<LessonFormProps> = ({ courseUuid, modules, lesson, on
     }
   }, [blockedSaves]);
 
-  const handleSave = async () => {
+  const handleSave = () => {
     if (!isComplete) {
       setBlockedSaves((count) => count + 1);
       return;
     }
+    save(draft);
+  };
+
+  const save = async (draft: EditableLesson) => {
+    let current = draft;
     setIsSaving(true);
     try {
-      const { data } = await saveLesson(draft);
-      // A retry after a failure updates the lesson instead of creating another, and adds its module only once.
-      setDraft((current) => ({ ...current, uuid: data.uuid }));
-      if (!lesson && !moduleAdded.current) {
+      const { data } = await saveLesson(draft, saved);
+      // A retry after the module could not be added updates the lesson instead of creating another.
+      current = { ...draft, uuid: data.uuid, version: data.version };
+      setDraft(current);
+      setSaved(current);
+      if (!lesson) {
         await addModule(courseUuid, {
           moduleType: 'LESSON',
           lesson: data.uuid,
           sortWeight: nextSortWeight(modules),
           required: true,
         });
-        moduleAdded.current = true;
       }
-      await onSaved();
       setHasUnsavedChanges(false);
       showSnackbar({ kind: 'success', isLowContrast: true, title: t('lessonSaved', 'Lesson saved') });
       navigate({ to: `${window.spaBase}/training/courses/${courseUuid}/edit` });
     } catch (error) {
+      setIsSaving(false);
+      if (isConflict(error) && confirmSaveOverNewerChanges(t, () => save({ ...current, version: undefined }))) {
+        return;
+      }
       showSnackbar({
         kind: 'error',
         title: t('lessonNotSaved', 'The lesson could not be saved'),
         subtitle: getErrorMessage(t, error),
       });
-      setIsSaving(false);
     }
   };
 

@@ -25,13 +25,14 @@ vi.mock('../authoring.resource', async (importOriginal) => ({
 vi.mock('../../resources/media.resource', () => ({ useMediaFile: vi.fn() }));
 
 describe('LessonEditor', () => {
-  it('adds the module of a new lesson only once when saving is retried', async () => {
+  it('updates the lesson it created when adding its module is retried', async () => {
     const user = userEvent.setup();
-    vi.mocked(saveLesson).mockResolvedValue({ data: { uuid: 'l1' } } as never);
-    vi.mocked(addModule).mockResolvedValue(undefined as never);
-    const reload = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined);
+    vi.mocked(saveLesson).mockResolvedValue({ data: { uuid: 'l1', version: 0 } } as never);
+    vi.mocked(addModule)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(undefined as never);
     vi.mocked(useEditableLesson).mockReturnValue({ lesson: undefined, mutate: vi.fn() } as never);
-    vi.mocked(useEditableCourse).mockReturnValue({ course: { modules: [] }, mutate: reload } as never);
+    vi.mocked(useEditableCourse).mockReturnValue({ course: { modules: [] }, mutate: vi.fn() } as never);
     render(
       <MemoryRouter>
         <LessonEditor />
@@ -43,8 +44,68 @@ describe('LessonEditor', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(saveLesson).toHaveBeenCalledTimes(2);
-    expect(addModule).toHaveBeenCalledTimes(1);
+    expect(saveLesson).toHaveBeenLastCalledWith(expect.objectContaining({ uuid: 'l1', version: 0 }), expect.anything());
+    expect(navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('updates the lesson it created when adding its module conflicts', async () => {
+    const user = userEvent.setup();
+    vi.mocked(saveLesson).mockResolvedValue({ data: { uuid: 'l1', version: 0 } } as never);
+    vi.mocked(addModule)
+      .mockRejectedValueOnce({ response: { status: 409 } })
+      .mockResolvedValue(undefined as never);
+    vi.mocked(useEditableLesson).mockReturnValue({ lesson: undefined, mutate: vi.fn() } as never);
+    vi.mocked(useEditableCourse).mockReturnValue({ course: { modules: [] }, mutate: vi.fn() } as never);
+    render(
+      <MemoryRouter>
+        <LessonEditor />
+      </MemoryRouter>,
+    );
+
+    await user.type(screen.getByLabelText('Name'), 'Why it matters');
+    await user.type(screen.getByLabelText('Text'), 'Records follow the patient.');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    const [, props, onClose] = vi.mocked(showModal).mock.lastCall;
+    onClose();
+    await act(async () => (props as { onConfirm: () => void }).onConfirm());
+
+    expect(saveLesson).toHaveBeenLastCalledWith(expect.objectContaining({ uuid: 'l1' }), undefined);
+  });
+
+  it('asks before saving over what someone else saved meanwhile', async () => {
+    const user = userEvent.setup();
+    vi.mocked(saveLesson)
+      .mockRejectedValueOnce({ response: { status: 409 } })
+      .mockResolvedValue({ data: { uuid: 'l1', version: 5 } } as never);
+    vi.mocked(useEditableLesson).mockReturnValue({
+      lesson: {
+        uuid: 'l1',
+        version: 3,
+        names: { en: 'Forms' },
+        content: [{ type: 'paragraph', content: { en: 'A' } }],
+      },
+    } as never);
+    vi.mocked(useEditableCourse).mockReturnValue({ course: { modules: [] } } as never);
+    render(
+      <MemoryRouter>
+        <LessonEditor />
+      </MemoryRouter>,
+    );
+
+    await user.type(screen.getByLabelText('Name'), ' 2');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(saveLesson).toHaveBeenLastCalledWith(expect.objectContaining({ version: 3 }), expect.anything());
+    expect(showSnackbar).not.toHaveBeenCalled();
+    const [, props] = vi.mocked(showModal).mock.calls[0];
+    expect(props).toMatchObject({ title: 'Save over newer changes?', confirmLabel: 'Save anyway' });
+    await act(async () => (props as { onConfirm: () => void }).onConfirm());
+
+    expect(saveLesson).toHaveBeenLastCalledWith(
+      expect.objectContaining({ uuid: 'l1', version: undefined, names: { en: 'Forms 2' } }),
+      expect.objectContaining({ version: 3, names: { en: 'Forms' } }),
+    );
+    expect(navigate).toHaveBeenCalled();
   });
 
   it('previews the lesson as it is in the editor, before it is saved', async () => {
@@ -126,6 +187,7 @@ describe('LessonEditor', () => {
       expect.objectContaining({
         content: [{ type: 'file', properties: { uuid: 'file-uuid', title: { en: 'Registration guide' } } }],
       }),
+      expect.anything(),
     );
   });
 
@@ -159,6 +221,7 @@ describe('LessonEditor', () => {
       expect.objectContaining({
         content: [{ type: 'image', properties: { url: 'https://example.org/form.png', alt: { en: '' } } }],
       }),
+      expect.anything(),
     );
   });
 

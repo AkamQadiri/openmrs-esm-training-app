@@ -5,8 +5,8 @@ import { NumberInput, Toggle } from '@carbon/react';
 import { ErrorState, navigate, showSnackbar } from '@openmrs/esm-framework';
 import { InlineLoading, InlineNotification, SectionCard } from '../components';
 import { useCourseEnrollmentCount } from '../resources/analytics.resource';
-import { showConfirmModal } from '../utils/confirm';
-import { getErrorMessage } from '../utils/helpers';
+import { confirmSaveOverNewerChanges, showConfirmModal } from '../utils/confirm';
+import { getErrorMessage, isConflict } from '../utils/helpers';
 import { useTrainingAccess } from '../utils/training-access';
 import { useUnsavedChangesPrompt } from '../utils/unsaved-changes';
 import { type EditableCourse, saveCourse, useEditableCourse } from './authoring.resource';
@@ -21,7 +21,8 @@ const CourseEditor: React.FC = () => {
   const { courseUuid } = useParams();
   const { course, error, isLoading, mutate } = useEditableCourse(courseUuid);
 
-  if (error) {
+  // Loading it again after a change can fail too, which keeps the form and what was entered in it.
+  if (error && !course) {
     return <ErrorState headerTitle={t('course', 'Course')} error={error} />;
   }
   if (isLoading) {
@@ -32,12 +33,15 @@ const CourseEditor: React.FC = () => {
 
 interface CourseFormProps {
   course: EditableCourse | undefined;
-  onSaved: () => Promise<unknown>;
+  /** Loads the course again. */
+  onSaved: () => Promise<{ data: EditableCourse } | undefined>;
 }
 
 const CourseForm: React.FC<CourseFormProps> = ({ course, onSaved }) => {
   const { t } = useTranslation();
   const [draft, setDraft] = useState<EditableCourse>(course ?? { names: {} });
+  /** What the draft started from. The course itself also shows changes that others saved since. */
+  const [saved, setSaved] = useState(course);
   const [isSaving, setIsSaving] = useState(false);
   const setHasUnsavedChanges = useUnsavedChangesPrompt();
   const { canViewAnalytics } = useTrainingAccess();
@@ -48,18 +52,25 @@ const CourseForm: React.FC<CourseFormProps> = ({ course, onSaved }) => {
     setDraft((current) => ({ ...current, ...changes }));
   };
 
-  const save = async () => {
+  const save = async (draft: EditableCourse) => {
     setIsSaving(true);
     try {
-      const { data } = await saveCourse(draft);
+      const { data } = await saveCourse(draft, saved);
       setHasUnsavedChanges(false);
       showSnackbar({ kind: 'success', isLowContrast: true, title: t('courseSaved', 'Course saved') });
       if (course) {
-        onSaved();
+        const reloaded = (await onSaved())?.data;
+        // Another version when the course could not be loaded, or was saved again meanwhile.
+        const current = reloaded?.version === data.version ? reloaded : { ...draft, version: data.version };
+        setSaved(current);
+        setDraft(current);
       } else {
         navigate({ to: `${window.spaBase}/training/courses/${data.uuid}/edit` });
       }
     } catch (error) {
+      if (isConflict(error) && confirmSaveOverNewerChanges(t, () => save({ ...draft, version: undefined }))) {
+        return;
+      }
       showSnackbar({
         kind: 'error',
         title: t('courseNotSaved', 'The course could not be saved'),
@@ -73,8 +84,8 @@ const CourseForm: React.FC<CourseFormProps> = ({ course, onSaved }) => {
   // Publishing and unpublishing change what students see, so they are confirmed rather than saved with the details.
   const handleSave = () => {
     const publishing = Boolean(draft.published);
-    if (!course || publishing === Boolean(course.published)) {
-      save();
+    if (!course || publishing === Boolean(saved.published)) {
+      save(draft);
       return;
     }
     showConfirmModal({
@@ -89,7 +100,7 @@ const CourseForm: React.FC<CourseFormProps> = ({ course, onSaved }) => {
           ),
       confirmLabel: publishing ? t('publish', 'Publish') : t('unpublish', 'Unpublish'),
       isDanger: !publishing,
-      onConfirm: save,
+      onConfirm: () => save(draft),
     });
   };
 
@@ -99,6 +110,7 @@ const CourseForm: React.FC<CourseFormProps> = ({ course, onSaved }) => {
       backTo={course ? `/courses/${course.uuid}` : '/courses'}
       backLabel={course ? t('backToCourse', 'Back to course') : t('backToCourses', 'Back to courses')}
       isSaving={isSaving}
+      isLocked={isSaving}
       draft={draft}
       onSave={handleSave}
       after={

@@ -306,6 +306,11 @@ export function isRefusal(error: unknown): boolean {
   );
 }
 
+/** Whether the server refused a save because someone else saved the item after it was read. */
+export function isConflict(error: unknown): boolean {
+  return getResponseStatus(error) === 409;
+}
+
 /** Whether a request failed because the server has no such item, or does not show it to the user. */
 export function isNotFoundError(error: unknown): boolean {
   return getResponseStatus(error) === 404;

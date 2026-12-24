@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { openmrsFetch, restBaseUrl, useOpenmrsSWR } from '@openmrs/esm-framework';
 import {
   type ContentBlock,
@@ -11,6 +12,8 @@ import {
 /** A course with the texts in every language, as the course editor reads and saves it. */
 export interface EditableCourse {
   uuid?: string;
+  /** The version the item was read in. The server refuses a save made from an older one, and does not check without it. */
+  version?: number;
   names: LocalizedText;
   descriptions?: LocalizedText;
   published?: boolean;
@@ -32,6 +35,8 @@ export interface EditableModule {
 
 export interface EditableLesson {
   uuid?: string;
+  /** The version the item was read in. The server refuses a save made from an older one, and does not check without it. */
+  version?: number;
   names: LocalizedText;
   descriptions?: LocalizedText;
   content: ContentBlock[];
@@ -41,6 +46,8 @@ export interface EditableLesson {
 
 export interface EditableExercise {
   uuid?: string;
+  /** The version the item was read in. The server refuses a save made from an older one, and does not check without it. */
+  version?: number;
   names: LocalizedText;
   exerciseType: ExerciseType;
   content: Exercise['content'];
@@ -57,51 +64,98 @@ export interface EditableExercise {
 }
 
 const courseRepresentation =
-  'custom:(uuid,names,descriptions,published,passMark,' +
+  'custom:(uuid,version,names,descriptions,published,passMark,' +
   'modules:(uuid,display,moduleType,sortWeight,required,lesson:(uuid,estimatedMinutes),' +
   'exercise:(uuid,exerciseType,estimatedMinutes)))';
 
+let openedEditors = 0;
+
+/**
+ * Loads what an editor starts from. Each opened editor has a cache key of its own, since a cached copy can be older than
+ * what is saved by now, and the editor would then start from it.
+ */
+function useEditable<T>(url: string | null) {
+  const [editor] = useState(() => ++openedEditors);
+  return useOpenmrsSWR<T>(url && [url, editor], { url: ([url]) => url });
+}
+
 export function useEditableCourse(courseUuid: string | undefined) {
   const url = courseUuid ? `${restBaseUrl}/training/course/${courseUuid}?v=${courseRepresentation}` : null;
-  const { data, ...rest } = useOpenmrsSWR<EditableCourse>(url);
+  const { data, ...rest } = useEditable<EditableCourse>(url);
   return { course: data?.data, ...rest };
 }
 
 export function useEditableLesson(lessonUuid: string | undefined) {
   const url = lessonUuid
-    ? `${restBaseUrl}/training/lesson/${lessonUuid}?v=custom:(uuid,names,descriptions,content,estimatedMinutes)`
+    ? `${restBaseUrl}/training/lesson/${lessonUuid}?v=custom:(uuid,version,names,descriptions,content,estimatedMinutes)`
     : null;
-  const { data, ...rest } = useOpenmrsSWR<EditableLesson>(url);
+  const { data, ...rest } = useEditable<EditableLesson>(url);
   return { lesson: data?.data, ...rest };
 }
 
 export function useEditableExercise(exerciseUuid: string | undefined) {
   const url = exerciseUuid
-    ? `${restBaseUrl}/training/exercise/${exerciseUuid}?v=custom:(uuid,names,exerciseType,content,validation,feedback,allowRetry,estimatedMinutes,answered,regradedBy:(display,person:(display)),dateRegraded)`
+    ? `${restBaseUrl}/training/exercise/${exerciseUuid}?v=custom:(uuid,version,names,exerciseType,content,validation,feedback,allowRetry,estimatedMinutes,answered,regradedBy:(display,person:(display)),dateRegraded)`
     : null;
-  const { data, ...rest } = useOpenmrsSWR<EditableExercise>(url);
+  const { data, ...rest } = useEditable<EditableExercise>(url);
   return { exercise: data?.data, ...rest };
 }
 
-/** Creates the item when it has no uuid, and otherwise updates it. */
-function save<T extends { uuid?: string }>(resource: string, { uuid, ...item }: T) {
-  return openmrsFetch<T>(`${restBaseUrl}/training/${resource}${uuid ? `/${uuid}` : ''}`, {
+/** Writes a value the same whatever the order of its keys, and nothing as an object that is empty. */
+export function toComparable(value: unknown): string {
+  return JSON.stringify(value ?? {}, (_, part) =>
+    part && typeof part === 'object' && !Array.isArray(part)
+      ? Object.fromEntries(Object.entries(part).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : part,
+  );
+}
+
+/** The fields of the item that differ from the saved ones. */
+function changedFields<T extends object>(item: T, saved: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(item).filter(([key, value]) => toComparable(value) !== toComparable(saved[key])),
+  ) as Partial<T>;
+}
+
+/**
+ * Creates the item when it has no uuid, and otherwise updates it. Given what the editor started from, an update sends
+ * only the fields that the author changed, so that saving over someone else's changes keeps what they changed elsewhere.
+ */
+function save<T extends { uuid?: string; version?: number }>(
+  resource: string,
+  { uuid, version, ...item }: T,
+  saved?: T,
+  representation = 'default',
+) {
+  return openmrsFetch<T>(`${restBaseUrl}/training/${resource}${uuid ? `/${uuid}` : ''}?v=${representation}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: item,
+    body: { ...(saved ? changedFields(item, saved as typeof item) : item), version },
   });
 }
 
-export function saveCourse({ modules, ...course }: EditableCourse) {
-  return save('course', course);
+export function saveCourse({ modules, ...course }: EditableCourse, saved?: EditableCourse) {
+  return save('course', course, saved);
 }
 
-export function saveLesson(lesson: EditableLesson) {
-  return save('lesson', lesson);
+export function saveLesson(lesson: EditableLesson, saved?: EditableLesson) {
+  return save('lesson', lesson, saved);
 }
 
-export function saveExercise({ answered, regradedBy, dateRegraded, ...exercise }: EditableExercise) {
-  return save('exercise', exercise);
+export function saveExercise(
+  { answered, regradedBy, dateRegraded, ...exercise }: EditableExercise,
+  saved?: EditableExercise,
+) {
+  const { content, validation } = changedFields(exercise, saved ?? exercise);
+  // Sent together when either changed, since a question must not end up with the answer to someone else's version of it.
+  const hasNewQuestionOrAnswer = Boolean(content || validation);
+  return save<EditableExercise>(
+    'exercise',
+    exercise,
+    saved && hasNewQuestionOrAnswer ? { ...saved, content: undefined, validation: undefined } : saved,
+    // Says whether students have answered it by now.
+    'custom:(uuid,version,answered)',
+  );
 }
 
 /**

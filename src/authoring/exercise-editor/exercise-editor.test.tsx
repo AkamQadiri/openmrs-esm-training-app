@@ -1,9 +1,10 @@
 import React from 'react';
 import { MemoryRouter, useParams } from 'react-router-dom';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
-import { showModal, showSnackbar } from '@openmrs/esm-framework';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { showModal, showSnackbar, useOpenmrsFetchAll } from '@openmrs/esm-framework';
+import { type ConfirmModalProps } from '../../components/confirm.modal';
 import { regradeExercise, saveExercise, useEditableCourse, useEditableExercise } from '../authoring.resource';
 import ExerciseEditor from './exercise-editor.component';
 
@@ -19,6 +20,10 @@ vi.mock('../authoring.resource', async (importOriginal) => ({
   useEditableCourse: vi.fn(),
   useEditableExercise: vi.fn(),
 }));
+
+beforeEach(() => {
+  vi.mocked(useOpenmrsFetchAll).mockReturnValue({ data: undefined } as never);
+});
 
 describe('ExerciseEditor', () => {
   it('shows why an exercise cannot be saved in the form until it is fixed', async () => {
@@ -177,6 +182,7 @@ describe('ExerciseEditor', () => {
             image: { url: 'https://example.org/chart.png', alt: { en: 'A temperature chart' } },
           },
         }),
+        expect.anything(),
       ),
     );
   });
@@ -239,7 +245,47 @@ describe('ExerciseEditor', () => {
     onClose();
     expect(props).toMatchObject({ title: 'Change the correct answer?' });
     await (props as { onConfirm: () => Promise<void> }).onConfirm();
-    expect(saveExercise).toHaveBeenCalledWith(expect.objectContaining({ validation: { correctAnswer: false } }));
+    expect(saveExercise).toHaveBeenCalledWith(
+      expect.objectContaining({ validation: { correctAnswer: false } }),
+      expect.objectContaining({ validation: { correctAnswer: true } }),
+    );
+  });
+
+  it('saves over newer changes with only what the author changed, which leaves the correct answer alone', async () => {
+    const user = userEvent.setup();
+    vi.mocked(saveExercise)
+      .mockRejectedValueOnce({ response: { status: 409 } })
+      .mockResolvedValue({ data: { uuid: 'e1', version: 5, answered: true } } as never);
+    vi.mocked(useParams).mockReturnValue({ courseUuid: 'c1', exerciseUuid: 'e1' });
+    vi.mocked(useEditableExercise).mockReturnValue({
+      exercise: {
+        uuid: 'e1',
+        version: 3,
+        names: { en: 'Statement' },
+        exerciseType: 'TRUE_FALSE',
+        content: { statement: { en: 'A concept has a name' } },
+        validation: { correctAnswer: true },
+        answered: true,
+      },
+      mutate: vi.fn(),
+    } as never);
+    vi.mocked(useEditableCourse).mockReturnValue({ course: { modules: [] }, mutate: vi.fn() } as never);
+    render(
+      <MemoryRouter>
+        <ExerciseEditor />
+      </MemoryRouter>,
+    );
+
+    await user.type(screen.getByLabelText('Name'), ' 2');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    const [, props, onClose] = vi.mocked(showModal).mock.lastCall;
+    onClose();
+    expect(props).toMatchObject({ title: 'Save over newer changes?' });
+    await act(async () => (props as { onConfirm: () => void }).onConfirm());
+
+    const [draft, saved] = vi.mocked(saveExercise).mock.lastCall;
+    expect(draft).toEqual({ ...saved, version: undefined, names: { en: 'Statement 2' } });
+    expect(showSnackbar).toHaveBeenLastCalledWith(expect.objectContaining({ actionButtonLabel: 'Regrade answers' }));
   });
 
   it('asks before changing what an answered concept creation exercise requires', async () => {
@@ -269,6 +315,68 @@ describe('ExerciseEditor', () => {
     const [, props, onClose] = vi.mocked(showModal).mock.lastCall;
     onClose();
     expect(props).toMatchObject({ title: 'Change the correct answer?' });
+  });
+
+  it('saves new instructions of an answered concept creation exercise without asking about the answer', async () => {
+    const user = userEvent.setup();
+    vi.mocked(saveExercise).mockResolvedValue({ data: { uuid: 'e1' } } as never);
+    vi.mocked(useParams).mockReturnValue({ courseUuid: 'c1', exerciseUuid: 'e1' });
+    vi.mocked(useEditableExercise).mockReturnValue({
+      exercise: {
+        uuid: 'e1',
+        names: { en: 'Weight concept' },
+        exerciseType: 'CONCEPT_CREATION',
+        content: { requirements: { name: { primary: { en: 'Weight' } } } },
+        // The server gives an exercise without an answer key a null one.
+        validation: null,
+        answered: true,
+      },
+      mutate: vi.fn(),
+    } as never);
+    vi.mocked(useEditableCourse).mockReturnValue({ course: { modules: [] }, mutate: vi.fn() } as never);
+    render(
+      <MemoryRouter>
+        <ExerciseEditor />
+      </MemoryRouter>,
+    );
+
+    await user.type(screen.getByRole('textbox', { name: 'Instructions' }), 'Create it');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(saveExercise).toHaveBeenCalled();
+  });
+
+  it('does not ask about the answer when a requirement was removed and entered again', async () => {
+    const user = userEvent.setup();
+    vi.mocked(saveExercise).mockResolvedValue({ data: { uuid: 'e1', version: 1, answered: true } } as never);
+    vi.mocked(useParams).mockReturnValue({ courseUuid: 'c1', exerciseUuid: 'e1' });
+    vi.mocked(useEditableExercise).mockReturnValue({
+      exercise: {
+        uuid: 'e1',
+        version: 0,
+        names: { en: 'Weight concept' },
+        exerciseType: 'CONCEPT_CREATION',
+        content: { requirements: { class: 'Test', name: { primary: { en: 'Weight' } } } },
+        validation: null,
+        answered: true,
+      },
+      mutate: vi.fn(),
+    } as never);
+    vi.mocked(useEditableCourse).mockReturnValue({ course: { modules: [] }, mutate: vi.fn() } as never);
+    render(
+      <MemoryRouter>
+        <ExerciseEditor />
+      </MemoryRouter>,
+    );
+
+    await user.clear(screen.getByLabelText('Class'));
+    await user.type(screen.getByLabelText('Class'), 'Test');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(saveExercise).toHaveBeenCalled();
+    expect(showSnackbar).toHaveBeenLastCalledWith(
+      expect.not.objectContaining({ actionButtonLabel: 'Regrade answers' }),
+    );
   });
 
   it('asks before saving an answered fill-in-blank exercise whose removed blank drops an answer', async () => {
@@ -383,9 +491,38 @@ describe('ExerciseEditor', () => {
     expect(regrade).toHaveAccessibleDescription('Save your changes to regrade the answers against them.');
   });
 
+  it('offers to regrade answers that students gave while the editor was open', async () => {
+    const user = userEvent.setup();
+    vi.mocked(saveExercise).mockResolvedValue({ data: { uuid: 'e1', version: 1, answered: true } } as never);
+    vi.mocked(useParams).mockReturnValue({ courseUuid: 'c1', exerciseUuid: 'e1' });
+    vi.mocked(useEditableExercise).mockReturnValue({
+      exercise: {
+        uuid: 'e1',
+        version: 0,
+        names: { en: 'Statement' },
+        exerciseType: 'TRUE_FALSE',
+        content: { statement: { en: 'A concept has a name' } },
+        validation: { correctAnswer: true },
+        answered: false,
+      },
+      mutate: vi.fn(),
+    } as never);
+    vi.mocked(useEditableCourse).mockReturnValue({ course: { modules: [] }, mutate: vi.fn() } as never);
+    render(
+      <MemoryRouter>
+        <ExerciseEditor />
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByRole('radio', { name: 'False' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(showSnackbar).toHaveBeenLastCalledWith(expect.objectContaining({ actionButtonLabel: 'Regrade answers' }));
+  });
+
   it('offers to regrade the answers from the snackbar of a save that changed the correct answer', async () => {
     const user = userEvent.setup();
-    vi.mocked(saveExercise).mockResolvedValue({ data: { uuid: 'e1' } } as never);
+    vi.mocked(saveExercise).mockResolvedValue({ data: { uuid: 'e1', answered: true } } as never);
     vi.mocked(regradeExercise).mockResolvedValue({ data: { regraded: 3, changed: 1 } } as never);
     vi.mocked(useParams).mockReturnValue({ courseUuid: 'c1', exerciseUuid: 'e1' });
     vi.mocked(useEditableExercise).mockReturnValue({

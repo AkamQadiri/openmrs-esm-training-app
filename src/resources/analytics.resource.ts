@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { useSWRConfig } from 'swr';
-import { openmrsFetch, restBaseUrl, useOpenmrsPagination, useOpenmrsSWR } from '@openmrs/esm-framework';
+import { restBaseUrl, useOpenmrsPagination, useOpenmrsSWR } from '@openmrs/esm-framework';
 import {
   type AssignedEnrollment,
   type CourseAnalytics,
@@ -20,23 +20,21 @@ export function useCourseAnalytics(courseUuid: string) {
 
 const courseStudentRepresentation =
   'custom:(uuid,user:(uuid,display,person:(display)),progressPercentage,dateEnrolled,dateLastAccessed,dateCompleted,' +
-  'assigned,dateDue,overdue,score,passed)';
+  'assigned,dateDue,overdue,score,passed,completedLate,dateExpires,revoked)';
 
 /**
- * Returns a function that reloads a course's analytics and students, and the report of assigned training, which other
- * tabs of the analytics page may be showing. It goes through the framework's SWR cache rather than SWR's default one, and the students' paged keys are full URLs.
+ * Returns a function that reloads the analytics and the lists of enrollments, which every tab of the analytics page
+ * shows some of. It goes through the framework's SWR cache rather than SWR's default one, and the paged keys are full
+ * URLs.
  */
-export function useRevalidateCourseAnalytics() {
+export function useRevalidateAnalytics() {
   const { mutate } = useSWRConfig();
   return useCallback(
-    (courseUuid: string) =>
+    () =>
       mutate(
         (key) =>
           typeof key === 'string' &&
-          (key.endsWith(`${restBaseUrl}/training/analytics/course/${courseUuid}`) ||
-            key.includes(`${restBaseUrl}/training/analytics/assigned?`) ||
-            (key.includes(`${restBaseUrl}/training/enrollment?`) &&
-              (key.includes(`course=${courseUuid}`) || key.includes('assigned=true')))),
+          (key.includes(`${restBaseUrl}/training/analytics/`) || key.includes(`${restBaseUrl}/training/enrollment?`)),
       ),
     [mutate],
   );
@@ -72,6 +70,10 @@ export interface AssignedEnrollmentFilter {
   courseUuid?: string;
   /** Keeps the students who have the role. */
   roleUuid?: string;
+  /** Keeps the students whose default location is the location or one below it. */
+  locationUuid?: string;
+  /** Keeps the courses completed after their due date. */
+  completedLate?: boolean;
   status?: EnrollmentStatus;
   /** Keeps the students who have each of its words in their username or name. */
   query?: string;
@@ -82,25 +84,26 @@ export interface AssignedEnrollmentFilter {
 }
 
 const assignedEnrollmentRepresentation =
-  'custom:(uuid,user:(uuid,display,person:(display)),course:(uuid,display),progressPercentage,dateEnrolled,' +
-  'dateLastAccessed,lastAccessedModule:(uuid),dateCompleted,assigned,dateDue,overdue,score,passed)';
+  'custom:(uuid,user:(uuid,display,person:(display)),course:(uuid,display,revision),progressPercentage,' +
+  'dateEnrolled,dateLastAccessed,lastAccessedModule:(uuid),dateCompleted,assigned,dateAssigned,' +
+  'assignedBy:(uuid,display,person:(display)),dateDue,overdue,score,passed,completedLate,dateExpires,revoked)';
 
-function assignedEnrollmentParams({
-  courseUuid,
-  roleUuid,
-  status,
-  query,
-  completedFrom,
-  completedTo,
-}: AssignedEnrollmentFilter) {
+function assignedEnrollmentParams(filter: AssignedEnrollmentFilter) {
   const params = new URLSearchParams();
-  Object.entries({ course: courseUuid, role: roleUuid, status, q: query?.trim(), completedFrom, completedTo }).forEach(
-    ([name, value]) => {
-      if (value) {
-        params.append(name, value);
-      }
-    },
-  );
+  Object.entries({
+    course: filter.courseUuid,
+    role: filter.roleUuid,
+    location: filter.locationUuid,
+    status: filter.status,
+    completedLate: filter.completedLate && 'true',
+    q: filter.query?.trim(),
+    completedFrom: filter.completedFrom,
+    completedTo: filter.completedTo,
+  }).forEach(([name, value]) => {
+    if (value) {
+      params.append(name, value);
+    }
+  });
   return params;
 }
 
@@ -126,10 +129,13 @@ export function fetchAllAssignedEnrollments(filter: AssignedEnrollmentFilter): P
   return fetchAllEnrollments<AssignedEnrollment>(assignedEnrollmentSearch(filter));
 }
 
-/** Counts the assigned enrollments that the filter keeps in each status, whatever status it names. */
+/**
+ * Counts the assigned enrollments that the filter keeps in each status, whatever status it names, and those completed
+ * late.
+ */
 export function useAssignedEnrollmentCounts(filter: AssignedEnrollmentFilter) {
-  const params = assignedEnrollmentParams({ ...filter, status: undefined });
-  const { data, ...rest } = useOpenmrsSWR<Record<EnrollmentStatus, number>>(
+  const params = assignedEnrollmentParams({ ...filter, status: undefined, completedLate: undefined });
+  const { data, ...rest } = useOpenmrsSWR<Record<EnrollmentStatus | 'completedLate', number>>(
     `${restBaseUrl}/training/analytics/assigned?${params}`,
     { swrConfig: { keepPreviousData: true } },
   );
@@ -154,17 +160,6 @@ export function useStudentSearch(query: string) {
     ? [...new Map(data.data.results.map((enrollment) => [enrollment.user.uuid, enrollment.user])).values()]
     : [];
   return { students, ...rest };
-}
-
-/** Fetches how many students are enrolled in the course, without their enrollments. */
-export function useCourseEnrollmentCount(courseUuid: string | null) {
-  const url = courseUuid
-    ? `${restBaseUrl}/training/enrollment?course=${courseUuid}&v=custom:(uuid)&limit=1&totalCount=true`
-    : null;
-
-  const { data, ...rest } = useOpenmrsSWR<{ totalCount: number }>(url);
-
-  return { count: data?.data.totalCount, ...rest };
 }
 
 export function useUserAnalytics(userUuid: string) {

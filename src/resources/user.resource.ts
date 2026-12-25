@@ -1,5 +1,5 @@
 import { openmrsFetch, restBaseUrl, useOpenmrsFetchAll, useOpenmrsSWR } from '@openmrs/esm-framework';
-import { type StudentRecord, type UserWithPerson } from '../types';
+import { type NamedResource, type StudentRecord, type UserWithPerson } from '../types';
 
 /**
  * Creates a student through the training module, which gives the user only the student role and flags it to change the
@@ -63,6 +63,12 @@ export function useUserSearch(query: string) {
  * role resource needs the privilege to manage roles.
  */
 export function useRoles() {
-  const { data, ...rest } = useOpenmrsFetchAll<{ uuid: string; display: string }>(`${restBaseUrl}/training/role`);
+  const { data, ...rest } = useOpenmrsFetchAll<NamedResource>(`${restBaseUrl}/training/role`);
   return { roles: data ?? [], ...rest };
+}
+
+/** Every location, by which a course can be assigned to the users who have it as their default. */
+export function useAllLocations() {
+  const { data, ...rest } = useOpenmrsFetchAll<NamedResource>(`${restBaseUrl}/location?v=custom:(uuid,display)`);
+  return { locations: data ?? [], ...rest };
 }

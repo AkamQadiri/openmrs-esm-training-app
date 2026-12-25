@@ -13,15 +13,17 @@ import {
   SelectItem,
   Stack,
 } from '@carbon/react';
-import { getCoreTranslation, OpenmrsDatePicker, showSnackbar, useDebounce } from '@openmrs/esm-framework';
-import { InlineLoading, InlineNotification } from '../../components';
+import { getCoreTranslation, showSnackbar, useDebounce } from '@openmrs/esm-framework';
+import { DueDatePicker, InlineLoading, InlineNotification, ResourceComboBox } from '../../components';
 import { STUDENT_ROLE_UUID } from '../../constants/roles';
 import { assignCourse } from '../../resources/enrollment.resource';
-import { useRoles, useUserSearch } from '../../resources/user.resource';
-import { type UserWithPerson } from '../../types';
-import { getErrorMessage, isolate, toDateString } from '../../utils/helpers';
+import { useAllLocations, useRoles, useUserSearch } from '../../resources/user.resource';
+import { type NamedResource, type UserWithPerson } from '../../types';
+import { getErrorMessage, getNameWithUsername, isolate, isPastDay, toDateString } from '../../utils/helpers';
 import { useModalHeaderRef } from '../../utils/modal';
 import styles from './assign-course.scss';
+
+type Target = 'users' | 'role' | 'location';
 
 interface AssignCourseModalProps {
   courseUuid: string;
@@ -31,15 +33,16 @@ interface AssignCourseModalProps {
 }
 
 /**
- * Assigns a course to chosen users, or once to everyone who has a role now, with an optional due date. Users who get
- * the role later are not assigned. The server refuses users who may not take courses.
+ * Assigns a course to chosen users, or once to everyone who has a role or a default location now, with an optional due
+ * date. Users who get the role or location later are not assigned. The server refuses users who may not take courses.
  */
 const AssignCourseModal: React.FC<AssignCourseModalProps> = ({ courseUuid, courseName, close }) => {
   const { t } = useTranslation();
   const headerRef = useModalHeaderRef();
-  const [target, setTarget] = useState<'users' | 'role'>('users');
+  const [target, setTarget] = useState<Target>('users');
   const [users, setUsers] = useState<Array<UserWithPerson>>([]);
   const [roleUuid, setRoleUuid] = useState(STUDENT_ROLE_UUID);
+  const [location, setLocation] = useState<NamedResource | null>(null);
   const [dateDue, setDateDue] = useState<Date | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,11 +50,12 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({ courseUuid, cours
   // course assigned, keeps the modal open to say so, until the choices change. It holds how many already had it.
   const [assignedNobody, setAssignedNobody] = useState<{ alreadyAssigned: number } | null>(null);
   const rolesResult = useRoles();
-  // The server refuses a day before today, which the picker lets the user type.
-  const isDueDatePast = dateDue != null && toDateString(dateDue) < toDateString(new Date());
-  // Only a role the list shows, not the default when the list could not be loaded.
-  const canAssign =
-    !isDueDatePast && (target === 'role' ? rolesResult.roles.some((role) => role.uuid === roleUuid) : users.length > 0);
+  const hasTarget = {
+    users: users.length > 0,
+    // Only a role the list shows, not the default when the list could not be loaded.
+    role: rolesResult.roles.some((role) => role.uuid === roleUuid),
+    location: location != null,
+  }[target];
 
   const handleAssign = async () => {
     setIsSaving(true);
@@ -60,7 +64,11 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({ courseUuid, cours
     try {
       const { data } = await assignCourse(
         courseUuid,
-        target === 'role' ? { role: roleUuid } : { users: users.map((user) => user.uuid) },
+        target === 'users'
+          ? { users: users.map((user) => user.uuid) }
+          : target === 'role'
+            ? { role: roleUuid }
+            : { location: location.uuid },
         dateDue && toDateString(dateDue),
       );
       if (data.assigned === 0) {
@@ -141,7 +149,9 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({ courseUuid, cours
                         defaultValue_one: 'The student already has this course assigned and keeps their due date.',
                       },
                     )
-                  : t('nobodyWithRoleCanTakeCourses', 'No user with this role can take courses.')
+                  : target === 'location'
+                    ? t('nobodyAtLocationCanTakeCourses', 'No user with this default location can take courses.')
+                    : t('nobodyWithRoleCanTakeCourses', 'No user with this role can take courses.')
               }
             />
           )}
@@ -149,15 +159,20 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({ courseUuid, cours
             legendText={t('assignTo', 'Assign to')}
             name="assign-target"
             valueSelected={target}
-            onChange={(value: 'users' | 'role') => {
+            onChange={(value: Target) => {
               setTarget(value);
               setAssignedNobody(null);
             }}
           >
             <RadioButton id="assign-users" labelText={t('chosenUsers', 'Chosen users')} value="users" autoFocus />
             <RadioButton id="assign-role" labelText={t('everyoneWithRole', 'Everyone with a role')} value="role" />
+            <RadioButton
+              id="assign-location"
+              labelText={t('everyoneAtLocation', 'Everyone at a location')}
+              value="location"
+            />
           </RadioButtonGroup>
-          {target === 'users' ? (
+          {target === 'users' && (
             <UserPicker
               users={users}
               onChange={(chosen) => {
@@ -165,7 +180,8 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({ courseUuid, cours
                 setAssignedNobody(null);
               }}
             />
-          ) : (
+          )}
+          {target === 'role' && (
             <RolePicker
               rolesResult={rolesResult}
               roleUuid={roleUuid}
@@ -175,15 +191,19 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({ courseUuid, cours
               }}
             />
           )}
-          <OpenmrsDatePicker
-            id="assign-date-due"
-            labelText={t('dueDateOptional', 'Due date (optional)')}
-            minDate={new Date()}
-            invalid={isDueDatePast}
-            invalidText={t('dueDatePassed', 'The due date has already passed')}
+          {target === 'location' && (
+            <LocationPicker
+              location={location}
+              onChange={(chosen) => {
+                setLocation(chosen);
+                setAssignedNobody(null);
+              }}
+            />
+          )}
+          <DueDatePicker
             value={dateDue}
             onChange={(date) => {
-              setDateDue(date ?? null);
+              setDateDue(date);
               setAssignedNobody(null);
             }}
           />
@@ -193,7 +213,7 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({ courseUuid, cours
         <Button kind="secondary" onClick={close}>
           {t('cancel', 'Cancel')}
         </Button>
-        <Button kind="primary" onClick={handleAssign} disabled={!canAssign || isSaving}>
+        <Button kind="primary" onClick={handleAssign} disabled={!hasTarget || isPastDay(dateDue) || isSaving}>
           {isSaving ? <InlineLoading description={t('assigning', 'Assigning...')} /> : t('assign', 'Assign')}
         </Button>
       </ModalFooter>
@@ -206,15 +226,6 @@ const UserPicker: React.FC<{ users: Array<UserWithPerson>; onChange: (users: Arr
   onChange,
 }) => {
   const { t } = useTranslation();
-  // Names a user with the username too, as students can share a name.
-  const userLabel = (user: UserWithPerson) =>
-    user.person
-      ? t('nameWithUsername', '{{name}} ({{username}})', {
-          name: isolate(user.person.display),
-          username: isolate(user.display),
-          interpolation: { escapeValue: false },
-        })
-      : user.display;
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebounce(query);
   const { users: found, isLoading, error: searchError } = useUserSearch(debouncedQuery);
@@ -255,7 +266,7 @@ const UserPicker: React.FC<{ users: Array<UserWithPerson>; onChange: (users: Arr
                   setQuery('');
                 }}
               >
-                {userLabel(user)}
+                {getNameWithUsername(t, user)}
               </Button>
             </li>
           ))}
@@ -266,14 +277,14 @@ const UserPicker: React.FC<{ users: Array<UserWithPerson>; onChange: (users: Arr
           {users.map((user) => {
             // Names the button by the user it removes, as every tag has one.
             const removeLabel = t('removeItem', 'Remove {{item}}', {
-              item: isolate(userLabel(user)),
+              item: isolate(getNameWithUsername(t, user)),
               interpolation: { escapeValue: false },
             });
             return (
               <DismissibleTag
                 key={user.uuid}
                 type="blue"
-                text={userLabel(user)}
+                text={getNameWithUsername(t, user)}
                 title={removeLabel}
                 dismissTooltipLabel={removeLabel}
                 onClose={() => onChange(users.filter((chosen) => chosen.uuid !== user.uuid))}
@@ -321,6 +332,31 @@ const RolePicker: React.FC<RolePickerProps> = ({ rolesResult: { roles, isLoading
         <SelectItem key={role.uuid} value={role.uuid} text={role.display} />
       ))}
     </Select>
+  );
+};
+
+interface LocationPickerProps {
+  location: NamedResource | null;
+  onChange: (location: NamedResource | null) => void;
+}
+
+const LocationPicker: React.FC<LocationPickerProps> = ({ location, onChange }) => {
+  const { t } = useTranslation();
+  const { locations, error } = useAllLocations();
+
+  return (
+    <ResourceComboBox
+      id="assign-location-select"
+      titleText={t('location', 'Location')}
+      helperText={t(
+        'locationAssignmentHelp',
+        'Assigns the users whose default location is this one or one inside it. Users who get the location later are not assigned.',
+      )}
+      items={locations}
+      error={error}
+      value={location}
+      onChange={onChange}
+    />
   );
 };
 

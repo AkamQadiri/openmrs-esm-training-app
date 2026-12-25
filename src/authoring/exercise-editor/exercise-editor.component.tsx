@@ -11,14 +11,7 @@ import ExercisePreview from '../../courses/course-content/exercises/exercise-pre
 import { type BaseExerciseContent, type Exercise, type ExerciseType, type FillInBlankContent } from '../../types';
 import { confirmSaveOverNewerChanges, showConfirmModal } from '../../utils/confirm';
 import { useExerciseTypeLabels } from '../../utils/exercise-types';
-import {
-  formatList,
-  formatLongDate,
-  getErrorMessage,
-  getLocalizedText,
-  isConflict,
-  isolate,
-} from '../../utils/helpers';
+import { formatLongDate, getErrorMessage, getLocalizedText, isConflict, isolate } from '../../utils/helpers';
 import { useUnsavedChangesPrompt } from '../../utils/unsaved-changes';
 import {
   addModule,

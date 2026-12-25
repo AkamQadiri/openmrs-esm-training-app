@@ -101,7 +101,7 @@ const ExportStudentsButton: React.FC<{ courseUuid: string; courseName: string }>
             toCSVDate(student.dateCompleted),
             student.score ?? '',
             formatPassed(t, student.passed) ?? '',
-            student.assigned ? t('yes', 'Yes') : t('no', 'No'),
+            formatYesNo(t, student.assigned),
             toCSVDate(student.dateDue),
             formatYesNo(t, student.completedLate),
             toCSVDate(student.dateExpires),

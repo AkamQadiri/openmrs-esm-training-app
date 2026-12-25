@@ -6,7 +6,15 @@ import { CourseProgress, SectionCard } from '../components';
 import { useCourseStructure } from '../resources/course.resource';
 import { useEnrollment } from '../resources/enrollment.resource';
 import { type CourseDetail } from '../types';
-import { compareDueDates, formatPercentage, getModuleUrl, getResumeModule, isolate } from '../utils/helpers';
+import {
+  compareDueDates,
+  formatOptionalDate,
+  formatPercentage,
+  getModuleUrl,
+  getResumeModule,
+  isolate,
+  toDateString,
+} from '../utils/helpers';
 import styles from './continue-learning.scss';
 
 /**
@@ -83,17 +91,33 @@ const ContinueLearning: React.FC<ContinueLearningProps> = ({ courseUuids }) => {
       <SectionCard title={title} padded>
         <article className={styles.course}>
           <h3 dir="auto">{courseStructure.name}</h3>
-          <p>
-            {t('belowPassMark', 'Your score is below the pass mark of {{passMark}}', {
-              passMark: formatPercentage(enrollment.passMark),
-            })}
-          </p>
-          <p>
-            {t(
-              'belowPassMarkHelp',
-              'You get a certificate once you pass. Ask your supervisor to reset the course so that you can take it again.',
-            )}
-          </p>
+          {isNotPassed ? (
+            <>
+              <p>
+                {t('belowPassMark', 'Your score is below the pass mark of {{passMark}}', {
+                  passMark: formatPercentage(enrollment.passMark),
+                })}
+              </p>
+              <p>
+                {t(
+                  'belowPassMarkHelp',
+                  'You get a certificate once you pass. Ask your supervisor to reset the course so that you can take it again. The exercises ask the same questions.',
+                )}
+              </p>
+            </>
+          ) : (
+            <p>
+              {enrollment.revoked
+                ? t('retakeAfterRevoked', 'Your certificate was revoked. Take the course again to get a new one.')
+                : enrollment.dateExpires < toDateString(new Date())
+                  ? t('retakeAfterExpiry', 'Your certificate has expired. Take the course again to get a new one.')
+                  : t(
+                      'retakeBeforeExpiry',
+                      'Your certificate is valid until {{date}}. Take the course again to get a new one.',
+                      { date: formatOptionalDate(enrollment.dateExpires), interpolation: { escapeValue: false } },
+                    )}
+            </p>
+          )}
           <CourseProgress enrollment={enrollment} className={styles.progress} />
           <Button
             className={styles.continueButton}

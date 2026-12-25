@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { openmrsFetch } from '@openmrs/esm-framework';
-import { downloadFile } from './download';
+import { downloadFile, toFileName } from './download';
 
 describe('downloadFile', () => {
   it('saves the file under the name the server gives', async () => {
@@ -17,5 +17,12 @@ describe('downloadFile', () => {
 
     expect(createObjectURL).toHaveBeenCalledWith(file);
     expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('Santé.zip');
+  });
+});
+
+describe('toFileName', () => {
+  it('keeps the vowel signs of scripts that write them as marks', () => {
+    expect(toFileName('សិស្ស ការចុះឈ្មោះអ្នកជំងឺ', 'csv')).toBe('សិស្ស-ការចុះឈ្មោះអ្នកជំងឺ.csv');
+    expect(toFileName('Học viên Ghi nhận dấu hiệu sinh tồn', 'csv')).toBe('học-viên-ghi-nhận-dấu-hiệu-sinh-tồn.csv');
   });
 });

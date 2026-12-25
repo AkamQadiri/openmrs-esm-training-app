@@ -15,6 +15,14 @@
 .warning {
   margin-block-start: layout.$spacing-03;
 }
+
+.assignmentActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: layout.$spacing-03;
+  margin-block-end: layout.$spacing-03;
+}
+
 .problems {
   @include type.type-style('label-01');
   // On a line of its own below the attempts.

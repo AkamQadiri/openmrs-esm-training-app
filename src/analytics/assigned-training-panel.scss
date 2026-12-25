@@ -22,8 +22,14 @@
   color: $text-02;
 }
 
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+}
+
 .student,
-.course {
+.course,
+.assigned {
   @include mixins.text-with-tags;
   padding-block: layout.$spacing-03;
 }

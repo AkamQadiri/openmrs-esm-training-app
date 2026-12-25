@@ -98,7 +98,9 @@ export interface CourseStudent {
 export type EnrollmentStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED' | 'NOT_PASSED' | 'OVERDUE';
 
 export interface AssignedEnrollment extends CourseStudent {
-  course: { uuid: string; display: string };
+  course: { uuid: string; display: string; revision: number };
+  dateAssigned: string;
+  assignedBy: UserWithPerson;
   /** The module the student opened last, which no student who has not started has. */
   lastAccessedModule?: { uuid: string } | null;
 }

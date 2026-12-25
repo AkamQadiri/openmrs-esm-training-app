@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodeCSV, getCSVDelimiter, toCSV, toCSVFileName } from './csv';
+import { decodeCSV, getCSVDelimiter, toCSV } from './csv';
 
 describe('decodeCSV', () => {
   it('decodes UTF-8, composing accented letters that some tools save as a letter and a separate mark', () => {
@@ -40,12 +40,5 @@ describe('getCSVDelimiter', () => {
 
   it('quotes values with the delimiter in them', () => {
     expect(toCSV([['Rahman; Nadia', 'x']], ';')).toBe('"Rahman; Nadia";x\n');
-  });
-});
-
-describe('toCSVFileName', () => {
-  it('keeps the vowel signs of scripts that write them as marks', () => {
-    expect(toCSVFileName('សិស្ស ការចុះឈ្មោះអ្នកជំងឺ')).toBe('សិស្ស-ការចុះឈ្មោះអ្នកជំងឺ.csv');
-    expect(toCSVFileName('Học viên Ghi nhận dấu hiệu sinh tồn')).toBe('học-viên-ghi-nhận-dấu-hiệu-sinh-tồn.csv');
   });
 });

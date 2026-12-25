@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ComboBox, DataTableSkeleton, Layer, Search, Select, SelectItem, Tag } from '@carbon/react';
-import { DownloadIcon, OpenmrsDatePicker, showSnackbar, useDebounce } from '@openmrs/esm-framework';
+import { Button, DataTableSkeleton, Layer, Search, Select, SelectItem, Tag } from '@carbon/react';
+import { DownloadIcon, OpenmrsDatePicker, PenIcon, showSnackbar, useDebounce } from '@openmrs/esm-framework';
 import {
+  CompletionTags,
   CourseProgress,
   DataTableWrapper,
   InlineNotification,
   pageSizes,
+  ResourceComboBox,
   ResultCount,
   SectionCard,
   StatisticsGrid,
@@ -19,21 +21,27 @@ import {
   fetchAllAssignedEnrollments,
   useAssignedEnrollmentCounts,
   useAssignedEnrollments,
+  useRevalidateAnalytics,
 } from '../resources/analytics.resource';
 import { useAllCourses } from '../resources/course.resource';
-import { useRoles } from '../resources/user.resource';
-import { type Course, type EnrollmentStatus, type UserWithPerson } from '../types';
-import { downloadCSV, toCSVDate, toCSVFileName } from '../utils/csv';
+import { useAllLocations, useRoles } from '../resources/user.resource';
+import { type Course, type EnrollmentStatus, type NamedResource, type UserWithPerson } from '../types';
+import { downloadCSV, toCSVDate } from '../utils/csv';
 import {
   formatOptionalDate,
   formatPassed,
   formatPercentage,
   formatScore,
+  formatYesNo,
   getEnrollmentStatus,
   getErrorMessage,
+  getPersonName,
+  isOpen,
   toDateString,
-  translateListBox,
 } from '../utils/helpers';
+import { openModal } from '../utils/modal';
+import { useTrainingAccess } from '../utils/training-access';
+import CourseComboBox from './course-combo-box.component';
 import StudentLink from './student-link.component';
 import panelStyles from './analytics-panel.scss';
 import styles from './assigned-training-panel.scss';
@@ -64,8 +72,8 @@ interface AssignedTrainingPanelProps {
 }
 
 /**
- * The courses assigned to students across every course, retired ones too, filtered by course, role and status, so
- * that the students who are behind on required training can be found and the list exported.
+ * The courses assigned to students across every course, retired ones too, filtered by course, role, location and status,
+ * so that the students who are behind on required training can be found and the list exported.
  */
 const AssignedTrainingPanel: React.FC<AssignedTrainingPanelProps> = ({ onSelectStudent }) => {
   const { t } = useTranslation();
@@ -73,8 +81,10 @@ const AssignedTrainingPanel: React.FC<AssignedTrainingPanelProps> = ({ onSelectS
   const { courses, error: coursesError } = useAllCourses();
   const { roles, error: rolesError } = useRoles();
   const [course, setCourse] = useState<Course | null>(null);
-  const [role, setRole] = useState<{ uuid: string; display: string } | null>(null);
-  const [status, setStatus] = useState<EnrollmentStatus | ''>('');
+  const [role, setRole] = useState<NamedResource | null>(null);
+  const { locations, error: locationsError } = useAllLocations();
+  const [location, setLocation] = useState<NamedResource | null>(null);
+  const [status, setStatus] = useState<EnrollmentStatus | 'COMPLETED_LATE' | ''>('');
   const [completedFrom, setCompletedFrom] = useState<Date | null>(null);
   const [completedTo, setCompletedTo] = useState<Date | null>(null);
   const [query, setQuery] = useState('');
@@ -84,7 +94,8 @@ const AssignedTrainingPanel: React.FC<AssignedTrainingPanelProps> = ({ onSelectS
   const filter: AssignedEnrollmentFilter = {
     courseUuid: course?.uuid,
     roleUuid: role?.uuid,
-    status: status || undefined,
+    locationUuid: location?.uuid,
+    ...(status === 'COMPLETED_LATE' ? { completedLate: true } : { status: status || undefined }),
     query: debouncedQuery,
     completedFrom: completedFrom ? toDateString(completedFrom) : undefined,
     completedTo: completedTo ? toDateString(completedTo) : undefined,
@@ -95,47 +106,45 @@ const AssignedTrainingPanel: React.FC<AssignedTrainingPanelProps> = ({ onSelectS
     <div className={panelStyles.panel}>
       {/* The layer gives the fields the white background they need on the gray page. */}
       <Layer className={styles.filters}>
-        <ComboBox<Course>
-          translateWithId={translateListBox(t)}
+        <CourseComboBox
           id="assigned-course"
           titleText={t('course', 'Course')}
           placeholder={t('allCourses', 'All courses')}
-          // Retired courses come last; their students can still finish them.
-          items={[...courses.filter((item) => !item.retired), ...courses.filter((item) => item.retired)]}
-          invalid={Boolean(coursesError)}
-          invalidText={coursesError && getErrorMessage(t, coursesError)}
-          selectedItem={course}
-          itemToString={(item) => item?.name ?? ''}
-          itemToElement={(item) => (
-            <span className={panelStyles.courseOption}>
-              <span dir="auto">{item.name}</span>
-              {item.retired && <span className={panelStyles.courseStatus}>{t('retired', 'Retired')}</span>}
-            </span>
-          )}
-          onChange={({ selectedItem }) => setCourse(selectedItem ?? null)}
+          // Retired courses and earlier revisions come last; their students can still finish them.
+          courses={[...courses.filter(isOpen), ...courses.filter((item) => !isOpen(item))]}
+          error={coursesError}
+          value={course}
+          onChange={setCourse}
         />
-        <ComboBox<{ uuid: string; display: string }>
-          translateWithId={translateListBox(t)}
+        <ResourceComboBox
           id="assigned-role"
           titleText={t('role', 'Role')}
           placeholder={t('allRoles', 'All roles')}
           items={roles}
-          invalid={Boolean(rolesError)}
-          invalidText={rolesError && getErrorMessage(t, rolesError)}
-          selectedItem={role}
-          itemToString={(item) => item?.display ?? ''}
-          onChange={({ selectedItem }) => setRole(selectedItem ?? null)}
+          error={rolesError}
+          value={role}
+          onChange={setRole}
+        />
+        <ResourceComboBox
+          id="assigned-location"
+          titleText={t('location', 'Location')}
+          placeholder={t('allLocations', 'All locations')}
+          items={locations}
+          error={locationsError}
+          value={location}
+          onChange={setLocation}
         />
         <Select
           id="assigned-status"
           labelText={t('status', 'Status')}
           value={status}
-          onChange={(event) => setStatus(event.target.value as EnrollmentStatus | '')}
+          onChange={(event) => setStatus(event.target.value as typeof status)}
         >
           <SelectItem value="" text={t('allStatuses', 'All statuses')} />
           {statuses.map((item) => (
             <SelectItem key={item} value={item} text={statusLabels[item]} />
           ))}
+          <SelectItem value="COMPLETED_LATE" text={t('completedLate', 'Completed late')} />
         </Select>
         <OpenmrsDatePicker
           id="assigned-completed-from"
@@ -154,7 +163,15 @@ const AssignedTrainingPanel: React.FC<AssignedTrainingPanelProps> = ({ onSelectS
         />
       </Layer>
       <AssignedTrainingSummary filter={filter} />
-      <SectionCard title={title} headerAction={<ExportButton filter={filter} />}>
+      <SectionCard
+        title={title}
+        headerAction={
+          <div className={styles.headerActions}>
+            <ChangeDueDatesButton filter={filter} />
+            <ExportButton filter={filter} />
+          </div>
+        }
+      >
         <Search
           closeButtonLabelText={t('clearSearchInput', 'Clear search input')}
           labelText={t('searchStudents', 'Search students')}
@@ -192,12 +209,20 @@ const AssignedTrainingSummary: React.FC<{ filter: AssignedEnrollmentFilter }> = 
   }
   const total = statuses.reduce((sum, status) => sum + counts[status], 0);
   const completed = counts.COMPLETED;
+  const completedLate = counts.completedLate > 0 && (
+    <StatisticTile
+      label={t('completedLateCount', 'Completed late')}
+      value={counts.completedLate}
+      detail={t('completedLateCountedTwice', 'Also counted as completed or not passed')}
+    />
+  );
   // Counts of students, which some languages label differently from a status.
   if (filter.completedFrom || filter.completedTo) {
     return (
       <StatisticsGrid>
         <StatisticTile label={t('completedCount', 'Completed')} value={completed} />
         {counts.NOT_PASSED > 0 && <StatisticTile label={t('notPassedCount', 'Not passed')} value={counts.NOT_PASSED} />}
+        {completedLate}
       </StatisticsGrid>
     );
   }
@@ -216,6 +241,7 @@ const AssignedTrainingSummary: React.FC<{ filter: AssignedEnrollmentFilter }> = 
         }
       />
       {counts.NOT_PASSED > 0 && <StatisticTile label={t('notPassedCount', 'Not passed')} value={counts.NOT_PASSED} />}
+      {completedLate}
       <StatisticTile label={t('inProgressCount', 'In progress')} value={counts.IN_PROGRESS} />
       <StatisticTile label={t('notStartedCount', 'Not started')} value={counts.NOT_STARTED} />
       <StatisticTile
@@ -224,6 +250,58 @@ const AssignedTrainingSummary: React.FC<{ filter: AssignedEnrollmentFilter }> = 
         detail={t('overdueCountedOnce', 'Not counted as in progress or not started')}
       />
     </StatisticsGrid>
+  );
+};
+
+/** Gives the assigned courses that the filters keep and that are not completed yet another due date. */
+const ChangeDueDatesButton: React.FC<{ filter: AssignedEnrollmentFilter }> = ({ filter }) => {
+  const { t } = useTranslation();
+  const { canManageCourses } = useTrainingAccess();
+  const revalidate = useRevalidateAnalytics();
+  const [isLoading, setIsLoading] = useState(false);
+
+  if (!canManageCourses) {
+    return null;
+  }
+
+  const openDueDateModal = async () => {
+    setIsLoading(true);
+    try {
+      const open = (await fetchAllAssignedEnrollments(filter)).filter((enrollment) => !enrollment.dateCompleted);
+      if (open.length === 0) {
+        showSnackbar({
+          kind: 'info',
+          isLowContrast: true,
+          title: t('noOpenAssignments', 'Every assigned course that matches the filters is completed'),
+        });
+        return;
+      }
+      openModal('training-change-due-date-modal', {
+        size: 'sm',
+        enrollmentUuids: open.map((enrollment) => enrollment.uuid),
+        onChange: revalidate,
+      });
+    } catch (error) {
+      showSnackbar({
+        kind: 'error',
+        title: t('errorLoadingAssignedTraining', 'The assigned training could not be loaded'),
+        subtitle: getErrorMessage(t, error),
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <Button
+      kind="ghost"
+      size="sm"
+      renderIcon={(props) => <PenIcon size={16} {...props} />}
+      onClick={openDueDateModal}
+      disabled={isLoading}
+    >
+      {t('changeDueDates', 'Change due dates')}
+    </Button>
   );
 };
 
@@ -237,28 +315,42 @@ const ExportButton: React.FC<{ filter: AssignedEnrollmentFilter }> = ({ filter }
     setIsExporting(true);
     try {
       const enrollments = await fetchAllAssignedEnrollments(filter);
-      downloadCSV(toCSVFileName(t('assignedTrainingFileName', 'Assigned training report')), [
+      downloadCSV(t('assignedTrainingFileName', 'Assigned training report'), [
         [
           t('name', 'Name'),
           t('username', 'Username'),
           t('course', 'Course'),
+          t('revision', 'Revision'),
           t('status', 'Status'),
           t('progressPercent', 'Progress (%)'),
+          t('assignedDate', 'Assigned date'),
+          t('assignedBy', 'Assigned by'),
           t('dueDate', 'Due date'),
+          t('lastAccessed', 'Last accessed'),
           t('completedDate', 'Completed date'),
+          t('completedLate', 'Completed late'),
           t('scorePercent', 'Score (%)'),
           t('passed', 'Passed'),
+          t('certificateValidUntil', 'Certificate valid until'),
+          t('certificateRevoked', 'Certificate revoked'),
         ],
         ...enrollments.map((enrollment) => [
           enrollment.user.person?.display ?? '',
           enrollment.user.display,
           enrollment.course.display,
+          enrollment.course.revision,
           statusLabels[getEnrollmentStatus(enrollment)],
           Math.round(enrollment.progressPercentage),
+          toCSVDate(enrollment.dateAssigned),
+          getPersonName(enrollment.assignedBy),
           toCSVDate(enrollment.dateDue),
+          toCSVDate(enrollment.dateLastAccessed),
           toCSVDate(enrollment.dateCompleted),
+          formatYesNo(t, enrollment.completedLate),
           enrollment.score ?? '',
           formatPassed(t, enrollment.passed) ?? '',
+          toCSVDate(enrollment.dateExpires),
+          formatYesNo(t, enrollment.revoked),
         ]),
       ]);
     } catch (error) {
@@ -330,6 +422,7 @@ const AssignedEnrollmentsTable: React.FC<AssignedEnrollmentsTableProps> = ({
     { key: 'name', header: t('student', 'Student') },
     { key: 'course', header: t('course', 'Course') },
     { key: 'progress', header: t('progress', 'Progress') },
+    { key: 'dateAssigned', header: t('assigned', 'Assigned') },
     { key: 'dateDue', header: t('dueDate', 'Due date') },
     { key: 'dateCompleted', header: t('completedDate', 'Completed date') },
     { key: 'score', header: t('score', 'Score') },
@@ -353,9 +446,16 @@ const AssignedEnrollmentsTable: React.FC<AssignedEnrollmentsTableProps> = ({
           <Tag type={statusTagTypes[status]} size="sm">
             {statusLabels[status]}
           </Tag>
+          <CompletionTags enrollment={enrollment} />
         </span>
       ),
       progress: <CourseProgress enrollment={enrollment} />,
+      dateAssigned: (
+        <span className={styles.assigned}>
+          <span className={styles.date}>{formatOptionalDate(enrollment.dateAssigned)}</span>
+          <span className={styles.username}>{getPersonName(enrollment.assignedBy)}</span>
+        </span>
+      ),
       dateDue: <span className={styles.date}>{formatOptionalDate(enrollment.dateDue)}</span>,
       dateCompleted: <span className={styles.date}>{formatOptionalDate(enrollment.dateCompleted)}</span>,
       score: formatScore(enrollment.score),

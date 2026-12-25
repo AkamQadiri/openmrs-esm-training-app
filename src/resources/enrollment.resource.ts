@@ -124,11 +124,12 @@ export function completeModule(enrollmentUuid: string, courseModuleUuid: string)
 
 /** Takes the assignment and its due date off the enrollment. */
 export function unassignCourse(enrollmentUuid: string) {
-  return openmrsFetch<CourseEnrollment>(`${enrollmentUrl}/${enrollmentUuid}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: { assigned: false },
-  });
+  return updateEnrollment(enrollmentUuid, { assigned: false });
+}
+
+/** Moves the due date of an assigned course that is not completed, such as to "2026-12-31", or removes it. */
+export function changeDueDate(enrollmentUuid: string, dateDue: string | null) {
+  return updateEnrollment(enrollmentUuid, { dateDue });
 }
 
 /** Lets the student start the course over. The enrollment stays. */
@@ -195,10 +196,13 @@ export function useStudentModuleRecords(enrollmentUuid: string) {
   };
 }
 
-/** Assigns the course to the users, or to everyone who has the role now, due by the date if one is given. */
+/**
+ * Assigns the course to the users, to everyone who has the role now, or to everyone whose default location is the
+ * location or one below it now, due by the date if one is given.
+ */
 export function assignCourse(
   courseUuid: string,
-  to: { users: Array<string> } | { role: string },
+  to: { users: Array<string> } | { role: string } | { location: string },
   dateDue: string | null,
 ) {
   return openmrsFetch<{ assigned: number; alreadyAssigned: number; alreadyCompleted: number }>(

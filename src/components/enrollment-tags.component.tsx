@@ -20,8 +20,8 @@ interface EnrollmentTagsProps {
 }
 
 /**
- * Whether a course was assigned to the student and when it is due, whether the enrollment is a test, and whether the
- * student completed the course below its pass mark.
+ * Whether a course was assigned to the student and when it is due, whether the enrollment is a test, whether the student
+ * completed the course late or below its pass mark, and whether they need a new certificate.
  */
 const EnrollmentTags: React.FC<EnrollmentTagsProps> = ({ enrollment }) => {
   const { t } = useTranslation();

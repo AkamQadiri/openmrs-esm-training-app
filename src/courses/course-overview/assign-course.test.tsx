@@ -8,7 +8,11 @@ import { useRoles, useUserSearch } from '../../resources/user.resource';
 import AssignCourseModal from './assign-course.modal';
 
 vi.mock('../../resources/enrollment.resource', () => ({ assignCourse: vi.fn() }));
-vi.mock('../../resources/user.resource', () => ({ useRoles: vi.fn(), useUserSearch: vi.fn() }));
+vi.mock('../../resources/user.resource', () => ({
+  useAllLocations: () => ({ locations: [{ uuid: 'pharmacy', display: 'Pharmacy' }] }),
+  useRoles: vi.fn(),
+  useUserSearch: vi.fn(),
+}));
 
 function mockLookups() {
   vi.mocked(useUserSearch).mockImplementation(
@@ -221,5 +225,21 @@ describe('AssignCourseModal', () => {
     await user.click(screen.getByRole('button', { name: 'Remove {{item}}' }));
 
     expect(screen.queryByText('Nobody was assigned')).not.toBeInTheDocument();
+  });
+
+  it('assigns the course to everyone at a location', async () => {
+    const user = userEvent.setup();
+    mockLookups();
+    const close = vi.fn();
+    render(<AssignCourseModal courseUuid="c1" courseName="Forms" close={close} />);
+
+    await user.click(screen.getByRole('radio', { name: 'Everyone at a location' }));
+    expect(screen.getByRole('button', { name: 'Assign' })).toBeDisabled();
+    await user.click(screen.getByRole('combobox', { name: 'Location' }));
+    await user.click(screen.getByRole('option', { name: 'Pharmacy' }));
+    await user.click(screen.getByRole('button', { name: 'Assign' }));
+
+    await waitFor(() => expect(close).toHaveBeenCalled());
+    expect(assignCourse).toHaveBeenCalledWith('c1', { location: 'pharmacy' }, null);
   });
 });

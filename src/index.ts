@@ -42,6 +42,8 @@ export const assignCourseModal = getAsyncLifecycle(
 
 export const studentCourseModal = getAsyncLifecycle(() => import('./analytics/student-course.modal'), options);
 
+export const changeDueDateModal = getAsyncLifecycle(() => import('./analytics/change-due-date.modal'), options);
+
 export const revokeCertificateModal = getAsyncLifecycle(
   () => import('./certificates/revoke-certificate.modal'),
   options,

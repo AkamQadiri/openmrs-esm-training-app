@@ -25,14 +25,7 @@ const UserAnalyticsPanel: React.FC<UserAnalyticsPanelProps> = ({ user, onSelectS
   useEffect(() => {
     headingRef.current?.focus();
   }, [user]);
-  // With the username, which students can share a name without.
-  const studentName = user?.person
-    ? t('nameWithUsername', '{{name}} ({{username}})', {
-        name: isolate(user.person.display),
-        username: isolate(user.display),
-        interpolation: { escapeValue: false },
-      })
-    : user?.display;
+  const studentName = user && getNameWithUsername(t, user);
 
   let content: React.ReactNode;
   if (!user) {

@@ -53,7 +53,7 @@ const VerifyCertificate: React.FC = () => {
       announcement = t('noCertificateWithCode', 'No certificate with this code');
     } else {
       const names = {
-        student: isolate(completion.user.person?.display ?? completion.user.display),
+        student: isolate(getPersonName(completion.user)),
         course: isolate(completion.course.display),
         interpolation: { escapeValue: false },
       };

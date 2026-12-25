@@ -1,9 +1,9 @@
 import React from 'react';
 import { type TFunction } from 'i18next';
-import { formatDate, navigate, showToast } from '@openmrs/esm-framework';
+import { navigate, showToast } from '@openmrs/esm-framework';
 import { fetchUserEnrollments } from '../resources/enrollment.resource';
 import { type CourseEnrollment } from '../types';
-import { compareDueDates, formatList, isolate, parseDueDate, toDate, toDateString } from '../utils/helpers';
+import { compareDueDates, formatList, formatOptionalDate, isolate, toDate, toDateString } from '../utils/helpers';
 
 const reminderWindowMs = 7 * 24 * 60 * 60 * 1000;
 
@@ -63,7 +63,7 @@ export function describeReminders(t: TFunction, reminders: TrainingReminders): A
     enrollment.dateDue
       ? t('courseDueOn', '{{course}} (due {{date}})', {
           course: courseName(enrollment),
-          date: formatDate(parseDueDate(enrollment.dateDue), { time: false, noToday: true }),
+          date: formatOptionalDate(enrollment.dateDue),
           interpolation: { escapeValue: false },
         })
       : courseName(enrollment);

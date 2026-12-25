@@ -171,6 +171,11 @@ export function parseDueDate(dateDue: string): Date {
   return new Date(year, month - 1, day, 23, 59, 59, 999);
 }
 
+/** Whether the day is before today, which the server refuses as a due date. */
+export function isPastDay(date: Date | null): boolean {
+  return date != null && toDateString(date) < toDateString(new Date());
+}
+
 /** Whether the certificate has expired or does within 30 days, from when its course can be taken again. */
 export function isExpiring(dateExpires: string | null | undefined): boolean {
   const today = new Date();

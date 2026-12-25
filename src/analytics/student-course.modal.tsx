@@ -2,17 +2,18 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, DataTableSkeleton, ModalBody, ModalFooter, ModalHeader, Tag } from '@carbon/react';
 import { ErrorState, getCoreTranslation, showSnackbar } from '@openmrs/esm-framework';
-import { DataTableWrapper, ModuleTypeTag } from '../components';
-import { useRevalidateCourseAnalytics } from '../resources/analytics.resource';
+import { DataTableWrapper, DueDatePicker, ModuleTypeTag } from '../components';
+import { useRevalidateAnalytics } from '../resources/analytics.resource';
 import { useCourseStructure } from '../resources/course.resource';
 import {
+  changeDueDate,
   resetEnrollment,
   resetModule,
   unassignCourse,
   useStudentModuleRecords,
 } from '../resources/enrollment.resource';
 import { type CourseDetail, type CourseModule } from '../types';
-import { getErrorMessage, isolate } from '../utils/helpers';
+import { getErrorMessage, isolate, isOptional, isPastDay, parseDueDate, toDateString } from '../utils/helpers';
 import { useModalHeaderRef } from '../utils/modal';
 import { useTrainingAccess } from '../utils/training-access';
 import styles from './student-course.scss';
@@ -26,12 +27,12 @@ interface StudentCourseModalProps {
   close: () => void;
 }
 
-/** What a reset that waits for the manager's confirmation would reset. */
-type PendingReset = { module: CourseModule; progressUuid: string } | 'course';
+/** What a reset that waits for the manager's confirmation would reset, or the due date, which waits for a new one. */
+type PendingChange = { module: CourseModule; progressUuid: string } | 'course' | 'dateDue';
 
 /**
  * A student's progress and graded attempts in each module of a course. Course managers can reset a module or the
- * course, so that the student does it again, and take an assignment off.
+ * course, so that the student does it again, and change the due date of an assignment or take it off.
  *
  * A reset is confirmed in this dialog, since the framework lays out a dialog opened over another one off center.
  */
@@ -41,10 +42,12 @@ const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, student
   const { canManageCourses } = useTrainingAccess();
   const { courseStructure, isLoading: isLoadingCourse, error: courseError } = useCourseStructure(detail.courseUuid);
   const records = useStudentModuleRecords(detail.enrollmentUuid);
-  const revalidateCourseAnalytics = useRevalidateCourseAnalytics();
+  const revalidateAnalytics = useRevalidateAnalytics();
   // The detail is a copy taken when the modal opened, so the modal keeps track of what it changed itself.
   const [assigned, setAssigned] = useState(detail.assigned);
   const [completed, setCompleted] = useState(detail.dateCompleted != null);
+  const [savedDateDue, setSavedDateDue] = useState(detail.dateDue ? parseDueDate(detail.dateDue) : null);
+  const [dateDue, setDateDue] = useState<Date | null>(null);
   const [isWorking, setIsWorking] = useState(false);
   const names = {
     student: isolate(studentName),
@@ -57,7 +60,7 @@ const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, student
     try {
       await action();
       showSnackbar({ kind: 'success', isLowContrast: true, title: done });
-      await Promise.all([records.mutate(), revalidateCourseAnalytics(detail.courseUuid)]);
+      await Promise.all([records.mutate(), revalidateAnalytics()]);
       onChange();
     } catch (error) {
       showSnackbar({ kind: 'error', title: failed, subtitle: getErrorMessage(t, error) });
@@ -66,42 +69,53 @@ const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, student
     }
   };
 
-  const [pendingReset, setPendingReset] = useState<PendingReset>(null);
-  // The Reset button that a cancelled confirmation goes back to: 'course' or a module uuid. The buttons are not shown
-  // while the confirmation is, so each one takes the focus when it shows again. A button that does not show right away,
+  const [pendingChange, setPendingChange] = useState<PendingChange>(null);
+  // The button that a cancelled change goes back to: 'course', 'dateDue' or a module uuid. The buttons are not shown
+  // while the change waits, so each one takes the focus when it shows again. A button that does not show right away,
   // such as while the records load, does not take it later: refs are set before effects run.
-  const cancelledReset = useRef<string>(null);
+  const cancelledChange = useRef<string>(null);
   useEffect(() => {
-    cancelledReset.current = null;
-  }, [pendingReset]);
+    cancelledChange.current = null;
+  }, [pendingChange]);
   const focusIfCancelled = (key: string) => (button: HTMLButtonElement | null) => {
-    if (button && cancelledReset.current === key) {
-      cancelledReset.current = null;
+    if (button && cancelledChange.current === key) {
+      cancelledChange.current = null;
       button.focus();
     }
   };
 
-  const cancelReset = () => {
-    cancelledReset.current = pendingReset === 'course' ? 'course' : pendingReset.module.uuid;
-    setPendingReset(null);
+  const cancelChange = () => {
+    cancelledChange.current = typeof pendingChange === 'string' ? pendingChange : pendingChange.module.uuid;
+    setPendingChange(null);
   };
 
   const modules = courseStructure?.modules ?? [];
-  // A module counts toward completing the course if it is required, or if none is.
   const opensCourseAgain =
     completed &&
-    pendingReset &&
-    (pendingReset === 'course' || pendingReset.module.required || !modules.some((module) => module.required));
+    pendingChange &&
+    pendingChange !== 'dateDue' &&
+    (pendingChange === 'course' || !isOptional(modules, pendingChange.module));
 
-  const confirmReset = () => {
-    setPendingReset(null);
+  const confirmChange = () => {
+    setPendingChange(null);
+    if (pendingChange === 'dateDue') {
+      run(
+        async () => {
+          await changeDueDate(detail.enrollmentUuid, dateDue && toDateString(dateDue));
+          setSavedDateDue(dateDue);
+        },
+        t('dueDateChanged', 'Due date changed'),
+        t('dueDateNotChanged', 'The due date could not be changed'),
+      );
+      return;
+    }
     const reset = async (action: () => Promise<unknown>) => {
       await action();
       if (opensCourseAgain) {
         setCompleted(false);
       }
     };
-    if (pendingReset === 'course') {
+    if (pendingChange === 'course') {
       run(
         () => reset(() => resetEnrollment(detail.enrollmentUuid)),
         t('courseReset', 'Course reset'),
@@ -109,7 +123,7 @@ const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, student
       );
     } else {
       run(
-        () => reset(() => resetModule(detail.enrollmentUuid, pendingReset.progressUuid)),
+        () => reset(() => resetModule(detail.enrollmentUuid, pendingChange.progressUuid)),
         t('moduleReset', 'Module reset'),
         t('moduleNotReset', 'The module could not be reset'),
       );
@@ -126,7 +140,7 @@ const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, student
   );
 
   let content: React.ReactNode;
-  if (pendingReset === 'course') {
+  if (pendingChange === 'course') {
     content = (
       <>
         <h3 className={styles.question}>
@@ -141,13 +155,15 @@ const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, student
         {opensAgainWarning}
       </>
     );
-  } else if (pendingReset) {
+  } else if (pendingChange === 'dateDue') {
+    content = <DueDatePicker value={dateDue} onChange={setDateDue} />;
+  } else if (pendingChange) {
     content = (
       <>
         <h3 className={styles.question}>
           {t('resetModuleQuestion', "Reset {{student}}'s progress in {{module}}?", {
             ...names,
-            module: isolate(pendingReset.module.display),
+            module: isolate(pendingChange.module.display),
           })}
         </h3>
         <p>
@@ -217,41 +233,34 @@ const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, student
             })}
             size="sm"
             disabled={isWorking}
-            onClick={() => setPendingReset({ module, progressUuid: progress.uuid })}
+            onClick={() => setPendingChange({ module, progressUuid: progress.uuid })}
           >
             {t('reset', 'Reset')}
           </Button>
         ),
       };
     });
-    content = <DataTableWrapper ariaLabel={detail.courseName} rows={rows} headers={headers} />;
-  }
-
-  return (
-    <>
-      <ModalHeader
-        ref={headerRef}
-        closeModal={close}
-        iconDescription={getCoreTranslation('close')}
-        label={studentName}
-        title={<span dir="auto">{detail.courseName}</span>}
-      />
-      <ModalBody>{content}</ModalBody>
-      {pendingReset ? (
-        <ModalFooter>
-          {/* Cancel takes the focus, as it is the safer choice. */}
-          <Button kind="secondary" onClick={cancelReset} autoFocus>
-            {t('cancel', 'Cancel')}
-          </Button>
-          <Button kind="danger" onClick={confirmReset}>
-            {pendingReset === 'course' ? t('resetCourse', 'Reset course') : t('resetModule', 'Reset module')}
-          </Button>
-        </ModalFooter>
-      ) : (
-        <ModalFooter>
-          {canManageCourses && assigned && (
+    content = (
+      <>
+        {canManageCourses && assigned && (
+          <div className={styles.assignmentActions}>
+            {!completed && (
+              <Button
+                ref={focusIfCancelled('dateDue')}
+                kind="ghost"
+                size="sm"
+                disabled={isWorking}
+                onClick={() => {
+                  setDateDue(savedDateDue);
+                  setPendingChange('dateDue');
+                }}
+              >
+                {t('changeDueDate', 'Change due date')}
+              </Button>
+            )}
             <Button
               kind="ghost"
+              size="sm"
               disabled={isWorking}
               onClick={() =>
                 run(
@@ -266,13 +275,47 @@ const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, student
             >
               {t('removeAssignment', 'Remove assignment')}
             </Button>
+          </div>
+        )}
+        <DataTableWrapper ariaLabel={detail.courseName} rows={rows} headers={headers} />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <ModalHeader
+        ref={headerRef}
+        closeModal={close}
+        iconDescription={getCoreTranslation('close')}
+        label={studentName}
+        title={<span dir="auto">{detail.courseName}</span>}
+      />
+      <ModalBody>{content}</ModalBody>
+      {pendingChange ? (
+        <ModalFooter>
+          {/* Cancel takes the focus, as it is the safer choice. */}
+          <Button kind="secondary" onClick={cancelChange} autoFocus>
+            {t('cancel', 'Cancel')}
+          </Button>
+          {pendingChange === 'dateDue' ? (
+            <Button kind="primary" onClick={confirmChange} disabled={isPastDay(dateDue)}>
+              {t('save', 'Save')}
+            </Button>
+          ) : (
+            <Button kind="danger" onClick={confirmChange}>
+              {pendingChange === 'course' ? t('resetCourse', 'Reset course') : t('resetModule', 'Reset module')}
+            </Button>
           )}
+        </ModalFooter>
+      ) : (
+        <ModalFooter>
           {canManageCourses && (
             <Button
               ref={focusIfCancelled('course')}
               kind="danger--ghost"
               disabled={isWorking}
-              onClick={() => setPendingReset('course')}
+              onClick={() => setPendingChange('course')}
             >
               {t('resetCourse', 'Reset course')}
             </Button>

@@ -1,6 +1,6 @@
 import { getLocale } from '@openmrs/esm-framework';
 import { getDecimalSeparator, toDate, toDateString } from './helpers';
-import { saveFile } from './download';
+import { saveFile, toFileName } from './download';
 
 export interface CSVRow {
   /** The row's number in the spreadsheet, counting empty rows too. */
@@ -15,9 +15,9 @@ export interface CSVParseResult {
 }
 
 /**
- * Decodes a CSV file as UTF-8, with accented letters composed, so that names are stored and counted composed. Gives null for a file that is
- * not UTF-8: Excel's plain "CSV" is in the encoding of the computer that saved it, which the bytes do not tell, so a
- * guess could change names without anyone noticing.
+ * Decodes a CSV file as UTF-8, with accented letters composed, so that names are stored and counted composed. Gives null
+ * for a file that is not UTF-8: Excel's plain "CSV" is in the encoding of the computer that saved it, which the bytes do
+ * not tell, so a guess could change names without anyone noticing.
  */
 export function decodeCSV(bytes: ArrayBuffer): string | null {
   try {
@@ -103,11 +103,11 @@ export function getCSVDelimiter(locale: string): ',' | ';' {
 
 /**
  * Saves rows as a CSV file to the user's downloads, with a byte order mark so that spreadsheets read names outside ASCII
- * right, and the delimiter of the user's locale.
+ * right, and the delimiter of the user's locale. The file is named after the title.
  */
-export function downloadCSV(fileName: string, rows: Array<Array<string | number>>) {
+export function downloadCSV(title: string, rows: Array<Array<string | number>>) {
   const csv = toCSV(rows, getCSVDelimiter(getLocale()));
-  saveFile(fileName, new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' }));
+  saveFile(toFileName(title, 'csv'), new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' }));
 }
 
 /** A date as YYYY-MM-DD in the user's time zone, which spreadsheets read in any language, or empty without one. */
@@ -116,18 +116,4 @@ export function toCSVDate(date: string | number | undefined): string {
     return '';
   }
   return toDateString(toDate(date));
-}
-
-/**
- * A file name from a translated title, such as "Registering patients students", in lowercase words joined by hyphens,
- * in any script.
- */
-export function toCSVFileName(title: string) {
-  // Marks stay, since Khmer vowels, Arabic vowel signs and composed Vietnamese letters are written with them.
-  const words = title
-    .normalize('NFC')
-    .toLocaleLowerCase(getLocale())
-    .replace(/[^\p{L}\p{M}\p{N}]+/gu, '-')
-    .replace(/^-|-$/g, '');
-  return `${words || 'export'}.csv`;
 }

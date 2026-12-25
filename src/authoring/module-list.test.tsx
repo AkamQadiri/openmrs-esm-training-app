@@ -104,93 +104,24 @@ describe('ModuleList', () => {
     vi.mocked(showModal).mock.lastCall[2]();
   });
 
-  it('asks before changing Required in an unpublished course when the number of students is unknown', async () => {
+  it('saves a change to Required at once, and gives the focus back to the box', async () => {
     const user = userEvent.setup();
+    vi.mocked(updateModule).mockResolvedValue(undefined);
     render(<ModuleList courseUuid="c1" modules={[lesson('a', 0)]} onChange={vi.fn()} />);
-
-    await user.click(screen.getByRole('checkbox', { name: 'Required: {{item}}' }));
-
-    expect(showModal).toHaveBeenCalledWith('training-confirm-modal', expect.anything(), expect.any(Function));
-    vi.mocked(showModal).mock.lastCall[2]();
-    expect(updateModule).not.toHaveBeenCalled();
-  });
-
-  it('asks before changing Required in a course, saying how many students it affects', async () => {
-    const user = userEvent.setup();
-    vi.mocked(updateModule).mockResolvedValue(undefined);
-    const onChange = vi.fn();
-    render(<ModuleList courseUuid="c1" modules={[lesson('a', 0)]} enrollmentCount={12} onChange={onChange} />);
-
-    await user.click(screen.getByRole('checkbox', { name: 'Required: {{item}}' }));
-
-    expect(updateModule).not.toHaveBeenCalled();
-    const [name, props, onClose] = vi.mocked(showModal).mock.lastCall as [
-      string,
-      { title: string; explanation: string; onConfirm: () => void },
-      () => void,
-    ];
-    expect(name).toBe('training-confirm-modal');
-    expect(props.title).toBe('Make {{item}} optional?');
-    expect(props.explanation).toBe(
-      "{{count}} students are enrolled. For those who haven't finished the course, this changes what they must do to complete it, and so their progress. Students who already completed it keep their result and certificate.",
-    );
-    onClose();
-    props.onConfirm();
-
-    await waitFor(() => expect(onChange).toHaveBeenCalled());
-    expect(updateModule).toHaveBeenCalledWith('c1', 'a', { required: false });
-  });
-
-  it('gives the focus back to the Required box once the change is saved', async () => {
-    const user = userEvent.setup();
-    vi.mocked(updateModule).mockResolvedValue(undefined);
-    render(<ModuleList courseUuid="c1" modules={[lesson('a', 0)]} enrollmentCount={12} onChange={vi.fn()} />);
     const checkbox = screen.getByRole('checkbox', { name: 'Required: {{item}}' });
 
     await user.click(checkbox);
-    const [, props, onClose] = vi.mocked(showModal).mock.lastCall as [string, { onConfirm: () => void }, () => void];
-    // The dialog has the focus when it confirms, and in a browser the box is disabled by the time the dialog closes and
-    // would give it back.
-    checkbox.blur();
-    props.onConfirm();
 
-    await waitFor(() => expect(checkbox).toHaveFocus());
-    onClose();
-  });
-
-  it('asks before changing Required in a course when the number of students is unknown', async () => {
-    const user = userEvent.setup();
-    render(<ModuleList courseUuid="c1" modules={[lesson('a', 0)]} onChange={vi.fn()} />);
-
-    await user.click(screen.getByRole('checkbox', { name: 'Required: {{item}}' }));
-
-    const [, props, onClose] = vi.mocked(showModal).mock.lastCall as [string, { explanation: string }, () => void];
-    expect(props.explanation).toBe(
-      "For enrolled students who haven't finished the course, this changes what they must do to complete it, and so their progress. Students who already completed it keep their result and certificate.",
-    );
-    onClose();
-    expect(updateModule).not.toHaveBeenCalled();
-  });
-
-  it('asks before changing Required in an unpublished course that students are still enrolled in', async () => {
-    const user = userEvent.setup();
-    render(<ModuleList courseUuid="c1" modules={[lesson('a', 0)]} enrollmentCount={3} onChange={vi.fn()} />);
-
-    await user.click(screen.getByRole('checkbox', { name: 'Required: {{item}}' }));
-
-    expect(showModal).toHaveBeenCalledWith('training-confirm-modal', expect.anything(), expect.any(Function));
-    vi.mocked(showModal).mock.lastCall[2]();
-    expect(updateModule).not.toHaveBeenCalled();
-  });
-
-  it('saves a change to Required at once in a course nobody is enrolled in', async () => {
-    const user = userEvent.setup();
-    vi.mocked(updateModule).mockResolvedValue(undefined);
-    render(<ModuleList courseUuid="c1" modules={[lesson('a', 0)]} enrollmentCount={0} onChange={vi.fn()} />);
-
-    await user.click(screen.getByRole('checkbox', { name: 'Required: {{item}}' }));
-
-    expect(showModal).not.toHaveBeenCalled();
     expect(updateModule).toHaveBeenCalledWith('c1', 'a', { required: false });
+    await waitFor(() => expect(checkbox).toHaveFocus());
+  });
+
+  it('keeps the modules as they are once students are enrolled, but lets each be edited', () => {
+    render(<ModuleList courseUuid="c1" modules={[lesson('a', 0), lesson('b', 1)]} hasStudents onChange={vi.fn()} />);
+
+    // One for each module, with no others to move, remove or add one.
+    expect(screen.getAllByRole('button', { name: 'Edit {{item}}' })).toHaveLength(2);
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+    screen.getAllByRole('checkbox').forEach((checkbox) => expect(checkbox).toBeDisabled());
   });
 });

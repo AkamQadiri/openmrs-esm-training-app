@@ -12,9 +12,9 @@ import {
   useOnVisible,
 } from '@openmrs/esm-framework';
 import { CoursesPictogram, InlineLoading, PageTitle } from '../../components';
-import { type CourseSort, useCourses } from '../../resources/course.resource';
+import { type CourseSort, useCourseCategories, useCourses } from '../../resources/course.resource';
 import { useEnrollments } from '../../resources/enrollment.resource';
-import { type Course, type CourseEnrollment } from '../../types';
+import { type Course, type CourseCategory, type CourseEnrollment } from '../../types';
 import { compareDueDates, translateListBox } from '../../utils/helpers';
 import { useTrainingAccess } from '../../utils/training-access';
 import CourseCard from './course-card.component';
@@ -25,8 +25,9 @@ const progressFilters = ['all', 'assigned', 'inProgress', 'completed', 'notStart
 type ProgressFilter = (typeof progressFilters)[number];
 
 /**
- * Managers also see the unpublished and retired courses; "All" leaves out the retired ones, which the server sends only
- * when asked. Students get only the courses they can take and those they are enrolled in.
+ * Managers also see the unpublished and retired courses and the revisions that a later one replaced; "All" leaves out
+ * the last two, which the server sends only when asked. Students get only the courses they can take and those they are
+ * enrolled in.
  */
 const statusFilters = ['all', 'published', 'unpublished', 'retired'] as const;
 type StatusFilter = (typeof statusFilters)[number];
@@ -38,19 +39,11 @@ interface FilterChoiceProps<T extends string> {
   labels: Record<T, string>;
   selected: T;
   onChange: (value: T) => void;
-  isPhone: boolean;
 }
 
 /** A filter as a row of buttons, or on a phone, where the row would take several lines, as an inline dropdown. */
-function FilterChoice<T extends string>({
-  id,
-  label,
-  values,
-  labels,
-  selected,
-  onChange,
-  isPhone,
-}: FilterChoiceProps<T>) {
+function FilterChoice<T extends string>({ id, label, values, labels, selected, onChange }: FilterChoiceProps<T>) {
+  const isPhone = useLayoutType() === 'phone';
   const { t } = useTranslation();
   if (isPhone) {
     return (
@@ -90,7 +83,7 @@ function FilterChoice<T extends string>({
 }
 
 function getStatus(course: Course): Exclude<StatusFilter, 'all'> {
-  if (course.retired) {
+  if (course.retired || course.superseded) {
     return 'retired';
   }
   return course.published ? 'published' : 'unpublished';
@@ -109,9 +102,10 @@ const CourseCatalog: React.FC = () => {
   const [courseFilter, setCourseFilter] = useState('');
   const [progressFilter, setProgressFilter] = useState<ProgressFilter>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [category, setCategory] = useState<CourseCategory | null>(null);
+  const { categories } = useCourseCategories();
   const [sort, setSort] = useState<CourseSort>('name');
   const { canManageCourses } = useTrainingAccess();
-  const isPhone = useLayoutType() === 'phone';
   const debouncedCourseFilter = useDebounce(courseFilter, 500);
   const {
     courses,
@@ -121,6 +115,7 @@ const CourseCatalog: React.FC = () => {
     loadMore,
     isValidating,
   } = useCourses(debouncedCourseFilter, {
+    categoryUuid: category?.uuid,
     publishedOnly: !canManageCourses,
     includeRetired: statusFilter === 'retired',
     sort,
@@ -141,7 +136,7 @@ const CourseCatalog: React.FC = () => {
     all: t('all', 'All'),
     published: t('published', 'Published'),
     unpublished: t('unpublished', 'Unpublished'),
-    retired: t('retired', 'Retired'),
+    retired: t('retiredOrReplaced', 'Retired or replaced'),
   };
   const { enrollments, isLoading: isLoadingEnrollments, error: enrollmentsError } = useEnrollments();
   const title = t('courses', 'Courses');
@@ -252,7 +247,6 @@ const CourseCatalog: React.FC = () => {
           labels={progressLabels}
           selected={progressFilter}
           onChange={setProgressFilter}
-          isPhone={isPhone}
         />
         {canManageCourses && (
           <FilterChoice
@@ -262,8 +256,22 @@ const CourseCatalog: React.FC = () => {
             labels={statusLabels}
             selected={statusFilter}
             onChange={setStatusFilter}
-            isPhone={isPhone}
           />
+        )}
+        {categories.length > 0 && (
+          <Layer className={styles.dropdown}>
+            <Dropdown<CourseCategory | null>
+              translateWithId={translateListBox(t)}
+              id="course-category"
+              type="inline"
+              titleText={t('category', 'Category')}
+              label={t('all', 'All')}
+              items={[null, ...categories]}
+              itemToString={(item) => item?.display ?? t('all', 'All')}
+              selectedItem={category}
+              onChange={({ selectedItem }) => setCategory(selectedItem)}
+            />
+          </Layer>
         )}
         {progressFilter !== 'assigned' && (
           <Layer className={styles.dropdown}>

@@ -3,10 +3,19 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { navigate, showModal, userHasAccess } from '@openmrs/esm-framework';
-import { duplicateCourse, purgeCourse, restoreCourse, retireCourse } from '../../resources/course.resource';
+import {
+  createCourseRevision,
+  duplicateCourse,
+  purgeCourse,
+  restoreCourse,
+  retireCourse,
+  useCourseRevisions,
+} from '../../resources/course.resource';
 import CourseManageActions from './course-manage-actions.component';
 
 vi.mock('../../resources/course.resource', () => ({
+  createCourseRevision: vi.fn(),
+  useCourseRevisions: vi.fn(() => ({ revisions: [], mutate: vi.fn() })),
   duplicateCourse: vi.fn(),
   purgeCourse: vi.fn(),
   restoreCourse: vi.fn(),
@@ -145,5 +154,33 @@ describe('CourseManageActions', () => {
     );
 
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('creates a revision of the open course, unless there is a later one that is not retired', async () => {
+    const user = userEvent.setup();
+    grant('Manage Training Courses');
+    vi.mocked(createCourseRevision).mockResolvedValue({ data: { uuid: 'c2' } } as never);
+    vi.mocked(useCourseRevisions).mockReturnValue({
+      revisions: [
+        { uuid: 'c1', revision: 1 },
+        { uuid: 'c0', revision: 2, retired: true },
+      ],
+    } as never);
+    const course = { name: 'Forms', retired: false, published: true };
+    const { rerender } = render(<CourseManageActions courseUuid="c1" course={course} onChange={vi.fn()} />);
+
+    await chooseMoreAction(user, 'Create revision');
+    confirmDialog();
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: '/spa/training/courses/c2/edit' }));
+
+    vi.mocked(useCourseRevisions).mockReturnValue({
+      revisions: [
+        { uuid: 'c1', revision: 1 },
+        { uuid: 'c2', revision: 3 },
+      ],
+    } as never);
+    rerender(<CourseManageActions courseUuid="c1" course={course} onChange={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(screen.queryByRole('menuitem', { name: 'Create revision' })).not.toBeInTheDocument();
   });
 });

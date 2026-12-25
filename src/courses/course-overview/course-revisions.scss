@@ -1,0 +1,14 @@
+@use '@carbon/layout';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+@use '../../mixins';
+
+.revision {
+  @include mixins.text-with-tags;
+  display: flex;
+  padding: layout.$spacing-04 layout.$spacing-05;
+  border-block-start: 1px solid $ui-03;
+}
+
+.link {
+  @include mixins.course-link;
+}

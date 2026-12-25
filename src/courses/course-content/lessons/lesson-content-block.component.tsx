@@ -5,7 +5,7 @@ import { DataTableWrapper, EnlargeableImage, InlineNotification } from '../../..
 import { type CaptionFile, type ContentBlock, type LocalizedText, type MediaProperties } from '../../../types';
 import { useContentLanguage, useLanguageName, useTextLanguageAttributes } from '../../../utils/content-language';
 import { useMediaFile } from '../../../resources/media.resource';
-import { formatFileSize, getLocalizedText, getMediaUrl } from '../../../utils/helpers';
+import { formatFileSize, getLocalizedMedia, getLocalizedText, getMediaUrl } from '../../../utils/helpers';
 import FileBlock from './file-block.component';
 import FormattedText from './formatted-text.component';
 import styles from './lesson-content-block.scss';
@@ -83,13 +83,14 @@ const LessonContentBlock: React.FC<LessonContentBlockProps> = ({ block }) => {
     case 'image':
     case 'video':
     case 'audio': {
-      const src = getMediaUrl(block.properties ?? {});
+      const media = getLocalizedMedia(language, block.properties ?? {});
+      const src = getMediaUrl(media);
       // Keyed by the address, so that a new file gets another chance to load.
-      return src ? <MediaBlock key={src} kind={block.type} properties={block.properties} src={src} /> : null;
+      return src ? <MediaBlock key={src} kind={block.type} properties={media} src={src} /> : null;
     }
 
     case 'file': {
-      const { uuid, title } = block.properties ?? {};
+      const { uuid, title } = getLocalizedMedia(language, block.properties ?? {});
       return uuid ? <FileBlock uuid={uuid} title={localize(title)} /> : null;
     }
 

@@ -27,6 +27,14 @@ export interface CourseEnrollment {
   verificationCode?: string | null;
   /** When a course manager last assigned the course; null when it is not assigned. */
   dateAssigned?: string | null;
+  /** Whether the course was completed after its due date. */
+  completedLate?: boolean;
+  /** The last day the certificate is valid, such as "2027-12-31"; null without one or if it does not expire. */
+  dateExpires?: string | null;
+  /** Whether the certificate was revoked. */
+  revoked?: boolean;
+  /** Whether the student can take the course again, as their certificate expires soon, has expired or was revoked. */
+  canRetake?: boolean;
 }
 
 /**

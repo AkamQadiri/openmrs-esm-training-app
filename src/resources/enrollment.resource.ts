@@ -137,7 +137,22 @@ export function unassignCourse(enrollmentUuid: string) {
 
 /** Lets the student start the course over. The enrollment stays. */
 export function resetEnrollment(enrollmentUuid: string) {
-  return openmrsFetch(`${enrollmentUrl}/${enrollmentUuid}`, {
+  return updateEnrollment(enrollmentUuid, { reset: true });
+}
+
+/**
+ * Lets the student take the course again to renew the certificate, which stays valid until it expires. The enrollment
+ * returned is in another course when the course has a later revision.
+ */
+export function retakeCourse(enrollmentUuid: string) {
+  return updateEnrollment(enrollmentUuid, { retake: true });
+}
+
+function updateEnrollment(
+  enrollmentUuid: string,
+  body: { assigned: false } | { dateDue: string | null } | { reset: true } | { retake: true },
+) {
+  return openmrsFetch<CourseEnrollment>(`${enrollmentUrl}/${enrollmentUuid}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: { reset: true },

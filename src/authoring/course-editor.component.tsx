@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { NumberInput, Toggle } from '@carbon/react';
+import { Button, Checkbox, CheckboxGroup, NumberInput, Toggle } from '@carbon/react';
 import { ErrorState, navigate, showSnackbar } from '@openmrs/esm-framework';
 import { InlineLoading, InlineNotification, SectionCard } from '../components';
-import { useCourseEnrollmentCount } from '../resources/analytics.resource';
+import { useCourseCategories } from '../resources/course.resource';
 import { confirmSaveOverNewerChanges, showConfirmModal } from '../utils/confirm';
 import { getErrorMessage, isConflict } from '../utils/helpers';
-import { useTrainingAccess } from '../utils/training-access';
+import { type CourseCategory } from '../types';
+import { openModal } from '../utils/modal';
 import { useUnsavedChangesPrompt } from '../utils/unsaved-changes';
 import { type EditableCourse, saveCourse, useEditableCourse } from './authoring.resource';
 import EditorPage from './editor-page.component';
@@ -44,9 +45,6 @@ const CourseForm: React.FC<CourseFormProps> = ({ course, onSaved }) => {
   const [saved, setSaved] = useState(course);
   const [isSaving, setIsSaving] = useState(false);
   const setHasUnsavedChanges = useUnsavedChangesPrompt();
-  const { canViewAnalytics } = useTrainingAccess();
-  // Only analysts may list the enrollments of other users.
-  const { count: enrollmentCount } = useCourseEnrollmentCount(course && canViewAnalytics ? course.uuid : null);
   const change = (changes: Partial<EditableCourse>) => {
     setHasUnsavedChanges(true);
     setDraft((current) => ({ ...current, ...changes }));
@@ -93,7 +91,12 @@ const CourseForm: React.FC<CourseFormProps> = ({ course, onSaved }) => {
         ? t('publishCourseQuestion', 'Publish this course?')
         : t('unpublishCourseQuestion', 'Unpublish this course?'),
       explanation: publishing
-        ? t('publishCourseExplanation', 'Students can find the course in the catalog and enroll in it.')
+        ? course.revision > 1
+          ? t(
+              'publishRevisionExplanation',
+              'It replaces the earlier revision for new students. Those partway through the earlier one finish it.',
+            )
+          : t('publishCourseExplanation', 'Students can find the course in the catalog and enroll in it.')
         : t(
             'unpublishCourseExplanation',
             'Students can no longer find the course or enroll in it. Students already enrolled keep their progress and can still finish it.',
@@ -118,13 +121,34 @@ const CourseForm: React.FC<CourseFormProps> = ({ course, onSaved }) => {
           <ModuleList
             courseUuid={course.uuid}
             modules={course.modules ?? []}
-            enrollmentCount={enrollmentCount}
+            hasStudents={course.hasStudents}
             onChange={onSaved}
           />
         )
       }
     >
-      {course?.published && <PublishedCourseNotice enrollmentCount={enrollmentCount} />}
+      {course?.hasStudents ? (
+        <InlineNotification
+          kind="info"
+          lowContrast
+          hideCloseButton
+          title={t('courseHasStudents', 'Students are enrolled in this course')}
+          subtitle={t(
+            'courseHasStudentsExplanation',
+            'They see changes to its texts, lessons and exercises right away. To change the pass mark, or which modules it has, their order or which are required, create a revision from the course page.',
+          )}
+        />
+      ) : (
+        course?.published && (
+          <InlineNotification
+            kind="info"
+            lowContrast
+            hideCloseButton
+            title={t('courseIsPublished', 'This course is published')}
+            subtitle={t('publishedChangesVisible', 'Students see changes to its lessons and exercises right away.')}
+          />
+        )
+      )}
       <SectionCard title={t('details', 'Details')} padded>
         <LocalizedTextInput
           id="course-name"
@@ -139,6 +163,22 @@ const CourseForm: React.FC<CourseFormProps> = ({ course, onSaved }) => {
           onChange={(descriptions) => change({ descriptions: descriptions ?? {} })}
           multiline
         />
+        <LocalizedTextInput
+          id="course-objectives"
+          labelText={t('objectivesOptional', 'Learning objectives (optional)')}
+          helperText={t('objectivesHelp', 'What students can do after the course, one objective on each line.')}
+          value={draft.objectives}
+          onChange={(objectives) => change({ objectives: objectives ?? {} })}
+          multiline
+        />
+        <LocalizedTextInput
+          id="course-audience"
+          labelText={t('audienceOptional', 'Who it is for (optional)')}
+          value={draft.audience}
+          onChange={(audience) => change({ audience: audience ?? {} })}
+          multiline
+        />
+        <CategoryChoice value={draft.categories ?? []} onChange={(categories) => change({ categories })} />
         <div className={styles.row}>
           <NumberInput
             id="course-pass-mark"
@@ -150,6 +190,7 @@ const CourseForm: React.FC<CourseFormProps> = ({ course, onSaved }) => {
             invalidText={t('passMarkInvalid', 'Enter a percentage from 1 to 100')}
             min={1}
             max={100}
+            disabled={course?.hasStudents}
             allowEmpty
             hideSteppers
             value={draft.passMark ?? ''}
@@ -173,30 +214,56 @@ const CourseForm: React.FC<CourseFormProps> = ({ course, onSaved }) => {
   );
 };
 
-/** Tells that students see changes to a published course at once, and how many of them, for those who may know. */
-const PublishedCourseNotice: React.FC<{ enrollmentCount: number | undefined }> = ({ enrollmentCount }) => {
+interface CategoryChoiceProps {
+  value: Array<CourseCategory>;
+  onChange: (categories: Array<CourseCategory>) => void;
+}
+
+/** Chooses what the course is about among the categories, which a dialog edits. */
+const CategoryChoice: React.FC<CategoryChoiceProps> = ({ value, onChange }) => {
   const { t } = useTranslation();
+  const { categories, error, mutate } = useCourseCategories();
 
   return (
-    <InlineNotification
-      kind="info"
-      lowContrast
-      hideCloseButton
-      title={t('courseIsPublished', 'This course is published')}
-      subtitle={
-        enrollmentCount != null
-          ? t(
-              'publishedChangesVisibleToEnrolled',
-              'Students see changes to its lessons and exercises right away. {{count}} students are enrolled.',
-              {
-                count: enrollmentCount,
-                defaultValue_one:
-                  'Students see changes to its lessons and exercises right away. {{count}} student is enrolled.',
-              },
-            )
-          : t('publishedChangesVisible', 'Students see changes to its lessons and exercises right away.')
-      }
-    />
+    <div className={styles.fieldGroup}>
+      <CheckboxGroup
+        legendText={t('categories', 'Categories')}
+        orientation="horizontal"
+        invalid={Boolean(error)}
+        invalidText={error && getErrorMessage(t, error)}
+        helperText={categories.length === 0 && !error ? t('noCategories', 'There are no categories yet.') : undefined}
+      >
+        {categories.map((category) => (
+          <Checkbox
+            key={category.uuid}
+            id={`category-${category.uuid}`}
+            labelText={category.display}
+            checked={value.some((chosen) => chosen.uuid === category.uuid)}
+            onChange={(_, { checked }) =>
+              onChange(checked ? [...value, category] : value.filter((chosen) => chosen.uuid !== category.uuid))
+            }
+          />
+        ))}
+      </CheckboxGroup>
+      <Button
+        kind="ghost"
+        size="sm"
+        onClick={() =>
+          openModal('training-course-categories-modal', {
+            size: 'md',
+            // A deleted category has left the course, which the draft would otherwise still name.
+            onChange: async () => {
+              const uuids = new Set((await mutate())?.flatMap(({ data }) => data.results).map(({ uuid }) => uuid));
+              if (value.some((chosen) => !uuids.has(chosen.uuid))) {
+                onChange(value.filter((chosen) => uuids.has(chosen.uuid)));
+              }
+            },
+          })
+        }
+      >
+        {t('editCategories', 'Edit categories')}
+      </Button>
+    </div>
   );
 };
 

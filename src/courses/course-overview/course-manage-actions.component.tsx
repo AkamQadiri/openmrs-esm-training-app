@@ -2,18 +2,24 @@ import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, MenuButton, MenuItem } from '@carbon/react';
 import { navigate, PenIcon, restBaseUrl, showSnackbar, UserFollowIcon } from '@openmrs/esm-framework';
-import { duplicateCourse, purgeCourse, restoreCourse, retireCourse } from '../../resources/course.resource';
+import {
+  createCourseRevision,
+  duplicateCourse,
+  purgeCourse,
+  restoreCourse,
+  retireCourse,
+  useCourseRevisions,
+} from '../../resources/course.resource';
 import { type CourseStructure } from '../../types';
 import { showConfirmModal } from '../../utils/confirm';
 import { downloadFile } from '../../utils/download';
-import { getErrorMessage, isolate } from '../../utils/helpers';
+import { getErrorMessage, isolate, isOpen } from '../../utils/helpers';
 import { openModal } from '../../utils/modal';
 import { useTrainingAccess } from '../../utils/training-access';
 
 interface CourseManageActionsProps {
   courseUuid: string;
-  /** Only a published course that is not retired can be assigned. */
-  course: Pick<CourseStructure, 'name' | 'published' | 'retired'>;
+  course: Pick<CourseStructure, 'name' | 'published' | 'retired' | 'superseded'>;
   /** Loads the course again after it was retired or restored. Called without arguments, so it can be SWR's mutate. */
   onChange: () => void;
   className?: string;
@@ -26,6 +32,13 @@ interface CourseManageActionsProps {
 const CourseManageActions: React.FC<CourseManageActionsProps> = ({ courseUuid, course, onChange, className }) => {
   const { t } = useTranslation();
   const { canManageCourses, canPurgeCourses } = useTrainingAccess();
+  const {
+    revisions,
+    error: revisionsError,
+    mutate: mutateRevisions,
+  } = useCourseRevisions(canManageCourses ? courseUuid : null);
+  const isLatestRevision =
+    !revisionsError && revisions.filter((revision) => !revision.retired).at(-1)?.uuid === courseUuid;
   const names = { course: isolate(course.name), interpolation: { escapeValue: false } };
 
   // A ref as well as state, since a double click comes before the re-render that disables the buttons.
@@ -52,29 +65,49 @@ const CourseManageActions: React.FC<CourseManageActionsProps> = ({ courseUuid, c
     after(result);
   };
 
-  const confirm = (title: string, explanation: string, confirmLabel: string, onConfirm: () => void) =>
-    showConfirmModal({ title, explanation, confirmLabel, onConfirm });
+  const reload = () => {
+    onChange();
+    mutateRevisions();
+  };
 
   if (!canManageCourses) {
     return null;
   }
 
   const retire = () =>
-    confirm(
-      t('retireCourseQuestion', 'Retire {{course}}?', names),
-      t(
+    showConfirmModal({
+      title: t('retireCourseQuestion', 'Retire {{course}}?', names),
+      explanation: t(
         'retireCourseExplanation',
         'It leaves the catalog and nobody else can enroll in it. Students already enrolled can still finish it. You can restore it later.',
       ),
-      t('retire', 'Retire'),
-      () =>
+      confirmLabel: t('retire', 'Retire'),
+      onConfirm: () =>
         run(
           () => retireCourse(courseUuid),
           t('courseRetired', 'Course retired'),
           t('courseNotRetired', 'The course could not be retired'),
-          () => onChange(),
+          reload,
         ),
-    );
+    });
+
+  const createRevision = () =>
+    showConfirmModal({
+      title: t('createRevisionQuestion', 'Create a new revision of {{course}}?', names),
+      explanation: t(
+        'createRevisionExplanation',
+        'You get an unpublished copy in which you can change anything. Once you publish it, it replaces this one for new students, and those partway through finish the one they started.',
+      ),
+      confirmLabel: t('createRevision', 'Create revision'),
+      isDanger: false,
+      onConfirm: () =>
+        run(
+          () => createCourseRevision(courseUuid),
+          t('revisionCreated', 'Revision created'),
+          t('revisionNotCreated', 'The revision could not be created'),
+          ({ data }) => navigate({ to: `${window.spaBase}/training/courses/${data.uuid}/edit` }),
+        ),
+    });
 
   const exportCourse = async () => {
     try {
@@ -89,21 +122,21 @@ const CourseManageActions: React.FC<CourseManageActionsProps> = ({ courseUuid, c
   };
 
   const purge = () =>
-    confirm(
-      t('deleteCourseQuestion', 'Delete {{course}} permanently?', names),
-      t(
+    showConfirmModal({
+      title: t('deleteCourseQuestion', 'Delete {{course}} permanently?', names),
+      explanation: t(
         'deleteCourseExplanation',
         'The course is removed from the database and cannot be restored. This is only possible while nobody has enrolled in it. Its lessons and exercises stay.',
       ),
-      t('deletePermanently', 'Delete permanently'),
-      () =>
+      confirmLabel: t('deletePermanently', 'Delete permanently'),
+      onConfirm: () =>
         run(
           () => purgeCourse(courseUuid),
           t('courseDeleted', 'Course deleted'),
           t('courseNotDeleted', 'The course could not be deleted'),
           () => navigate({ to: `${window.spaBase}/training/courses` }),
         ),
-    );
+    });
 
   return (
     <div className={className}>
@@ -114,7 +147,7 @@ const CourseManageActions: React.FC<CourseManageActionsProps> = ({ courseUuid, c
       >
         {t('editCourse', 'Edit course')}
       </Button>
-      {course.published && !course.retired && (
+      {isOpen(course) && (
         <Button
           kind="ghost"
           renderIcon={(props) => <UserFollowIcon size={16} {...props} />}
@@ -132,7 +165,7 @@ const CourseManageActions: React.FC<CourseManageActionsProps> = ({ courseUuid, c
               () => restoreCourse(courseUuid),
               t('courseRestored', 'Course restored'),
               t('courseNotRestored', 'The course could not be restored'),
-              () => onChange(),
+              reload,
             )
           }
         >
@@ -142,6 +175,10 @@ const CourseManageActions: React.FC<CourseManageActionsProps> = ({ courseUuid, c
       {/* What a manager does less often, so that the course's header stays short. */}
       <MenuButton kind="ghost" label={t('moreActions', 'More actions')}>
         <MenuItem label={t('exportCourse', 'Export course')} onClick={exportCourse} />
+        {/* The next revision may exist already, as an unpublished one, which the list of revisions links to. */}
+        {isOpen(course) && isLatestRevision && (
+          <MenuItem label={t('createRevision', 'Create revision')} disabled={isBusy} onClick={createRevision} />
+        )}
         <MenuItem
           label={t('duplicateCourse', 'Duplicate course')}
           disabled={isBusy}

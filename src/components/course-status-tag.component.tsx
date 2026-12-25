@@ -2,10 +2,13 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Tag } from '@carbon/react';
 import { type Course } from '../types';
+import { getCourseStatusLabel } from '../utils/helpers';
 import { useTrainingAccess } from '../utils/training-access';
 
-/** Whether a course is published or retired, for those who manage courses. */
-const CourseStatusTag: React.FC<{ course: Pick<Course, 'published' | 'retired'> }> = ({ course }) => {
+/** Whether a course is published, replaced or retired, and which revision it is, for those who manage courses. */
+const CourseStatusTag: React.FC<{ course: Pick<Course, 'published' | 'retired' | 'revision' | 'superseded'> }> = ({
+  course,
+}) => {
   const { t } = useTranslation();
   const { canManageCourses } = useTrainingAccess();
 
@@ -13,22 +16,17 @@ const CourseStatusTag: React.FC<{ course: Pick<Course, 'published' | 'retired'> 
     return null;
   }
 
-  if (course.retired) {
-    return (
-      <Tag type="warm-gray" size="sm">
-        {t('retired', 'Retired')}
+  return (
+    <>
+      <Tag type={course.retired || course.superseded ? 'warm-gray' : course.published ? 'green' : 'gray'} size="sm">
+        {getCourseStatusLabel(t, course)}
       </Tag>
-    );
-  }
-
-  return course.published ? (
-    <Tag type="green" size="sm">
-      {t('published', 'Published')}
-    </Tag>
-  ) : (
-    <Tag type="gray" size="sm">
-      {t('unpublished', 'Unpublished')}
-    </Tag>
+      {course.revision > 1 && (
+        <Tag type="outline" size="sm">
+          {t('revisionNumber', 'Revision {{number}}', { number: course.revision })}
+        </Tag>
+      )}
+    </>
   );
 };
 

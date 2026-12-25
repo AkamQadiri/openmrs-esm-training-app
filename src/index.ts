@@ -42,6 +42,8 @@ export const assignCourseModal = getAsyncLifecycle(
 
 export const studentCourseModal = getAsyncLifecycle(() => import('./analytics/student-course.modal'), options);
 
+export const courseCategoriesModal = getAsyncLifecycle(() => import('./authoring/course-categories.modal'), options);
+
 export const addExistingModuleModal = getAsyncLifecycle(() => import('./authoring/add-existing-module.modal'), options);
 
 export const unsavedChangesModal = getAsyncLifecycle(() => import('./components/unsaved-changes.modal'), options);

@@ -35,10 +35,19 @@ export interface AlertProperties {
   title?: LocalizedText;
 }
 
-/** A media block shows either a file uploaded through the training media endpoint, by uuid, or an external URL. */
-export interface MediaProperties {
+/** An uploaded file, by its uuid, or one linked by its address. */
+export interface MediaSource {
   uuid?: string;
   url?: string;
+}
+
+/** A file with the ones to show instead in other languages, such as a screenshot of O3 in French. */
+export interface LocalizedMedia extends MediaSource {
+  /** By language, such as "fr" or "pt-BR". */
+  languages?: Record<string, MediaSource>;
+}
+
+export interface MediaProperties extends LocalizedMedia {
   alt?: LocalizedText;
   caption?: LocalizedText;
   /** WebVTT files that a video or audio player offers as captions, at most one per language. */
@@ -52,8 +61,7 @@ export interface CaptionFile {
 }
 
 /** A file for students to open or download, such as a PDF, uploaded through the training media endpoint. */
-export interface FileProperties {
-  uuid?: string;
+export interface FileProperties extends LocalizedMedia {
   /** Without it, students see the file name. */
   title?: LocalizedText;
 }

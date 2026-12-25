@@ -68,8 +68,13 @@ const ContinueLearning: React.FC<ContinueLearningProps> = ({ courseUuids }) => {
 
   const modules = courseStructure?.modules ?? [];
   const isNotPassed = enrollment?.dateCompleted != null && enrollment.passed === false;
-  // The analytics may still list a course the student has just completed, or one a supervisor has just reset.
-  if (!enrollment || (enrollment.dateCompleted != null && !isNotPassed) || modules.length === 0) {
+  // The analytics may still list a course the student has just completed, or one a supervisor has just reset, and the
+  // student may have gone on to a later revision.
+  if (
+    !enrollment ||
+    (enrollment.dateCompleted != null && !isNotPassed && !enrollment.canRetake) ||
+    modules.length === 0
+  ) {
     return <ContinueLearning courseUuids={otherCourseUuids} />;
   }
 

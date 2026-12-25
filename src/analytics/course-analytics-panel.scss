@@ -47,8 +47,13 @@
     }
   }
 
-  h3 {
+  h3,
+  h4 {
     @include type.type-style('heading-compact-01');
     padding-block-end: layout.$spacing-03;
+  }
+
+  h4 {
+    color: $text-02;
   }
 }

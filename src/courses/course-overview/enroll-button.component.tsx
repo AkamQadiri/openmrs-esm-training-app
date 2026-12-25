@@ -10,7 +10,8 @@ interface EnrollButtonProps {
   courseUuid: string;
   /** Enrolls a course manager in an unpublished course, as a test that analytics leave out. */
   test?: boolean;
-  onEnroll: () => void;
+  /** Gets the course enrolled in, which is another revision when the user already took that one. */
+  onEnroll: (courseUuid: string) => void;
 }
 
 const EnrollButton: React.FC<EnrollButtonProps> = ({ courseUuid, test = false, onEnroll }) => {
@@ -20,9 +21,21 @@ const EnrollButton: React.FC<EnrollButtonProps> = ({ courseUuid, test = false, o
   const handleEnroll = async () => {
     setEnrolling(true);
     try {
-      await enrollInCourse(courseUuid);
-      onEnroll();
-      showSnackbar({ title: t('enrolledSuccessfully', 'Enrolled successfully'), kind: 'success', isLowContrast: true });
+      const { data } = await enrollInCourse(courseUuid);
+      onEnroll(data.course.uuid);
+      if (data.course.uuid === courseUuid) {
+        showSnackbar({
+          title: t('enrolledSuccessfully', 'Enrolled successfully'),
+          kind: 'success',
+          isLowContrast: true,
+        });
+      } else {
+        showSnackbar({
+          title: t('enrolledInAnotherRevision', 'You are already enrolled in another revision of this course'),
+          kind: 'info',
+          isLowContrast: true,
+        });
+      }
     } catch (error) {
       showSnackbar({
         title: t('failedToEnroll', 'Failed to enroll in course'),

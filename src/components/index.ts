@@ -1,3 +1,4 @@
+export { default as CourseCategoryTags } from './course-category-tags.component';
 export { default as CourseLanguagesTag } from './course-languages-tag.component';
 export { default as CourseNotFound } from './course-not-found.component';
 export { default as CourseProgress } from './course-progress.component';

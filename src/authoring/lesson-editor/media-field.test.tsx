@@ -1,6 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { type MediaProperties } from '../../types';
+import { ContentLanguageProvider } from '../../utils/content-language';
+import { uploadMedia } from '../authoring.resource';
 import MediaField from './media-field.component';
 
 vi.mock('../authoring.resource', () => ({ uploadMedia: vi.fn() }));
@@ -41,5 +45,39 @@ describe('MediaField', () => {
 
     expect(screen.queryByRole('presentation')).not.toBeInTheDocument();
     expect(screen.getByText('The image could not be loaded')).toBeInTheDocument();
+  });
+
+  it('gives a language a file of its own, and takes it away again', async () => {
+    const user = userEvent.setup();
+    vi.mocked(uploadMedia).mockResolvedValue('french-uuid');
+    let latest: MediaProperties = { uuid: 'english-uuid', alt: { en: 'The form' } };
+    const Host = () => {
+      const [properties, setProperties] = useState(latest);
+      latest = properties;
+      return (
+        <ContentLanguageProvider value="fr">
+          <MediaField
+            id="block-1"
+            kind="image"
+            properties={properties}
+            onChange={setProperties}
+            onUploadingChange={vi.fn()}
+          />
+        </ContentLanguageProvider>
+      );
+    };
+    const { container } = render(<Host />);
+    expect(screen.getByText(/Students see this file in {{language}} too/)).toBeInTheDocument();
+
+    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
+    await user.upload(container.querySelector('input[type="file"]'), new File(['x'], 'fr.png', { type: 'image/png' }));
+    expect(latest).toEqual({
+      uuid: 'english-uuid',
+      alt: { en: 'The form' },
+      languages: { fr: { uuid: 'french-uuid' } },
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Use the English file' }));
+    expect(latest).toEqual({ uuid: 'english-uuid', alt: { en: 'The form' }, languages: undefined });
   });
 });

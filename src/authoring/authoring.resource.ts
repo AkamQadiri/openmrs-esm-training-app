@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { openmrsFetch, restBaseUrl, useOpenmrsSWR } from '@openmrs/esm-framework';
 import {
   type ContentBlock,
+  type CourseCategory,
   type Exercise,
   type ExerciseFeedback,
   type ExerciseType,
@@ -16,10 +17,25 @@ export interface EditableCourse {
   version?: number;
   names: LocalizedText;
   descriptions?: LocalizedText;
+  /** What students can do after the course, one objective a line. */
+  objectives?: LocalizedText;
+  /** Who the course is for. */
+  audience?: LocalizedText;
+  categories?: CourseCategory[];
   published?: boolean;
   /** Null clears it, since the server keeps a field that an update leaves out. */
   passMark?: number | null;
   modules?: EditableModule[];
+  /** Which revision of the course this is, from 1. Read-only. */
+  revision?: number;
+  /** Whether students are enrolled, which fixes the modules and the pass mark. Read-only. */
+  hasStudents?: boolean;
+}
+
+/** A course category with its name in every language. */
+export interface EditableCategory {
+  uuid?: string;
+  names: LocalizedText;
 }
 
 export interface EditableModule {
@@ -64,7 +80,8 @@ export interface EditableExercise {
 }
 
 const courseRepresentation =
-  'custom:(uuid,version,names,descriptions,published,passMark,' +
+  'custom:(uuid,version,names,descriptions,objectives,audience,categories:(uuid,display),published,passMark,' +
+  'validMonths,revision,hasStudents,' +
   'modules:(uuid,display,moduleType,sortWeight,required,lesson:(uuid,estimatedMinutes),' +
   'exercise:(uuid,exerciseType,estimatedMinutes)))';
 
@@ -134,8 +151,30 @@ function save<T extends { uuid?: string; version?: number }>(
   });
 }
 
-export function saveCourse({ modules, ...course }: EditableCourse, saved?: EditableCourse) {
-  return save('course', course, saved);
+export function saveCourse(course: EditableCourse, saved?: EditableCourse) {
+  return save('course', toCourseBody(course), saved && toCourseBody(saved));
+}
+
+/** The fields of a course that saving sends, with its categories by their uuids. */
+function toCourseBody({ modules, revision, hasStudents, categories, ...course }: EditableCourse) {
+  return { ...course, categories: (categories ?? []).map((category) => category.uuid) };
+}
+
+/** Fetches the course categories with their names in every language, to edit them. */
+export function useEditableCategories() {
+  const { data, ...rest } = useEditable<{ results: Array<EditableCategory> }>(
+    `${restBaseUrl}/training/category?v=custom:(uuid,names)&limit=100`,
+  );
+  return { categories: data?.data.results, ...rest };
+}
+
+export function saveCategory(category: EditableCategory) {
+  return save('category', category);
+}
+
+/** Deletes the category, which courses then no longer have. */
+export function deleteCategory(categoryUuid: string) {
+  return openmrsFetch(`${restBaseUrl}/training/category/${categoryUuid}`, { method: 'DELETE' });
 }
 
 export function saveLesson(lesson: EditableLesson, saved?: EditableLesson) {

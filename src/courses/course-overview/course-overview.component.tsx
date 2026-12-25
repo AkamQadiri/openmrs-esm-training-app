@@ -5,6 +5,7 @@ import classNames from 'classnames';
 import { Button, SkeletonText, Tag } from '@carbon/react';
 import { ConfigurableLink, ErrorState, navigate, showSnackbar } from '@openmrs/esm-framework';
 import {
+  CourseCategoryTags,
   CourseNotFound,
   CourseProgress,
   CourseStatusTag,
@@ -15,7 +16,8 @@ import {
   SectionCard,
 } from '../../components';
 import { useCourseFeedback, useCourseStructure } from '../../resources/course.resource';
-import { resetEnrollment, useEnrollment } from '../../resources/enrollment.resource';
+import { resetEnrollment, retakeCourse, useEnrollment } from '../../resources/enrollment.resource';
+import { type CourseStructure } from '../../types';
 import { useExerciseTypeLabels } from '../../utils/exercise-types';
 import {
   canOpenModule,
@@ -25,14 +27,17 @@ import {
   getErrorMessage,
   getModuleUrl,
   getResumeModule,
+  getLocalizedText,
   hasPartialEstimate,
   isNotFoundError,
+  isOpen,
   isOptional,
   isTryOutOfPublishedCourse,
 } from '../../utils/helpers';
 import { showConfirmModal } from '../../utils/confirm';
 import { useTrainingAccess } from '../../utils/training-access';
 import CourseManageActions from './course-manage-actions.component';
+import CourseRevisions from './course-revisions.component';
 import EnrollButton from './enroll-button.component';
 import styles from './course-overview.scss';
 
@@ -145,6 +150,15 @@ const CourseOverview: React.FC = () => {
     navigate({ to: getModuleUrl(courseUuid, resumeModule) });
   };
 
+  // The student may be enrolled in another revision of the course than the one shown.
+  const showEnrollment = async (enrolledCourseUuid: string) => {
+    if (enrolledCourseUuid !== courseUuid) {
+      navigate({ to: `${window.spaBase}/training/courses/${enrolledCourseUuid}` });
+      return;
+    }
+    await Promise.all([mutateEnrollment(), mutateFeedback()]);
+  };
+
   const handleStartOver = () =>
     showConfirmModal({
       title: t('startOverQuestion', 'Start the course over?'),
@@ -153,8 +167,8 @@ const CourseOverview: React.FC = () => {
       onConfirm: async () => {
         try {
           await resetEnrollment(enrollment.uuid);
-          // The reset voids the feedback, which the completion page would otherwise show from the cache.
-          await Promise.all([mutateEnrollment(), mutateFeedback()]);
+          // Also the feedback, which the reset voids and the completion page would otherwise show from the cache.
+          await showEnrollment(courseUuid);
         } catch (resetError) {
           showSnackbar({
             kind: 'error',
@@ -180,6 +194,7 @@ const CourseOverview: React.FC = () => {
               partial={hasPartialEstimate(courseStructure.modules)}
             />
           )}
+          <CourseCategoryTags categories={courseStructure.categories} />
           <CourseStatusTag course={courseStructure} />
           {enrollment && <EnrollmentTags enrollment={enrollment} />}
         </div>
@@ -196,16 +211,16 @@ const CourseOverview: React.FC = () => {
               {getCourseActionLabel(t, enrollment)}
             </Button>
           ) : (
-            // A retired course cannot be enrolled in. Managers try out an unpublished one in a test enrollment, and
-            // enroll in it for real once it is published.
-            !courseStructure.retired &&
-            (courseStructure.published || canManageCourses) && (
+            // A retired course or an earlier revision cannot be enrolled in. Managers try out an unpublished one in a
+            // test enrollment, and enroll in it for real once it is published.
+            (isOpen(courseStructure) ||
+              (canManageCourses && !courseStructure.published && !courseStructure.retired)) && (
               <EnrollButton
                 courseUuid={courseUuid}
                 test={!courseStructure.published}
-                onEnroll={() => {
-                  hasJustEnrolled.current = true;
-                  mutateEnrollment();
+                onEnroll={(enrolledCourseUuid) => {
+                  hasJustEnrolled.current = enrolledCourseUuid === courseUuid;
+                  showEnrollment(enrolledCourseUuid);
                 }}
               />
             )
@@ -241,6 +256,8 @@ const CourseOverview: React.FC = () => {
           />
         </div>
       </header>
+
+      <AboutCourse course={courseStructure} />
 
       <SectionCard title={t('courseContent', 'Course content')}>
         {hasLockedModules && (
@@ -311,7 +328,50 @@ const CourseOverview: React.FC = () => {
           })}
         </ol>
       </SectionCard>
+
+      {canManageCourses && <CourseRevisions courseUuid={courseUuid} />}
     </article>
+  );
+};
+
+/** What the course teaches and who it is for, when its author says so. */
+const AboutCourse: React.FC<{ course: CourseStructure }> = ({ course }) => {
+  const { t, i18n } = useTranslation();
+  const objectives = getLocalizedText(i18n.language, course.objectives)
+    .split('\n')
+    .map((objective) => objective.trim())
+    .filter(Boolean);
+  const audience = getLocalizedText(i18n.language, course.audience);
+
+  if (objectives.length === 0 && !audience) {
+    return null;
+  }
+
+  return (
+    <SectionCard title={t('aboutThisCourse', 'About this course')} padded>
+      <dl className={styles.about}>
+        {objectives.length > 0 && (
+          <>
+            <dt>{t('objectives', 'Learning objectives')}</dt>
+            <dd>
+              <ul className={styles.objectives}>
+                {objectives.map((objective) => (
+                  <li key={objective} dir="auto">
+                    {objective}
+                  </li>
+                ))}
+              </ul>
+            </dd>
+          </>
+        )}
+        {audience && (
+          <>
+            <dt>{t('audience', 'Who it is for')}</dt>
+            <dd dir="auto">{audience}</dd>
+          </>
+        )}
+      </dl>
+    </SectionCard>
   );
 };
 

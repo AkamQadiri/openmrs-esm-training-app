@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FileUploaderButton, TextInput } from '@carbon/react';
+import { Button, FileUploaderButton, TextInput } from '@carbon/react';
 import { showSnackbar } from '@openmrs/esm-framework';
 import { InlineLoading } from '../../components';
 import FileBlock from '../../courses/course-content/lessons/file-block.component';
+import { type LocalizedMedia, type MediaSource } from '../../types';
+import { useContentLanguage, useLanguageName } from '../../utils/content-language';
 import { getMediaUrl, getUploadErrorMessage, isExternalUrl, isWebAddress } from '../../utils/helpers';
 import { uploadMedia } from '../authoring.resource';
 import styles from './lesson-editor.scss';
@@ -27,10 +29,16 @@ const acceptedTypes: Record<MediaKind, string[]> = {
   file: ['application/pdf'],
 };
 
+/** Whether the media has a file, and each language that it names has one too: an uploaded file, or a web address. */
+export function hasMedia({ languages, ...source }: LocalizedMedia): boolean {
+  return [source, ...Object.values(languages ?? {})].every(({ uuid, url }) => Boolean(uuid) || isWebAddress(url));
+}
+
 /**
  * Shows the file of a media block, which is uploaded to the server or, except for a file block, linked by its address.
+ * In another language than English, it edits the file that students see instead in that language.
  */
-function MediaField<P extends { uuid?: string; url?: string }>({
+function MediaField<P extends LocalizedMedia>({
   id,
   kind,
   properties,
@@ -40,13 +48,31 @@ function MediaField<P extends { uuid?: string; url?: string }>({
 }: MediaFieldProps<P>) {
   const { t } = useTranslation();
   const [isUploading, setIsUploading] = useState(false);
-  const { uuid, url, ...texts } = properties;
-  const src = getMediaUrl(properties);
+  const language = useContentLanguage();
+  const languageName = useLanguageName();
+  const isTranslation = language !== 'en';
+  const source: MediaSource = (isTranslation ? properties.languages?.[language] : properties) ?? {};
+  const { uuid, url } = source;
+  const hasOwnFile = Boolean(uuid || url);
+  // Without a file of its own, a language shows the English one.
+  const shownSource = hasOwnFile ? source : properties;
+  const src = getMediaUrl(shownSource);
   // Saving refuses any other link, so the author learns why while typing it.
   const linkError =
     !uuid && url && !isWebAddress(url)
       ? t('linkMustBeWebAddress', 'A link starts with http:// or https://.')
       : undefined;
+
+  const changeSource = (changed: MediaSource) => {
+    if (!isTranslation) {
+      const { uuid, url, ...rest } = properties;
+      onChange({ ...rest, ...changed } as P);
+      return;
+    }
+    const { [language]: _, ...others } = properties.languages ?? {};
+    const languages = changed.uuid || changed.url ? { ...others, [language]: changed } : others;
+    onChange({ ...properties, languages: Object.keys(languages).length > 0 ? languages : undefined });
+  };
 
   const handleUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -56,7 +82,7 @@ function MediaField<P extends { uuid?: string; url?: string }>({
     setIsUploading(true);
     onUploadingChange(true);
     try {
-      onChange({ ...texts, uuid: await uploadMedia(file) } as P);
+      changeSource({ uuid: await uploadMedia(file) });
     } catch (error) {
       showSnackbar({
         kind: 'error',
@@ -72,8 +98,21 @@ function MediaField<P extends { uuid?: string; url?: string }>({
   return (
     <div className={styles.media}>
       {/* Keyed by the address, so that a new file gets another chance to load. */}
-      {src && <MediaPreview key={src} kind={kind} src={src} uuid={uuid} />}
+      {src && <MediaPreview key={src} kind={kind} src={src} uuid={shownSource.uuid} />}
       <div className={styles.mediaSource}>
+        {isTranslation && src && !hasOwnFile && (
+          <p className={styles.helperText}>
+            {t('mediaForLanguage', 'Students see this file in {{language}} too, unless you give another one here.', {
+              language: languageName(language),
+              interpolation: { escapeValue: false },
+            })}
+          </p>
+        )}
+        {isTranslation && hasOwnFile && (
+          <Button kind="ghost" size="sm" onClick={() => changeSource({})}>
+            {t('useEnglishFile', 'Use the English file')}
+          </Button>
+        )}
         {isUploading ? (
           <InlineLoading description={t('uploading', 'Uploading...')} />
         ) : (
@@ -111,7 +150,7 @@ function MediaField<P extends { uuid?: string; url?: string }>({
               'externalFileWarning',
               'This file is on another site, so the Content Security Policy may keep students from seeing it. Upload the file instead if you can.',
             )}
-            onChange={(event) => onChange({ ...texts, ...(event.target.value && { url: event.target.value }) } as P)}
+            onChange={(event) => changeSource(event.target.value ? { url: event.target.value } : {})}
           />
         )}
       </div>

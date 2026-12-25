@@ -21,21 +21,17 @@ import styles from './module-list.scss';
 interface ModuleListProps {
   courseUuid: string;
   modules: EditableModule[];
-  /**
-   * How many students are enrolled in the course, if the user may know it. An unpublished course keeps the students
-   * enrolled before it was unpublished.
-   */
-  enrollmentCount?: number;
+  /** Whether students are enrolled in the course, after which only the lessons and exercises themselves can change. */
+  hasStudents?: boolean;
   /** Called after a change is saved, to load the modules again. */
   onChange: () => Promise<unknown>;
 }
 
 /**
- * The lessons and exercises of a course, which this list saves as soon as they are moved, removed or changed. A change
- * to what is required in a course that students may be enrolled in is confirmed first, as it changes the progress of
- * those still working on it. Those who completed the course keep their result.
+ * The lessons and exercises of a course, which this list saves as soon as they are moved, removed or changed. Once
+ * students are enrolled, the list is fixed, and only its lessons and exercises can be edited.
  */
-const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, enrollmentCount, onChange }) => {
+const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, hasStudents = false, onChange }) => {
   const { t } = useTranslation();
   const exerciseTypeLabels = useExerciseTypeLabels();
   const [isBusy, setIsBusy] = useState(false);
@@ -113,43 +109,15 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, enrollment
     return run(() => updateModule(courseUuid, module.uuid, { required }));
   };
 
-  // Whether a module is required decides when students still working on the course complete it, possibly at once.
-  const changeRequired = (module: EditableModule, required: boolean) => {
-    if (enrollmentCount === 0) {
-      saveRequired(module, required);
-      return;
-    }
-    const item = isolate(module.display);
-    showConfirmModal({
-      title: required
-        ? t('makeRequiredQuestion', 'Make {{item}} required?', { item, interpolation: { escapeValue: false } })
-        : t('makeOptionalQuestion', 'Make {{item}} optional?', { item, interpolation: { escapeValue: false } }),
-      explanation:
-        enrollmentCount != null
-          ? t(
-              'requiredChangeExplanationCount',
-              "{{count}} students are enrolled. For those who haven't finished the course, this changes what they must do to complete it, and so their progress. Students who already completed it keep their result and certificate.",
-              {
-                count: enrollmentCount,
-                defaultValue_one:
-                  "{{count}} student is enrolled. If they haven't finished the course, this changes what they must do to complete it, and so their progress. A student who already completed it keeps their result and certificate.",
-              },
-            )
-          : t(
-              'requiredChangeExplanation',
-              "For enrolled students who haven't finished the course, this changes what they must do to complete it, and so their progress. Students who already completed it keep their result and certificate.",
-            ),
-      confirmLabel: required ? t('makeRequired', 'Make required') : t('makeOptional', 'Make optional'),
-      isDanger: false,
-      onConfirm: () => saveRequired(module, required),
-    });
-  };
-
   const withoutEstimate = modules.filter((module) => !hasEstimate(module)).length;
 
   return (
     <SectionCard title={t('courseContent', 'Course content')}>
-      <p className={styles.note}>{t('contentSavesAtOnce', 'Changes to the content are saved as you make them.')}</p>
+      <p className={styles.note}>
+        {hasStudents
+          ? t('contentFixed', 'Students are enrolled, so only the lessons and exercises themselves can change here.')
+          : t('contentSavesAtOnce', 'Changes to the content are saved as you make them.')}
+      </p>
       {withoutEstimate > 0 && (
         <div className={styles.notice}>
           <InlineNotification
@@ -202,8 +170,8 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, enrollment
                     interpolation: { escapeValue: false },
                   })}
                   checked={module.required}
-                  disabled={isBusy}
-                  onChange={(_, { checked }) => changeRequired(module, checked)}
+                  disabled={isBusy || hasStudents}
+                  onChange={(_, { checked }) => saveRequired(module, checked)}
                 />
                 <div className={styles.actions}>
                   <IconButton
@@ -217,78 +185,88 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseUuid, modules, enrollment
                   >
                     <PenIcon size={16} />
                   </IconButton>
-                  <IconButton
-                    kind="ghost"
-                    size="sm"
-                    label={t('moveUpItem', 'Move {{item}} up', {
-                      item: isolate(module.display),
-                      interpolation: { escapeValue: false },
-                    })}
-                    disabled={isBusy || index === 0}
-                    ref={(element: HTMLButtonElement | null) => (moveButtons.current[`${module.uuid}-up`] = element)}
-                    onClick={() => move(index, -1)}
-                  >
-                    <ArrowUpIcon size={16} />
-                  </IconButton>
-                  <IconButton
-                    kind="ghost"
-                    size="sm"
-                    label={t('moveDownItem', 'Move {{item}} down', {
-                      item: isolate(module.display),
-                      interpolation: { escapeValue: false },
-                    })}
-                    disabled={isBusy || index === modules.length - 1}
-                    ref={(element: HTMLButtonElement | null) => (moveButtons.current[`${module.uuid}-down`] = element)}
-                    onClick={() => move(index, 1)}
-                  >
-                    <ArrowDownIcon size={16} />
-                  </IconButton>
-                  <IconButton
-                    kind="ghost"
-                    size="sm"
-                    label={t('removeItem', 'Remove {{item}}', {
-                      item: isolate(module.display),
-                      interpolation: { escapeValue: false },
-                    })}
-                    disabled={isBusy}
-                    onClick={() => confirmRemove(module)}
-                  >
-                    <TrashCanIcon size={16} />
-                  </IconButton>
+                  {!hasStudents && (
+                    <>
+                      <IconButton
+                        kind="ghost"
+                        size="sm"
+                        label={t('moveUpItem', 'Move {{item}} up', {
+                          item: isolate(module.display),
+                          interpolation: { escapeValue: false },
+                        })}
+                        disabled={isBusy || index === 0}
+                        ref={(element: HTMLButtonElement | null) =>
+                          (moveButtons.current[`${module.uuid}-up`] = element)
+                        }
+                        onClick={() => move(index, -1)}
+                      >
+                        <ArrowUpIcon size={16} />
+                      </IconButton>
+                      <IconButton
+                        kind="ghost"
+                        size="sm"
+                        label={t('moveDownItem', 'Move {{item}} down', {
+                          item: isolate(module.display),
+                          interpolation: { escapeValue: false },
+                        })}
+                        disabled={isBusy || index === modules.length - 1}
+                        ref={(element: HTMLButtonElement | null) =>
+                          (moveButtons.current[`${module.uuid}-down`] = element)
+                        }
+                        onClick={() => move(index, 1)}
+                      >
+                        <ArrowDownIcon size={16} />
+                      </IconButton>
+                      <IconButton
+                        kind="ghost"
+                        size="sm"
+                        label={t('removeItem', 'Remove {{item}}', {
+                          item: isolate(module.display),
+                          interpolation: { escapeValue: false },
+                        })}
+                        disabled={isBusy}
+                        onClick={() => confirmRemove(module)}
+                      >
+                        <TrashCanIcon size={16} />
+                      </IconButton>
+                    </>
+                  )}
                 </div>
               </li>
             );
           })}
         </ol>
       )}
-      <div className={styles.addButtons}>
-        <Button
-          kind="ghost"
-          size="sm"
-          renderIcon={AddIcon}
-          onClick={() => navigate({ to: `${editorUrl}/lessons/new` })}
-        >
-          {t('addLesson', 'Add lesson')}
-        </Button>
-        <Button
-          kind="ghost"
-          size="sm"
-          renderIcon={AddIcon}
-          onClick={() => navigate({ to: `${editorUrl}/exercises/new` })}
-        >
-          {t('addExercise', 'Add exercise')}
-        </Button>
-        <Button
-          kind="ghost"
-          size="sm"
-          renderIcon={AddIcon}
-          onClick={() =>
-            openModal('training-add-existing-module-modal', { size: 'md', courseUuid, modules, onAdded: onChange })
-          }
-        >
-          {t('addExisting', 'Add existing')}
-        </Button>
-      </div>
+      {!hasStudents && (
+        <div className={styles.addButtons}>
+          <Button
+            kind="ghost"
+            size="sm"
+            renderIcon={AddIcon}
+            onClick={() => navigate({ to: `${editorUrl}/lessons/new` })}
+          >
+            {t('addLesson', 'Add lesson')}
+          </Button>
+          <Button
+            kind="ghost"
+            size="sm"
+            renderIcon={AddIcon}
+            onClick={() => navigate({ to: `${editorUrl}/exercises/new` })}
+          >
+            {t('addExercise', 'Add exercise')}
+          </Button>
+          <Button
+            kind="ghost"
+            size="sm"
+            renderIcon={AddIcon}
+            onClick={() =>
+              openModal('training-add-existing-module-modal', { size: 'md', courseUuid, modules, onAdded: onChange })
+            }
+          >
+            {t('addExisting', 'Add existing')}
+          </Button>
+        </div>
+      )}
     </SectionCard>
   );
 };

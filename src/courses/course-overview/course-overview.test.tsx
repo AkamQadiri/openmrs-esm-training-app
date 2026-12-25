@@ -16,6 +16,7 @@ vi.mock('../../resources/enrollment.resource', () => ({
 }));
 vi.mock('../../resources/course.resource', () => ({
   useCourseFeedback: vi.fn(),
+  useCourseRevisions: () => ({ revisions: [] }),
   useCourseStructure: vi.fn(),
 }));
 
@@ -41,7 +42,7 @@ function showCourseOverview(
   feedback: object | null = null,
   shownCourse = courseStructure,
 ) {
-  vi.mocked(useCourseFeedback).mockReturnValue({ feedback, isLoading: false } as ReturnType<typeof useCourseFeedback>);
+  vi.mocked(useCourseFeedback).mockReturnValue({ feedback, isLoading: false, mutate: vi.fn() } as never);
   vi.mocked(useCourseStructure).mockReturnValue({ courseStructure: shownCourse, isLoading: false } as ReturnType<
     typeof useCourseStructure
   >);
@@ -61,6 +62,17 @@ function showCourseOverview(
   );
   const { rerender } = render(page());
   return () => rerender(page());
+}
+
+/** Confirms the dialog the last click opened, which closes it first as the dialog does. */
+async function confirmDialog() {
+  const [, { onConfirm }, onClose] = vi.mocked(showModal).mock.lastCall as [
+    string,
+    { onConfirm: () => Promise<void> },
+    () => void,
+  ];
+  onClose();
+  await act(() => onConfirm());
 }
 
 describe('CourseOverview', () => {
@@ -158,8 +170,7 @@ describe('CourseOverview', () => {
     expect(screen.getByText('Test enrollment')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Start over' }));
     expect(resetEnrollment).not.toHaveBeenCalled();
-    const { onConfirm } = vi.mocked(showModal).mock.calls.at(-1)[1] as { onConfirm: () => Promise<void> };
-    await act(() => onConfirm());
+    await confirmDialog();
     expect(resetEnrollment).toHaveBeenCalledWith('enrollment-uuid');
   });
 
@@ -235,7 +246,7 @@ describe('CourseOverview', () => {
 
   it('moves the focus to the button that starts the course once the student enrolls', async () => {
     const user = userEvent.setup();
-    vi.mocked(enrollInCourse).mockResolvedValue(undefined);
+    vi.mocked(enrollInCourse).mockResolvedValue({ data: { course: { uuid: 'course-uuid' } } } as never);
     const showAgain = showCourseOverview([], null, [], null, { ...courseStructure, published: true });
     // The enrollment loads again, as SWR would on mutate.
     const mutate = vi.fn(() => {
@@ -259,5 +270,18 @@ describe('CourseOverview', () => {
     await user.click(screen.getByRole('button', { name: 'Enroll in course' }));
 
     expect(await screen.findByRole('button', { name: 'Start course' })).toHaveFocus();
+  });
+  it('lists the objectives, one from each line, and offers no enrollment in a revision that was replaced', () => {
+    vi.mocked(userHasAccess).mockReturnValue(true);
+    showCourseOverview([], null, [], null, {
+      ...courseStructure,
+      published: true,
+      superseded: true,
+      objectives: { en: 'Register a patient\n\nStart a visit' },
+    });
+
+    expect(screen.getByText('Register a patient')).toBeInTheDocument();
+    expect(screen.getByText('Start a visit')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Enroll|Try out|Assign/ })).not.toBeInTheDocument();
   });
 });

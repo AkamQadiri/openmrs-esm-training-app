@@ -2,7 +2,14 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Tile, Button } from '@carbon/react';
 import { navigate } from '@openmrs/esm-framework';
-import { CourseLanguagesTag, CourseProgress, CourseStatusTag, DurationDisplay, EnrollmentTags } from '../../components';
+import {
+  CourseCategoryTags,
+  CourseLanguagesTag,
+  CourseProgress,
+  CourseStatusTag,
+  DurationDisplay,
+  EnrollmentTags,
+} from '../../components';
 import { type CourseEnrollment, type Course } from '../../types';
 import { getCourseActionLabel, hasPartialEstimate, isTryOutOfPublishedCourse } from '../../utils/helpers';
 import styles from './course-card.scss';
@@ -44,6 +51,7 @@ const CourseCard: React.FC<CourseCardProps> = ({ course, enrollment }) => {
             {course.estimatedMinutes > 0 && (
               <DurationDisplay minutes={course.estimatedMinutes} partial={hasPartialEstimate(course.modules)} />
             )}
+            <CourseCategoryTags categories={course.categories} />
             <CourseLanguagesTag languages={course.languages} />
             <CourseStatusTag course={course} />
             {enrollment && <EnrollmentTags enrollment={enrollment} />}

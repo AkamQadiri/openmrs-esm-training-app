@@ -22,8 +22,9 @@ const CourseAnalyticsPanel: React.FC<CourseAnalyticsPanelProps> = ({ onSelectStu
   // The first course until the user chooses one, and none once they clear the field.
   const [selectedCourseUuid, setSelectedCourseUuid] = useState<string | null>();
   const { courses, isLoading: isLoadingCourses, error: coursesError } = useAllCourses();
-  // Open courses come first and retired ones last, and two courses with the same name differ by the status shown with
-  // them.
+  // Open courses come first, and retired ones and earlier revisions last. Two courses with the same name differ by the
+  // status and revision shown with them.
+  const isClosed = (course: Course) => course.retired || course.superseded;
   const sortedCourses = [
     ...courses.filter((course) => course.published && !course.retired),
     ...courses.filter((course) => !course.published && !course.retired),

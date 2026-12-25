@@ -1,12 +1,18 @@
 import React from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Checkbox, Select, SelectItem } from '@carbon/react';
-import { type AlertKind, type ContentBlock, type HeadingProperties, type LocalizedText } from '../../types';
-import { hasEnglish, isWebAddress } from '../../utils/helpers';
+import {
+  type AlertKind,
+  type ContentBlock,
+  type HeadingProperties,
+  type LocalizedMedia,
+  type LocalizedText,
+} from '../../types';
+import { hasEnglish } from '../../utils/helpers';
 import ListEditor from '../list-editor.component';
 import LocalizedTextInput from '../localized-text-input.component';
 import CaptionFilesField from './caption-files-field.component';
-import MediaField from './media-field.component';
+import MediaField, { hasMedia } from './media-field.component';
 import TableEditor from './table-editor.component';
 import styles from './lesson-editor.scss';
 
@@ -36,10 +42,6 @@ export function createBlock(type: BlockType): ContentBlock {
 /** Whether an optional text is left out or has an English version. */
 function isOptionalTextComplete(text: LocalizedText | undefined): boolean {
   return !text || Object.keys(text).length === 0 || hasEnglish(text);
-}
-
-function hasMedia(properties: { uuid?: string; url?: string }): boolean {
-  return Boolean(properties.uuid) || isWebAddress(properties.url);
 }
 
 /**
@@ -123,7 +125,7 @@ const BlockFields: React.FC<BlockFieldsProps> = ({ id, block, onChange, onUpload
     showErrors && !isOptionalTextComplete(text)
       ? t('addEnglishText', 'Add the English text too, which students see when there is no translation')
       : undefined;
-  const mediaError = (properties: { uuid?: string; url?: string }) =>
+  const mediaError = (properties: LocalizedMedia) =>
     showErrors && !hasMedia(properties) ? t('chooseMedia', 'Upload a file or link to one') : undefined;
 
   switch (block.type) {

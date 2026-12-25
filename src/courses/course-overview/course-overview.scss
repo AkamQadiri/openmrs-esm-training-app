@@ -196,3 +196,25 @@
 :global(.omrs-breakpoint-lt-tablet) .moduleList {
   column-gap: layout.$spacing-03;
 }
+
+.about {
+  @include type.type-style('body-01');
+
+  dt {
+    @include type.type-style('heading-compact-01');
+
+    &:not(:first-child) {
+      margin-block-start: layout.$spacing-05;
+    }
+  }
+
+  dd {
+    margin-block-start: layout.$spacing-03;
+    white-space: pre-line;
+  }
+}
+
+.objectives {
+  padding-inline-start: layout.$spacing-06;
+  list-style: disc;
+}

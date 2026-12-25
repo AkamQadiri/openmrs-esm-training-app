@@ -117,4 +117,9 @@ export interface CourseDetail {
   test: boolean;
   score?: number | null;
   passed?: boolean | null;
+  completedLate?: boolean;
+  dateExpires?: string | null;
+  revoked?: boolean;
+  /** Whether the student can take the course again to get a new certificate. */
+  canRetake?: boolean;
 }

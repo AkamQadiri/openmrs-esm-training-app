@@ -8,7 +8,10 @@ import { useEnrollments } from '../../resources/enrollment.resource';
 import { type Course, type CourseEnrollment } from '../../types';
 import CourseCatalog from './course-catalog.component';
 
-vi.mock('../../resources/course.resource', () => ({ useCourses: vi.fn() }));
+vi.mock('../../resources/course.resource', () => ({
+  useCourseCategories: vi.fn(() => ({ categories: [{ uuid: 'k1', display: 'Pharmacy' }] })),
+  useCourses: vi.fn(),
+}));
 vi.mock('../../resources/enrollment.resource', () => ({ useEnrollments: vi.fn() }));
 
 const courses = [
@@ -163,10 +166,20 @@ describe('CourseCatalog', () => {
     const user = userEvent.setup();
     vi.mocked(userHasAccess).mockReturnValue(true);
     showCatalog();
-    expect(useCourses).toHaveBeenLastCalledWith('', { publishedOnly: false, includeRetired: false, sort: 'name' });
+    expect(useCourses).toHaveBeenLastCalledWith('', {
+      categoryUuid: undefined,
+      publishedOnly: false,
+      includeRetired: false,
+      sort: 'name',
+    });
 
-    await user.click(screen.getByRole('tab', { name: 'Retired' }));
-    expect(useCourses).toHaveBeenLastCalledWith('', { publishedOnly: false, includeRetired: true, sort: 'name' });
+    await user.click(screen.getByRole('tab', { name: 'Retired or replaced' }));
+    expect(useCourses).toHaveBeenLastCalledWith('', {
+      categoryUuid: undefined,
+      publishedOnly: false,
+      includeRetired: true,
+      sort: 'name',
+    });
   });
 
   it('sorts the courses on the server in the order the student picks', async () => {
@@ -176,6 +189,21 @@ describe('CourseCatalog', () => {
     await user.click(screen.getByRole('combobox', { name: /Sort by/ }));
     await user.click(screen.getByRole('option', { name: 'Newest first' }));
 
-    expect(useCourses).toHaveBeenLastCalledWith('', { publishedOnly: true, includeRetired: false, sort: 'newest' });
+    expect(useCourses).toHaveBeenLastCalledWith('', {
+      categoryUuid: undefined,
+      publishedOnly: true,
+      includeRetired: false,
+      sort: 'newest',
+    });
+  });
+
+  it('asks for the courses in the category the student picks', async () => {
+    const user = userEvent.setup();
+    showCatalog();
+
+    await user.click(screen.getByRole('combobox', { name: /Category/ }));
+    await user.click(screen.getByRole('option', { name: 'Pharmacy' }));
+
+    expect(useCourses).toHaveBeenLastCalledWith('', expect.objectContaining({ categoryUuid: 'k1' }));
   });
 });

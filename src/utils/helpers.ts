@@ -2,10 +2,14 @@ import { type TFunction } from 'i18next';
 import { formatDate, formatDuration, getLocale, parseDate, restBaseUrl } from '@openmrs/esm-framework';
 import {
   type AssignedEnrollment,
+  type CourseDetail,
   type CourseEnrollment,
   type CourseModule,
   type EnrollmentStatus,
+  type LocalizedMedia,
   type LocalizedText,
+  type MediaSource,
+  type UserWithPerson,
 } from '../types';
 
 /**
@@ -118,12 +122,21 @@ export function formatScore(score: number | null | undefined): string {
   return score != null ? formatPercentage(score) : '-';
 }
 
+/** The name of a user's person, or their username where the server gives no person. */
+export function getPersonName(user: UserWithPerson): string {
+  return user.person?.display ?? user.display;
+}
+
 /** Yes or No for whether a student passed, or undefined for a course without a pass mark or not completed yet. */
 export function formatPassed(t: TFunction, passed: boolean | null | undefined): string | undefined {
   if (passed == null) {
     return undefined;
   }
-  return passed ? t('yes', 'Yes') : t('no', 'No');
+  return formatYesNo(t, passed);
+}
+
+export function formatYesNo(t: TFunction, value: boolean): string {
+  return value ? t('yes', 'Yes') : t('no', 'No');
 }
 
 /** The day of a date in the user's time zone, as the server takes a day: "2026-12-31". */
@@ -234,8 +247,14 @@ export function isWebAddress(url: string | undefined): boolean {
   }
 }
 
+/** The media with the file for the language in place of its own, if there is one. */
+export function getLocalizedMedia<T extends LocalizedMedia>(language: string, media: T): T {
+  const localized = media.languages?.[language] ?? media.languages?.[language?.split(/[-_]/)[0]];
+  return localized ? { ...media, uuid: localized.uuid, url: localized.url } : media;
+}
+
 /** The address of a lesson's or exercise's media file: an uploaded file by its uuid, or else a web address. */
-export function getMediaUrl({ uuid, url }: { uuid?: string; url?: string }) {
+export function getMediaUrl({ uuid, url }: MediaSource) {
   if (uuid) {
     return `${window.openmrsBase}${restBaseUrl}/training/media/${uuid}`;
   }
@@ -351,12 +370,45 @@ export function getCourseActionLabel(
     : t('startCourse', 'Start course');
 }
 
+/** Whether students can enroll in the course. */
+export function isOpen(course: { published?: boolean; retired?: boolean; superseded?: boolean }): boolean {
+  return Boolean(course.published && !course.retired && !course.superseded);
+}
+
+/** Whether a course is open to students, or why it is not. */
+export function getCourseStatusLabel(
+  t: TFunction,
+  course: { published?: boolean; retired?: boolean; superseded?: boolean },
+): string {
+  if (course.retired) {
+    return t('retired', 'Retired');
+  }
+  if (course.superseded) {
+    return t('replaced', 'Replaced');
+  }
+  return course.published ? t('published', 'Published') : t('unpublished', 'Unpublished');
+}
+
+/**
+ * What tells apart the courses in a list: whether each is open to students, and which revision it is once it has more
+ * than one.
+ */
+export function getCourseDetailLabel(
+  t: TFunction,
+  course: { published?: boolean; retired?: boolean; superseded?: boolean; revision?: number },
+): string {
+  const status = getCourseStatusLabel(t, course);
+  return course.revision > 1 || course.superseded
+    ? t('courseStatusAndRevision', '{{status}}, revision {{number}}', { status, number: course.revision })
+    : status;
+}
+
 /** Whether the enrollment is a manager's try-out of a course published since, which enrolling turns into a real one. */
 export function isTryOutOfPublishedCourse(
-  course: { published?: boolean; retired?: boolean },
+  course: { published?: boolean; retired?: boolean; superseded?: boolean },
   enrollment: Pick<CourseEnrollment, 'test'> | null | undefined,
 ): boolean {
-  return Boolean(enrollment?.test && course.published && !course.retired);
+  return Boolean(enrollment?.test && isOpen(course));
 }
 
 export function getModuleUrl(courseUuid: string, module: CourseModule) {

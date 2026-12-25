@@ -5,10 +5,11 @@ import {
   useOpenmrsInfinite,
   useOpenmrsSWR,
 } from '@openmrs/esm-framework';
-import { type Course, type CourseFeedback, type CourseStructure } from '../types';
+import { type Course, type CourseCategory, type CourseFeedback, type CourseStructure } from '../types';
 
 const courseStructureRepresentation =
-  'custom:(name,description,estimatedMinutes,published,retired,passMark,' +
+  'custom:(name,description,objectives,audience,estimatedMinutes,published,retired,revision,superseded,passMark,' +
+  'validMonths,categories:(uuid,display),' +
   'modules:(uuid,display,moduleType,required,' +
   'lesson:(uuid,description,estimatedMinutes),exercise:(uuid,exerciseType,estimatedMinutes)))';
 
@@ -23,24 +24,33 @@ export function useCourseStructure(courseUuid: string) {
 
 /** The fields of a course the app reads; searches would otherwise return only uuid and display. */
 const courseRepresentation =
-  'custom:(uuid,name,names,description,estimatedMinutes,published,retired,languages,' +
+  'custom:(uuid,name,names,description,estimatedMinutes,published,retired,revision,superseded,languages,' +
+  'categories:(uuid,display),' +
   'modules:(uuid,lesson:(estimatedMinutes),exercise:(estimatedMinutes)))';
 
 /** The order courses are listed in: as they were created, newest first, or by name. */
 export type CourseSort = 'oldest' | 'newest' | 'name';
 
 /**
- * Fetches courses page by page, optionally filtered by name. The backend gives students only the published courses
- * and those they are enrolled in; publishedOnly does the same for other users, and includeRetired adds the retired
- * courses.
+ * Fetches courses page by page, optionally filtered by name and category. The backend gives students only the published
+ * courses and those they are enrolled in; publishedOnly does the same for other users, and includeRetired adds the
+ * retired courses and the revisions that a later one replaced.
  */
 export function useCourses(
   query: string,
-  { publishedOnly, includeRetired, sort }: { publishedOnly: boolean; includeRetired: boolean; sort: CourseSort },
+  {
+    categoryUuid,
+    publishedOnly,
+    includeRetired,
+    sort,
+  }: { categoryUuid?: string; publishedOnly: boolean; includeRetired: boolean; sort: CourseSort },
 ) {
   const params = new URLSearchParams({ v: courseRepresentation });
   if (sort !== 'oldest') {
     params.append('sort', sort);
+  }
+  if (categoryUuid) {
+    params.append('category', categoryUuid);
   }
   if (publishedOnly) {
     params.append('published', 'true');
@@ -57,13 +67,35 @@ export function useCourses(
   return { courses: data ?? [], ...rest };
 }
 
-/** Fetches every course, retired ones too, for the analytics, which keep reporting a retired course's students. */
+/**
+ * Fetches every course, retired ones and earlier revisions too, for the analytics, which keep reporting the students of
+ * each.
+ */
 export function useAllCourses() {
   const { data, ...rest } = useOpenmrsFetchAll<Course>(
     `${restBaseUrl}/training/course?v=${courseRepresentation}&includeAll=true`,
   );
 
   return { courses: data ?? [], ...rest };
+}
+
+/** Fetches every revision of the course that the user may see, the first one first. */
+export function useCourseRevisions(courseUuid: string | null) {
+  const { data, ...rest } = useOpenmrsFetchAll<
+    Pick<Course, 'uuid' | 'revision' | 'superseded' | 'published' | 'retired'>
+  >(
+    courseUuid &&
+      `${restBaseUrl}/training/course?revisionsOf=${courseUuid}&v=custom:(uuid,revision,superseded,published,retired)`,
+  );
+  return { revisions: data ?? [], ...rest };
+}
+
+/** Fetches the course categories, by name in the user's language. */
+export function useCourseCategories() {
+  const { data, ...rest } = useOpenmrsFetchAll<CourseCategory>(
+    `${restBaseUrl}/training/category?v=custom:(uuid,display)`,
+  );
+  return { categories: data ?? [], ...rest };
 }
 
 /** Fetches the feedback given on the enrollment's course, or null when there is none yet. */
@@ -102,6 +134,15 @@ export function duplicateCourse(courseUuid: string) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: { copyOf: courseUuid },
+  });
+}
+
+/** Creates an unpublished copy of the course as its next revision, which replaces it for new students once published. */
+export function createCourseRevision(courseUuid: string) {
+  return openmrsFetch<{ uuid: string }>(`${restBaseUrl}/training/course`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: { revisionOf: courseUuid },
   });
 }
 

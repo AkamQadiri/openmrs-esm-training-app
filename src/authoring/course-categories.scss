@@ -1,0 +1,12 @@
+@use '@carbon/layout';
+
+// The button level with the field, below its label.
+.category {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+
+.remove {
+  margin-block-start: layout.$spacing-06;
+}

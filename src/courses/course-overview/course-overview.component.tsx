@@ -39,6 +39,7 @@ import { showConfirmModal } from '../../utils/confirm';
 import { useTrainingAccess } from '../../utils/training-access';
 import CourseManageActions from './course-manage-actions.component';
 import CourseRevisions from './course-revisions.component';
+import DownloadLessonsButton from './download-lessons-button.component';
 import EnrollButton from './enroll-button.component';
 import styles from './course-overview.scss';
 
@@ -276,6 +277,9 @@ const CourseOverview: React.FC = () => {
             >
               {t('giveFeedback', 'Give feedback')}
             </Button>
+          )}
+          {enrollment && modules.some((module) => module.lesson) && (
+            <DownloadLessonsButton courseUuid={courseUuid} course={courseStructure} />
           )}
           <CourseManageActions
             className={styles.manageActions}

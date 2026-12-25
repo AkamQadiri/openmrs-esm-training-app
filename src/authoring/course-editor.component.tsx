@@ -196,6 +196,21 @@ const CourseForm: React.FC<CourseFormProps> = ({ course, onSaved }) => {
             value={draft.passMark ?? ''}
             onChange={(_, { value }) => change({ passMark: value === '' ? null : Number(value) })}
           />
+          <NumberInput
+            id="course-valid-months"
+            label={t('validMonths', 'Certificate valid for (months)')}
+            helperText={t(
+              'validMonthsHelp',
+              'Students can take the course again from 30 days before the certificate expires, and those it was assigned to are assigned it again then. Leave it empty for a certificate that does not expire.',
+            )}
+            invalidText={t('validMonthsInvalid', 'Enter a number of months from 2 to 120')}
+            min={2}
+            max={120}
+            allowEmpty
+            hideSteppers
+            value={draft.validMonths ?? ''}
+            onChange={(_, { value }) => change({ validMonths: value === '' ? null : Number(value) })}
+          />
           {/* The server publishes only a course that has modules, which a new course gets after it is saved. A
               course that is or is about to be published keeps the toggle, so that it can be switched off. */}
           {(course?.modules?.length > 0 || course?.published || draft.published) && (

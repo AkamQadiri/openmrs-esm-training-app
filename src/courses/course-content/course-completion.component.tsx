@@ -7,7 +7,14 @@ import { InlineNotification } from '../../components';
 import { submitCourseFeedback, useCourseFeedback, useCourseStructure } from '../../resources/course.resource';
 import { useEnrollment, useFirstTryResults } from '../../resources/enrollment.resource';
 import { type CourseModule } from '../../types';
-import { formatOptionalDate, formatPercentage, getErrorMessage, translateCharacterCounter } from '../../utils/helpers';
+import {
+  countsTowardScore,
+  formatOptionalDate,
+  formatPercentage,
+  getErrorMessage,
+  hasCertificate,
+  translateCharacterCounter,
+} from '../../utils/helpers';
 import { useUnsavedChangesPrompt } from '../../utils/unsaved-changes';
 import styles from './course-completion.scss';
 
@@ -45,21 +52,15 @@ interface FirstTriesProps {
   /** The course's exercises that the student answered. */
   modules: Array<CourseModule>;
   firstTryResults: Map<string, boolean>;
-  unscoredModuleUuids: Set<string>;
-  /** Whether the course has required modules, of which alone the exercises count toward the score. */
-  hasRequiredModules: boolean;
+  /** Every module of the course, which tell the exercises that count toward the score. */
+  courseModules: Array<CourseModule>;
 }
 
 /**
  * Whether the student's first answer to each exercise was right, which is what the score counts, so that a wrong first
  * answer put right later is not mistaken for one that counts.
  */
-const FirstTries: React.FC<FirstTriesProps> = ({
-  modules,
-  firstTryResults,
-  unscoredModuleUuids,
-  hasRequiredModules,
-}) => {
+const FirstTries: React.FC<FirstTriesProps> = ({ modules, firstTryResults, courseModules }) => {
   const { t } = useTranslation();
   if (modules.length === 0) {
     return null;
@@ -70,7 +71,7 @@ const FirstTries: React.FC<FirstTriesProps> = ({
         {t('yourFirstAnswers', 'Your first answers')}
       </h2>
       <p className={styles.firstTriesNote}>
-        {hasRequiredModules
+        {courseModules.some((module) => module.required)
           ? t('firstAnswerToRequiredCounts', 'Your first answer to each required exercise counts toward your score.')
           : t('firstAnswerToEachCounts', 'Your first answer to each exercise counts toward your score.')}
       </p>
@@ -83,7 +84,7 @@ const FirstTries: React.FC<FirstTriesProps> = ({
               <Tag type={isRight ? 'green' : 'red'} size="sm">
                 {isRight ? t('right', 'Right') : t('wrong', 'Wrong')}
               </Tag>
-              {unscoredModuleUuids.has(module.uuid) && (
+              {!countsTowardScore(courseModules, module) && (
                 <span className={styles.unscored}>{t('notInScore', 'Not in the score')}</span>
               )}
             </li>
@@ -99,12 +100,7 @@ const CourseCompletion: React.FC = () => {
   const { t } = useTranslation();
   const { courseUuid } = useParams<{ courseUuid: string }>();
   const { courseStructure: course, isLoading: isLoadingCourse, error: courseError } = useCourseStructure(courseUuid);
-  const {
-    enrollment,
-    unscoredModuleUuids,
-    isLoading: isLoadingEnrollment,
-    error: enrollmentError,
-  } = useEnrollment(courseUuid);
+  const { enrollment, isLoading: isLoadingEnrollment, error: enrollmentError } = useEnrollment(courseUuid);
   const {
     firstTryResults,
     isLoading: isLoadingFirstTries,
@@ -244,7 +240,7 @@ const CourseCompletion: React.FC = () => {
                   })}
             </p>
             <div className={styles.completedActions}>
-              {enrollment.passed !== false && (
+              {hasCertificate(enrollment) && (
                 <Button
                   kind="tertiary"
                   onClick={() => navigate({ to: `${window.spaBase}/training/courses/${courseUuid}/certificate` })}
@@ -261,9 +257,16 @@ const CourseCompletion: React.FC = () => {
           <FirstTries
             modules={(course?.modules ?? []).filter((module) => firstTryResults.has(module.exercise?.uuid))}
             firstTryResults={firstTryResults}
-            unscoredModuleUuids={unscoredModuleUuids}
-            hasRequiredModules={(course?.modules ?? []).some((module) => module.required)}
+            courseModules={course?.modules ?? []}
           />
+          {enrollment.revoked && (
+            <InlineNotification
+              kind="warning"
+              lowContrast
+              hideCloseButton
+              title={t('certificateWasRevoked', 'This certificate was revoked')}
+            />
+          )}
           {enrollment.passed === false && (
             <InlineNotification
               kind="warning"
@@ -274,7 +277,7 @@ const CourseCompletion: React.FC = () => {
               })}
               subtitle={t(
                 'belowPassMarkHelp',
-                'You get a certificate once you pass. Ask your supervisor to reset the course so that you can take it again.',
+                'You get a certificate once you pass. Ask your supervisor to reset the course so that you can take it again. The exercises ask the same questions.',
               )}
             />
           )}

@@ -50,7 +50,15 @@ export interface CourseCompletion {
   score: number | null;
   passMark: number | null;
   passed: boolean | null;
+  status: CertificateStatus;
+  /** The last day the certificate is valid; null if it does not expire. */
+  dateExpires: string | null;
+  /** Why a course manager revoked the certificate. */
+  revokeReason: string | null;
 }
+
+/** Not passed says that the student completed the course below its pass mark, without a certificate. */
+export type CertificateStatus = 'VALID' | 'EXPIRED' | 'REVOKED' | 'NOT_PASSED';
 
 export interface ModuleProgress {
   uuid: string;

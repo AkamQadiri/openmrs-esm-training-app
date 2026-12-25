@@ -43,7 +43,7 @@ describe('CourseCertificate with i18next', () => {
     );
   });
 
-  it('gives the address where a training manager verifies the certificate', () => {
+  it('gives the address where anyone can check the certificate', () => {
     vi.mocked(useCourseStructure).mockReturnValue({
       courseStructure: { name: 'Registering patients', modules: [] } as CourseStructure,
       isLoading: false,
@@ -59,7 +59,7 @@ describe('CourseCertificate with i18next', () => {
     render(<CourseCertificate />);
 
     expect(screen.getByRole('region', { name: 'Certificate of completion' })).toHaveTextContent(
-      `Training managers and analysts can verify this certificate at \u2068${window.location.origin}/spa/training/verify?code=K7QX-2M9P`,
+      `Anyone can check this certificate at \u2068${window.location.origin}/openmrs/ws/rest/v1/training/certificate?code=K7QX-2M9P`,
     );
   });
 });

@@ -1,7 +1,7 @@
 @use '@carbon/layout';
 @use '@carbon/type';
 @use '@openmrs/esm-styleguide/src/vars' as *;
-@use '../../mixins';
+@use '../mixins';
 
 .certificatePage {
   display: flex;

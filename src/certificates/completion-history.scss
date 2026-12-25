@@ -1,0 +1,5 @@
+@use '../mixins';
+
+.status {
+  @include mixins.text-with-tags;
+}

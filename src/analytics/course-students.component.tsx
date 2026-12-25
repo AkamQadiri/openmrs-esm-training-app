@@ -72,12 +72,10 @@ const ExportStudentsButton: React.FC<{ courseUuid: string; courseName: string }>
     try {
       const students = await fetchAllCourseStudents(courseUuid);
       downloadCSV(
-        toCSVFileName(
-          t('courseStudentsFileName', '{{course}} students', {
-            course: courseName,
-            interpolation: { escapeValue: false },
-          }),
-        ),
+        t('courseStudentsFileName', '{{course}} students', {
+          course: courseName,
+          interpolation: { escapeValue: false },
+        }),
         [
           [
             t('name', 'Name'),
@@ -90,6 +88,9 @@ const ExportStudentsButton: React.FC<{ courseUuid: string; courseName: string }>
             t('passed', 'Passed'),
             t('assigned', 'Assigned'),
             t('dueDate', 'Due date'),
+            t('completedLate', 'Completed late'),
+            t('certificateValidUntil', 'Certificate valid until'),
+            t('certificateRevoked', 'Certificate revoked'),
           ],
           ...students.map((student) => [
             student.user.person?.display ?? '',

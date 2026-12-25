@@ -5,7 +5,8 @@ const enrollmentUrl = `${restBaseUrl}/training/enrollment`;
 /** The fields of an enrollment the app reads; searches would otherwise return only uuid and display. */
 const enrollmentRepresentation =
   'custom:(uuid,course:(uuid,display),dateCompleted,progressPercentage,lastAccessedModule:(uuid),' +
-  'assigned,dateAssigned,dateDue,overdue,test,score,passMark,passed,verificationCode)';
+  'assigned,dateAssigned,dateDue,overdue,completedLate,test,score,passMark,passed,dateExpires,revoked,canRetake,' +
+  'verificationCode)';
 
 /** Fetches every enrollment of the signed-in user. */
 export function useEnrollments() {

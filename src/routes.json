@@ -93,6 +93,18 @@
       "component": "studentCourseModal"
     },
     {
+      "name": "training-change-due-date-modal",
+      "component": "changeDueDateModal"
+    },
+    {
+      "name": "training-revoke-certificate-modal",
+      "component": "revokeCertificateModal"
+    },
+    {
+      "name": "training-course-categories-modal",
+      "component": "courseCategoriesModal"
+    },
+    {
       "name": "training-add-existing-module-modal",
       "component": "addExistingModuleModal"
     }

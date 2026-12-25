@@ -14,7 +14,7 @@ vi.mock('../../resources/enrollment.resource', () => ({ useEnrollment: vi.fn() }
 
 function mockCourse(
   dateCompleted?: string,
-  result: Pick<CourseEnrollment, 'score' | 'passed' | 'verificationCode' | 'test'> = {},
+  result: Pick<CourseEnrollment, 'score' | 'passed' | 'verificationCode' | 'test' | 'revoked'> = {},
 ) {
   vi.mocked(useSession).mockReturnValue({ user: { person: { display: 'Nadia Rahman' } } } as ReturnType<
     typeof useSession
@@ -57,7 +57,7 @@ describe('CourseCertificate', () => {
 
     const certificate = screen.getByRole('region', { name: 'Certificate of completion' });
     expect(certificate).toHaveTextContent('Verification code: {{code}}');
-    expect(certificate).toHaveTextContent('Training managers and analysts can verify this certificate at {{url}}');
+    expect(certificate).toHaveTextContent('Anyone can check this certificate at {{url}}');
   });
 
   it('leaves the verification code out of a completion without one, such as a test enrollment', () => {
@@ -101,5 +101,13 @@ describe('CourseCertificate', () => {
 
     expect(screen.queryByRole('region', { name: 'Certificate of completion' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Print/ })).not.toBeInTheDocument();
+  });
+
+  it('shows no certificate once it was revoked', () => {
+    mockCourse('2026-12-01T10:00:00.000+0000', { passed: true, revoked: true });
+    render(<CourseCertificate />);
+
+    expect(screen.queryByRole('region', { name: 'Certificate of completion' })).not.toBeInTheDocument();
+    expect(screen.getByText('This certificate was revoked')).toBeInTheDocument();
   });
 });

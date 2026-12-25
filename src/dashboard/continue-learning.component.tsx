@@ -12,8 +12,8 @@ import styles from './continue-learning.scss';
 /**
  * The courses in progress, without the test enrollments an author makes to try a draft: those due first, the one due
  * soonest (or overdue longest) first, then the others, the one the student opened last (or enrolled in last, if they
- * opened none) first. After them come the courses the student completed below the pass mark, the one completed last
- * first, which a reset lets them take again.
+ * opened none) first. After them come the courses the student completed but has to take again, the one completed last
+ * first: those below the pass mark, and those whose certificate was revoked, has expired or soon will.
  */
 export function getCoursesToContinue(courseDetails: Array<CourseDetail>) {
   const lastActivity = (detail: CourseDetail) => detail.dateLastAccessed ?? detail.dateEnrolled;
@@ -22,7 +22,7 @@ export function getCoursesToContinue(courseDetails: Array<CourseDetail>) {
     .filter((detail) => detail.dateCompleted == null)
     .sort((a, b) => compareDueDates(a.dateDue, b.dateDue) || lastActivity(b) - lastActivity(a));
   const notPassed = realCourses
-    .filter((detail) => detail.dateCompleted != null && detail.passed === false)
+    .filter((detail) => detail.dateCompleted != null && (detail.passed === false || detail.canRetake))
     .sort((a, b) => b.dateCompleted - a.dateCompleted);
   return [...inProgress, ...notPassed].map((detail) => detail.courseUuid);
 }
@@ -78,7 +78,7 @@ const ContinueLearning: React.FC<ContinueLearningProps> = ({ courseUuids }) => {
     return <ContinueLearning courseUuids={otherCourseUuids} />;
   }
 
-  if (isNotPassed) {
+  if (enrollment.dateCompleted != null) {
     return (
       <SectionCard title={title} padded>
         <article className={styles.course}>

@@ -6,7 +6,7 @@ export { default as CourseStatusTag } from './course-status-tag.component';
 export { default as DataTableWrapper } from './data-table-wrapper.component';
 export { default as DurationDisplay } from './duration-display.component';
 export { default as EnlargeableImage } from './enlargeable-image.component';
-export { default as EnrollmentTags } from './enrollment-tags.component';
+export { CompletionTags, default as EnrollmentTags } from './enrollment-tags.component';
 export { default as InlineLoading } from './inline-loading.component';
 export { default as InlineNotification } from './inline-notification.component';
 export { AddStudentsPictogram, AnalyticsPictogram, CoursesPictogram, ProgressPictogram } from './pictograms.component';

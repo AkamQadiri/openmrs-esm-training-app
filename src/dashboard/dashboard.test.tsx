@@ -221,6 +221,16 @@ describe('getCoursesToContinue', () => {
     expect(getCoursesToContinue(details)).toEqual(['latest', 'older', 'failedLater', 'failedEarlier']);
   });
 
+  it('offers a course to take again only while the student can, not once they renewed it in a later revision', () => {
+    const expired = { ...courseDetails[0], dateExpires: '2026-12-10' };
+    const details = [
+      { ...expired, courseUuid: 'renewed', canRetake: false },
+      { ...expired, courseUuid: 'expired', canRetake: true },
+    ] as Array<CourseDetail>;
+
+    expect(getCoursesToContinue(details)).toEqual(['expired']);
+  });
+
   it('does not tell a manager whose only course is a test enrollment that they completed all their courses', () => {
     vi.mocked(useUserAnalytics).mockReturnValue({
       userAnalytics: {

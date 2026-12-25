@@ -28,6 +28,7 @@ import {
   getModuleUrl,
   getResumeModule,
   getLocalizedText,
+  hasCertificate,
   hasPartialEstimate,
   isNotFoundError,
   isOpen,
@@ -159,6 +160,29 @@ const CourseOverview: React.FC = () => {
     await Promise.all([mutateEnrollment(), mutateFeedback()]);
   };
 
+  const handleRetake = () =>
+    showConfirmModal({
+      title: t('retakeQuestion', 'Take the course again?'),
+      explanation: t(
+        'retakeExplanation',
+        'You start from the first module, and the exercises ask the same questions unless the course has changed since. Your result stays on record, and a certificate that is still valid stays valid until it expires.',
+      ),
+      confirmLabel: t('retakeCourse', 'Take the course again'),
+      isDanger: false,
+      onConfirm: async () => {
+        try {
+          const { data } = await retakeCourse(enrollment.uuid);
+          await showEnrollment(data.course.uuid);
+        } catch (retakeError) {
+          showSnackbar({
+            kind: 'error',
+            title: t('retakeNotStarted', 'The course could not be started again'),
+            subtitle: getErrorMessage(t, retakeError),
+          });
+        }
+      },
+    });
+
   const handleStartOver = () =>
     showConfirmModal({
       title: t('startOverQuestion', 'Start the course over?'),
@@ -201,10 +225,15 @@ const CourseOverview: React.FC = () => {
         {scoringNote && <p className={styles.scoringNote}>{scoringNote}</p>}
         <div className={styles.headerAction}>
           <CourseProgress enrollment={enrollment} />
+          {enrollment?.canRetake && (
+            <Button kind="primary" onClick={handleRetake}>
+              {t('retakeCourse', 'Take the course again')}
+            </Button>
+          )}
           {enrollment && !isTryOutOfPublishedCourse(courseStructure, enrollment) ? (
             <Button
               ref={focusAfterEnrolling}
-              kind="primary"
+              kind={enrollment.canRetake ? 'secondary' : 'primary'}
               onClick={handleContinueCourse}
               disabled={modules.length === 0}
             >
@@ -232,7 +261,7 @@ const CourseOverview: React.FC = () => {
               {t('startOver', 'Start over')}
             </Button>
           )}
-          {enrollment?.dateCompleted && enrollment.passed !== false && (
+          {hasCertificate(enrollment) && (
             <Button
               kind="secondary"
               onClick={() => navigate({ to: `${window.spaBase}/training/courses/${courseUuid}/certificate` })}

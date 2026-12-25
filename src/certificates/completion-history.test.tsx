@@ -16,6 +16,9 @@ const completion = (uuid: string, verificationCode: string, dateCompleted: strin
   score: 90,
   passMark: 80,
   passed: true,
+  status: 'VALID',
+  dateExpires: null,
+  revokeReason: null,
 });
 
 describe('CompletionHistory', () => {
@@ -39,5 +42,25 @@ describe('CompletionHistory', () => {
     );
     expect(within(rows[1]).getByRole('link', { name: 'A1B2-C3D4' })).toBeInTheDocument();
     expect(useUserCompletions).toHaveBeenCalledWith('amina-uuid');
+  });
+
+  it('links a student to their own certificates, except a revoked one, which it gives the reason of', () => {
+    vi.mocked(useUserCompletions).mockReturnValue({
+      completions: [
+        completion('second', 'K7QX-2M9P', '2026-12-10T10:00:00.000+0000'),
+        {
+          ...completion('first', 'A1B2-C3D4', '2026-11-01T10:00:00.000+0000'),
+          status: 'REVOKED',
+          revokeReason: 'Shared',
+        },
+      ],
+      isLoading: false,
+    } as ReturnType<typeof useUserCompletions>);
+    render(<CompletionHistory userUuid="amina-uuid" isOwn />);
+
+    expect(screen.getByRole('table', { name: 'My certificates' })).toHaveTextContent('Shared');
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/spa/training/certificates/second',
+    ]);
   });
 });

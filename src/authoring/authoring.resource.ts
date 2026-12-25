@@ -25,6 +25,8 @@ export interface EditableCourse {
   published?: boolean;
   /** Null clears it, since the server keeps a field that an update leaves out. */
   passMark?: number | null;
+  /** How many months the certificate is valid. Null clears it, and the certificate then does not expire. */
+  validMonths?: number | null;
   modules?: EditableModule[];
   /** Which revision of the course this is, from 1. Read-only. */
   revision?: number;

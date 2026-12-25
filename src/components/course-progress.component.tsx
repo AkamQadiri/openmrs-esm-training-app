@@ -3,12 +3,14 @@ import classNames from 'classnames';
 import { useTranslation } from 'react-i18next';
 import { ProgressBar } from '@carbon/react';
 import { type CourseDetail, type CourseEnrollment } from '../types';
-import { formatPercentage } from '../utils/helpers';
+import { formatPercentage, hasCertificate } from '../utils/helpers';
 import styles from './course-progress.scss';
 
 interface CourseProgressProps {
   /** The student's enrollment in the course, or their course detail from the analytics; none if not enrolled. */
-  enrollment: Pick<CourseEnrollment | CourseDetail, 'progressPercentage' | 'dateCompleted' | 'passed'> | undefined;
+  enrollment:
+    | Pick<CourseEnrollment | CourseDetail, 'progressPercentage' | 'dateCompleted' | 'passed' | 'revoked'>
+    | undefined;
   className?: string;
 }
 
@@ -21,15 +23,15 @@ const CourseProgress: React.FC<CourseProgressProps> = ({ enrollment, className }
     return null;
   }
 
-  // A course completed below the pass mark is marked as an error rather than with a check. The "Not passed" tag beside
-  // the progress says why.
+  // A course completed below the pass mark, or whose certificate was revoked, is marked as an error rather than with a
+  // check. The tags beside the progress say why.
   if (enrollment.dateCompleted != null) {
     return (
       <ProgressBar
         className={progressClassName}
         label={t('completed', 'Completed')}
         value={100}
-        status={enrollment.passed === false ? 'error' : 'finished'}
+        status={hasCertificate(enrollment) ? 'finished' : 'error'}
         size="small"
       />
     );

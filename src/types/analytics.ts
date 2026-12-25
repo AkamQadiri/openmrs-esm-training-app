@@ -80,6 +80,9 @@ export interface CourseStudent {
   score?: number | null;
   /** Whether the student completed the course with a score that reaches its pass mark; null without a pass mark. */
   passed?: boolean | null;
+  completedLate?: boolean;
+  dateExpires?: string | null;
+  revoked?: boolean;
 }
 
 /** Where a student is in a course, as the report of assigned training filters by it. */

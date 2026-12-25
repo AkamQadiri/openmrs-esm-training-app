@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { Button, Layer, TextInput } from '@carbon/react';
-import { ErrorState, PageHeader } from '@openmrs/esm-framework';
+import { ErrorState, PageHeader, showSnackbar } from '@openmrs/esm-framework';
+import CertificateStatus from '../certificates/certificate-status.component';
 import {
   AnalyticsPictogram,
   InlineLoading,
@@ -11,13 +12,23 @@ import {
   StatisticsGrid,
   StatisticTile,
 } from '../components';
-import { useCompletionByCode } from '../resources/completion.resource';
-import { formatOptionalDate, formatPassed, formatPercentage, formatScore, isolate } from '../utils/helpers';
+import { restoreCertificate, useCompletionByCode } from '../resources/completion.resource';
+import { type CourseCompletion } from '../types';
+import {
+  formatOptionalDate,
+  formatPercentage,
+  formatScore,
+  getErrorMessage,
+  getPersonName,
+  isolate,
+} from '../utils/helpers';
+import { openModal } from '../utils/modal';
+import { useTrainingAccess } from '../utils/training-access';
 import styles from './verify-certificate.scss';
 
 /**
  * Finds the completion record behind a certificate by the verification code printed on it, which the address can give
- * as `?code=`, so that an analyst or manager can check that a certificate is genuine.
+ * as `?code=`, so that an analyst or manager can check that a certificate is genuine, and a manager can revoke it.
  */
 const VerifyCertificate: React.FC = () => {
   const { t } = useTranslation();
@@ -30,7 +41,7 @@ const VerifyCertificate: React.FC = () => {
     setShownCode(code);
     setTypedCode(code);
   }
-  const { completion, isLoading, error } = useCompletionByCode(code);
+  const { completion, isLoading, error, mutate } = useCompletionByCode(code);
   const title = t('verifyCertificate', 'Verify a certificate');
 
   // What the search found, said by screen readers when it shows, since the result appears away from the field.
@@ -47,10 +58,16 @@ const VerifyCertificate: React.FC = () => {
         interpolation: { escapeValue: false },
       };
       // A student who completed a course below its pass mark has a completion record but no certificate.
-      announcement =
-        completion.passed === false
-          ? t('completionRecordFoundFor', 'Completion record found, not passed: {{student}}, {{course}}', names)
-          : t('certificateFoundFor', 'Certificate found: {{student}}, {{course}}', names);
+      announcement = {
+        VALID: t('certificateFoundFor', 'Certificate found: {{student}}, {{course}}', names),
+        EXPIRED: t('expiredCertificateFoundFor', 'Expired certificate found: {{student}}, {{course}}', names),
+        REVOKED: t('revokedCertificateFoundFor', 'Revoked certificate found: {{student}}, {{course}}', names),
+        NOT_PASSED: t(
+          'completionRecordFoundFor',
+          'Completion record found, not passed: {{student}}, {{course}}',
+          names,
+        ),
+      }[completion.status];
     }
   }
 
@@ -104,10 +121,16 @@ const VerifyCertificate: React.FC = () => {
                 : undefined
             }
           />
-          {completion.passed != null && (
-            <StatisticTile label={t('passed', 'Passed')} value={formatPassed(t, completion.passed)} />
+          <StatisticTile
+            label={t('certificate', 'Certificate')}
+            value={<CertificateStatus status={completion.status} />}
+            detail={completion.revokeReason ?? undefined}
+          />
+          {completion.dateExpires && (
+            <StatisticTile label={t('validUntil', 'Valid until')} value={formatOptionalDate(completion.dateExpires)} />
           )}
         </StatisticsGrid>
+        <CertificateActions completion={completion} onChange={() => mutate()} />
       </section>
     );
   }
@@ -144,6 +167,51 @@ const VerifyCertificate: React.FC = () => {
       </p>
       {result}
     </div>
+  );
+};
+
+/** Revokes a certificate or restores a revoked one, for those who manage courses. */
+const CertificateActions: React.FC<{ completion: CourseCompletion; onChange: () => void }> = ({
+  completion,
+  onChange,
+}) => {
+  const { t } = useTranslation();
+  const { canManageCourses } = useTrainingAccess();
+  const [isRestoring, setIsRestoring] = useState(false);
+
+  const restore = async () => {
+    setIsRestoring(true);
+    try {
+      await restoreCertificate(completion.uuid);
+      showSnackbar({ kind: 'success', isLowContrast: true, title: t('certificateRestored', 'Certificate restored') });
+      onChange();
+    } catch (error) {
+      showSnackbar({
+        kind: 'error',
+        title: t('certificateNotRestored', 'The certificate could not be restored'),
+        subtitle: getErrorMessage(t, error),
+      });
+    } finally {
+      setIsRestoring(false);
+    }
+  };
+
+  if (!canManageCourses || completion.status === 'NOT_PASSED') {
+    return null;
+  }
+  return completion.status === 'REVOKED' ? (
+    <Button className={styles.action} kind="tertiary" size="md" onClick={restore} disabled={isRestoring}>
+      {t('restoreCertificate', 'Restore certificate')}
+    </Button>
+  ) : (
+    <Button
+      className={styles.action}
+      kind="danger--tertiary"
+      size="md"
+      onClick={() => openModal('training-revoke-certificate-modal', { size: 'sm', completion, onRevoke: onChange })}
+    >
+      {t('revokeCertificate', 'Revoke certificate')}
+    </Button>
   );
 };
 

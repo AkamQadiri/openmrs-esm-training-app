@@ -2,6 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { DataTableSkeleton } from '@carbon/react';
 import { ErrorState, PageHeader, useSession } from '@openmrs/esm-framework';
+import CompletionHistory from '../certificates/completion-history.component';
 import { PageTitle, ProgressPictogram, UserProgress } from '../components';
 import { useUserAnalytics } from '../resources/analytics.resource';
 import RemindersNotice from '../reminders/reminders-notice.component';
@@ -16,7 +17,8 @@ interface DashboardProps {
 
 const Dashboard: React.FC<DashboardProps> = ({ title: titleProp }) => {
   const { t } = useTranslation();
-  const { userAnalytics, isLoading, error } = useUserAnalytics(useSession()?.user?.uuid);
+  const userUuid = useSession()?.user?.uuid;
+  const { userAnalytics, isLoading, error } = useUserAnalytics(userUuid);
   const title = titleProp ?? t('dashboard', 'Dashboard');
 
   let content: React.ReactNode = null;
@@ -36,6 +38,7 @@ const Dashboard: React.FC<DashboardProps> = ({ title: titleProp }) => {
           <StartLearning allCompleted={userAnalytics.courseDetails.some((detail) => !detail.test)} />
         )}
         <UserProgress userAnalytics={userAnalytics} linkCourses />
+        <CompletionHistory userUuid={userUuid} isOwn />
       </>
     );
   }

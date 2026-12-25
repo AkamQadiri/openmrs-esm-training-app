@@ -127,6 +127,17 @@ export function getPersonName(user: UserWithPerson): string {
   return user.person?.display ?? user.display;
 }
 
+/** A user's name with the username, as students can share a name. */
+export function getNameWithUsername(t: TFunction, user: UserWithPerson): string {
+  return user.person
+    ? t('nameWithUsername', '{{name}} ({{username}})', {
+        name: isolate(user.person.display),
+        username: isolate(user.display),
+        interpolation: { escapeValue: false },
+      })
+    : user.display;
+}
+
 /** Yes or No for whether a student passed, or undefined for a course without a pass mark or not completed yet. */
 export function formatPassed(t: TFunction, passed: boolean | null | undefined): string | undefined {
   if (passed == null) {
@@ -158,6 +169,23 @@ export function compareDueDates(a: string | null | undefined, b: string | null |
 export function parseDueDate(dateDue: string): Date {
   const [year, month, day] = dateDue.split('-').map(Number);
   return new Date(year, month - 1, day, 23, 59, 59, 999);
+}
+
+/** Whether the certificate has expired or does within 30 days, from when its course can be taken again. */
+export function isExpiring(dateExpires: string | null | undefined): boolean {
+  const today = new Date();
+  return (
+    dateExpires != null &&
+    dateExpires <= toDateString(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 30))
+  );
+}
+
+/** Whether the student completed the course and has its certificate, which they can lose by a manager revoking it. */
+export function hasCertificate(
+  enrollment: Pick<CourseEnrollment | CourseDetail, 'dateCompleted' | 'passed' | 'revoked'> | null | undefined,
+): boolean {
+  // Without a pass mark, passed is null and completing the course is enough.
+  return Boolean(enrollment?.dateCompleted) && enrollment.passed !== false && !enrollment.revoked;
 }
 
 /** A date written out, such as "20 December 2026", for a certificate. */
@@ -475,7 +503,7 @@ export function canOpenModule(
 /** The status that the report of assigned training filters by: an open course past its due date is overdue. */
 export function getEnrollmentStatus(enrollment: AssignedEnrollment): EnrollmentStatus {
   if (enrollment.dateCompleted) {
-    return enrollment.passed === false ? 'NOT_PASSED' : 'COMPLETED';
+    return hasCertificate(enrollment) ? 'COMPLETED' : 'NOT_PASSED';
   }
   if (enrollment.overdue) {
     return 'OVERDUE';

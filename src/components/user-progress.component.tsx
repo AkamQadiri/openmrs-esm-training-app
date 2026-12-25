@@ -38,12 +38,10 @@ const UserProgress: React.FC<UserProgressProps> = ({ userAnalytics, linkCourses 
 
   const exportCourses = () =>
     downloadCSV(
-      toCSVFileName(
-        t('studentCoursesFileName', '{{student}} courses', {
-          student: student.name,
-          interpolation: { escapeValue: false },
-        }),
-      ),
+      t('studentCoursesFileName', '{{student}} courses', {
+        student: student.name,
+        interpolation: { escapeValue: false },
+      }),
       [
         [
           t('courseName', 'Course name'),
@@ -54,6 +52,9 @@ const UserProgress: React.FC<UserProgressProps> = ({ userAnalytics, linkCourses 
           t('lastAccessed', 'Last accessed'),
           t('completedDate', 'Completed date'),
           t('dueDate', 'Due date'),
+          t('completedLate', 'Completed late'),
+          t('certificateValidUntil', 'Certificate valid until'),
+          t('certificateRevoked', 'Certificate revoked'),
         ],
         ...userAnalytics.courseDetails.map((detail) => [
           detail.courseName,
@@ -142,7 +143,7 @@ const UserProgress: React.FC<UserProgressProps> = ({ userAnalytics, linkCourses 
         {userAnalytics.courseDetails.some((detail) => detail.passed != null) && (
           <StatisticTile
             label={t('coursesPassed', 'Courses passed')}
-            value={userAnalytics.courseDetails.filter((detail) => detail.passed === true).length}
+            value={userAnalytics.courseDetails.filter((detail) => detail.passed && !detail.revoked).length}
           />
         )}
         {userAnalytics.coursesNotPassed > 0 && (

@@ -1,8 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Tag } from '@carbon/react';
-import { formatDate } from '@openmrs/esm-framework';
-import { parseDueDate } from '../utils/helpers';
+import {} from '@openmrs/esm-framework';
+import { formatOptionalDate, isExpiring, toDateString } from '../utils/helpers';
 
 interface EnrollmentTagsProps {
   /** An enrollment, or a course detail from the analytics, whose dates are epoch milliseconds. */
@@ -13,6 +13,9 @@ interface EnrollmentTagsProps {
     dateCompleted?: string | number;
     test?: boolean;
     passed?: boolean | null;
+    completedLate?: boolean;
+    dateExpires?: string | null;
+    revoked?: boolean;
   };
 }
 
@@ -37,7 +40,50 @@ const EnrollmentTags: React.FC<EnrollmentTagsProps> = ({ enrollment }) => {
           {t('notPassed', 'Not passed')}
         </Tag>
       )}
+      <CompletionTags enrollment={enrollment} />
     </>
+  );
+};
+
+/** Whether the course was completed late, and whether its certificate expires soon, has expired or was revoked. */
+export const CompletionTags: React.FC<EnrollmentTagsProps> = ({ enrollment }) => {
+  const { t } = useTranslation();
+  return (
+    <>
+      {enrollment.completedLate && (
+        <Tag type="gray" size="sm">
+          {t('completedLate', 'Completed late')}
+        </Tag>
+      )}
+      {enrollment.revoked ? (
+        <Tag type="red" size="sm">
+          {t('certificateRevoked', 'Certificate revoked')}
+        </Tag>
+      ) : (
+        <ExpiryTag dateExpires={enrollment.dateExpires} />
+      )}
+    </>
+  );
+};
+
+/** Says that the certificate has expired, or in its last 30 days, when the course can be taken again, that it will. */
+const ExpiryTag: React.FC<{ dateExpires: string | null | undefined }> = ({ dateExpires }) => {
+  const { t } = useTranslation();
+  if (!isExpiring(dateExpires)) {
+    return null;
+  }
+  const options = {
+    date: formatOptionalDate(dateExpires),
+    interpolation: { escapeValue: false },
+  };
+  return dateExpires < toDateString(new Date()) ? (
+    <Tag type="red" size="sm">
+      {t('certificateExpiredOn', 'Certificate expired {{date}}', options)}
+    </Tag>
+  ) : (
+    <Tag type="purple" size="sm">
+      {t('certificateExpiresOn', 'Certificate expires {{date}}', options)}
+    </Tag>
   );
 };
 
@@ -53,9 +99,8 @@ const AssignmentTag: React.FC<{ dateDue?: string; overdue?: boolean }> = ({ date
   }
 
   // Not "Due Today", which reads wrong.
-  const due = parseDueDate(dateDue);
   const options = {
-    date: formatDate(due, { time: false, noToday: true }),
+    date: formatOptionalDate(dateDue),
     interpolation: { escapeValue: false },
   };
   return overdue ? (

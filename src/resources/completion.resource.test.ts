@@ -4,7 +4,19 @@ import { useOpenmrsFetchAll, useOpenmrsSWR } from '@openmrs/esm-framework';
 import { useCompletionByCode, useUserCompletions } from './completion.resource';
 import { requestedFields } from './representation.test-utils';
 
-const readFields = ['uuid', 'verificationCode', 'user', 'course', 'dateCompleted', 'score', 'passMark', 'passed'];
+const readFields = [
+  'uuid',
+  'verificationCode',
+  'user',
+  'course',
+  'dateCompleted',
+  'score',
+  'passMark',
+  'passed',
+  'status',
+  'dateExpires',
+  'revokeReason',
+];
 
 describe('completion requests', () => {
   it('ask for every field the verification page reads', () => {

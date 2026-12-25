@@ -27,3 +27,7 @@
   flex-direction: column;
   gap: layout.$spacing-05;
 }
+
+.action {
+  align-self: flex-start;
+}

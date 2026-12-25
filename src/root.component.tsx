@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { navigate, useLeftNav, useSession } from '@openmrs/esm-framework';
 import AnalyticsDashboard from './analytics/analytics-dashboard.component';
+import CompletionCertificate from './certificates/completion-certificate.component';
 import CourseEditor from './authoring/course-editor.component';
 import ExerciseEditor from './authoring/exercise-editor/exercise-editor.component';
 import LessonEditor from './authoring/lesson-editor/lesson-editor.component';
@@ -44,6 +45,7 @@ const Root: React.FC = () => {
           <Route path="/courses/:courseUuid/:contentType/:contentUuid" element={<CourseContent />} />
           <Route path="/courses/:courseUuid/complete" element={<CourseCompletion />} />
           <Route path="/courses/:courseUuid/certificate" element={<CourseCertificate />} />
+          <Route path="/certificates/:completionUuid" element={<CompletionCertificate />} />
           {canViewAnalytics && <Route path="/analytics" element={<AnalyticsDashboard />} />}
           {(canViewAnalytics || canManageCourses) && <Route path="/verify" element={<VerifyCertificate />} />}
           {canManageCourses && (

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Select, SelectItem } from '@carbon/react';
 import { getLocale, useSession } from '@openmrs/esm-framework';
@@ -69,6 +69,7 @@ interface LanguageSwitcherProps {
 /** Picks the language to edit the texts in, when the server allows more than one. */
 export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({ language, onChange, draft }) => {
   const { t } = useTranslation();
+  const id = useId();
   const languages = useEditingLanguages();
   const languageName = useLanguageName();
   if (languages.length < 2) {
@@ -77,7 +78,8 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({ language, on
 
   return (
     <Select
-      id="editing-language"
+      // The dialog of the course categories has a switcher of its own over the page's.
+      id={id}
       inline
       labelText={t('editingLanguage', 'Language')}
       value={language}

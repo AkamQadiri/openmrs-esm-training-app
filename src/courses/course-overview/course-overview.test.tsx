@@ -3,15 +3,16 @@ import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { showModal, userHasAccess } from '@openmrs/esm-framework';
+import { navigate, showModal, userHasAccess } from '@openmrs/esm-framework';
 import { useCourseFeedback, useCourseStructure } from '../../resources/course.resource';
-import { enrollInCourse, resetEnrollment, useEnrollment } from '../../resources/enrollment.resource';
+import { enrollInCourse, resetEnrollment, retakeCourse, useEnrollment } from '../../resources/enrollment.resource';
 import { type CourseEnrollment, type CourseModule, type CourseStructure } from '../../types';
 import CourseOverview from './course-overview.component';
 
 vi.mock('../../resources/enrollment.resource', () => ({
   enrollInCourse: vi.fn(),
   resetEnrollment: vi.fn(),
+  retakeCourse: vi.fn(),
   useEnrollment: vi.fn(),
 }));
 vi.mock('../../resources/course.resource', () => ({
@@ -271,6 +272,24 @@ describe('CourseOverview', () => {
 
     expect(await screen.findByRole('button', { name: 'Start course' })).toHaveFocus();
   });
+
+  it('lets a student whose certificate runs out take the course again, in its latest revision', async () => {
+    const user = userEvent.setup();
+    vi.mocked(retakeCourse).mockResolvedValue({ data: { course: { uuid: 'second-revision' } } } as never);
+    showCourseOverview(['m0', 'm2', 'm3'], {
+      ...enrollment,
+      dateCompleted: '2025-12-18T10:00:00.000+0000',
+      dateExpires: '2026-12-18',
+      canRetake: true,
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Take the course again' }));
+    await confirmDialog();
+
+    expect(retakeCourse).toHaveBeenCalledWith('enrollment-uuid');
+    expect(navigate).toHaveBeenCalledWith({ to: expect.stringContaining('/training/courses/second-revision') });
+  });
+
   it('lists the objectives, one from each line, and offers no enrollment in a revision that was replaced', () => {
     vi.mocked(userHasAccess).mockReturnValue(true);
     showCourseOverview([], null, [], null, {

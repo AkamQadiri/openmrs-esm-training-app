@@ -1,0 +1,12 @@
+@use '@carbon/layout';
+@use '@carbon/type';
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-03;
+
+  h3 {
+    @include type.type-style('heading-compact-02');
+  }
+}

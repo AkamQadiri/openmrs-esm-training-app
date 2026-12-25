@@ -5,33 +5,27 @@ import { ArrowDownIcon, ArrowUpIcon } from '@openmrs/esm-framework';
 import { type OrderingContent, type OrderingResponse } from '../../../types';
 import { useContentLanguage, useTextLanguageAttributes } from '../../../utils/content-language';
 import { getLocalizedText } from '../../../utils/helpers';
+import { type AnswerInputProps } from './answer-input';
 import styles from './ordering.scss';
 
-interface OrderingProps {
-  content: OrderingContent;
-  onResponseChange: (response: OrderingResponse) => void;
-  /** The answer the student submitted last, which the inputs start from. */
-  initialResponse?: OrderingResponse;
-  readOnly?: boolean;
-}
-
-const Ordering: React.FC<OrderingProps> = ({ content, onResponseChange, initialResponse, readOnly = false }) => {
+const Ordering: React.FC<AnswerInputProps<OrderingContent, OrderingResponse>> = ({
+  content,
+  onResponseChange,
+  initialResponse,
+  readOnly = false,
+}) => {
   const { t, i18n } = useTranslation();
   const language = useContentLanguage();
   // The tooltips reach back from the end of the row, where the buttons are, so that a long item's name stays on the
   // page. Carbon aligns them by the physical side.
   const tooltipAlignment = i18n.dir() === 'rtl' ? 'start' : 'end';
   const languageOf = useTextLanguageAttributes();
-  const [order, setOrder] = useState(() => {
-    const itemIds = content.items.map((item) => item.id);
-    // The server stores the items out of the right order, which a shuffle here could put back.
-    if (!initialResponse) {
-      return itemIds;
-    }
-    // Items removed from the exercise since the answer was submitted are left out, and items added go last.
-    const kept = initialResponse.order.filter((id) => itemIds.includes(id));
-    return [...kept, ...itemIds.filter((id) => !kept.includes(id))];
-  });
+  // The server stores the items out of the right order, which a shuffle here could put back.
+  const itemIds = content.items.map((item) => item.id);
+  // Items removed from the exercise since the answer was submitted are left out, and items added go last. An answer from
+  // before the author made this an ordering question has no order.
+  const kept = initialResponse?.order?.filter((id) => itemIds.includes(id)) ?? [];
+  const [order, setOrder] = useState([...kept, ...itemIds.filter((id) => !kept.includes(id))]);
 
   // Moving an item in the page would drop the focus. After a key press the moved item's button keeps it, or its other
   // button once the item reaches the end, where the pressed one is disabled. After a click the item itself takes it,
@@ -51,8 +45,8 @@ const Ordering: React.FC<OrderingProps> = ({ content, onResponseChange, initialR
 
   // The server puts no item in its right place, so its order becomes an answer only with the first move.
   useEffect(() => {
-    if (initialResponse) {
-      onResponseChange({ order });
+    if (kept.length > 0) {
+      onResponseChange({ order }, true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -62,7 +56,7 @@ const Ordering: React.FC<OrderingProps> = ({ content, onResponseChange, initialR
     const newOrder = [...order];
     [newOrder[index], newOrder[newIndex]] = [newOrder[newIndex], newOrder[index]];
     setOrder(newOrder);
-    onResponseChange({ order: newOrder });
+    onResponseChange({ order: newOrder }, true);
     const isAtEnd = newIndex === 0 || newIndex === order.length - 1;
     const focusedDirection = isAtEnd ? (direction === 'up' ? 'down' : 'up') : direction;
     setFocusTarget(byKeyboard ? `${order[index]}-${focusedDirection}` : order[index]);

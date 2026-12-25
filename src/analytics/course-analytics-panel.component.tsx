@@ -1,13 +1,20 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ComboBox, DataTableSkeleton, Layer, SelectSkeleton, Tag } from '@carbon/react';
+import { DataTableSkeleton, Layer, SelectSkeleton, Tag } from '@carbon/react';
 import { EmptyCard, ErrorState } from '@openmrs/esm-framework';
 import { DataTableWrapper, ModuleTypeTag, SectionCard, StatisticsGrid, StatisticTile } from '../components';
 import { useCourseAnalytics } from '../resources/analytics.resource';
 import { useAllCourses } from '../resources/course.resource';
-import { type Course, type CourseAnalytics, type ModuleStatistics, type UserWithPerson } from '../types';
+import {
+  type AnswerCount,
+  type Course,
+  type CourseAnalytics,
+  type ModuleStatistics,
+  type UserWithPerson,
+} from '../types';
 import { useExerciseTypeLabels } from '../utils/exercise-types';
-import { formatMinutes, formatNumber, formatPercentage, toSearchText, translateListBox } from '../utils/helpers';
+import { formatMinutes, formatNumber, formatPercentage, isOpen } from '../utils/helpers';
+import CourseComboBox from './course-combo-box.component';
 import CourseStudents from './course-students.component';
 import panelStyles from './analytics-panel.scss';
 import styles from './course-analytics-panel.scss';
@@ -26,9 +33,9 @@ const CourseAnalyticsPanel: React.FC<CourseAnalyticsPanelProps> = ({ onSelectStu
   // status and revision shown with them.
   const isClosed = (course: Course) => course.retired || course.superseded;
   const sortedCourses = [
-    ...courses.filter((course) => course.published && !course.retired),
-    ...courses.filter((course) => !course.published && !course.retired),
-    ...courses.filter((course) => course.retired),
+    ...courses.filter(isOpen),
+    ...courses.filter((course) => !course.published && !isClosed(course)),
+    ...courses.filter(isClosed),
   ];
   const selectedCourse =
     selectedCourseUuid === undefined
@@ -63,32 +70,13 @@ const CourseAnalyticsPanel: React.FC<CourseAnalyticsPanelProps> = ({ onSelectStu
     <div className={panelStyles.panel}>
       {/* The layer gives the field the white background it needs on the gray page. */}
       <Layer>
-        <ComboBox<Course>
-          translateWithId={translateListBox(t)}
+        <CourseComboBox
           id="course-select"
           className={panelStyles.filter}
           titleText={t('selectCourse', 'Select course')}
-          items={sortedCourses}
-          selectedItem={selectedCourse ?? null}
-          itemToString={(course) => course?.name ?? ''}
-          itemToElement={(course) => (
-            <span className={panelStyles.courseOption}>
-              <span dir="auto">{course.name}</span>
-              <span className={panelStyles.courseStatus}>
-                {course.retired && t('retired', 'Retired')}
-                {!course.retired && (course.published ? t('published', 'Published') : t('unpublished', 'Unpublished'))}
-              </span>
-            </span>
-          )}
-          // The field holds the chosen course's name until the user types, and then the courses with a name in any
-          // language that has the text are offered, as the catalog search finds them.
-          shouldFilterItem={({ item, inputValue }) =>
-            inputValue === selectedCourse?.name ||
-            [item.name, ...Object.values(item.names ?? {})].some((name) =>
-              toSearchText(name).includes(toSearchText(inputValue ?? '')),
-            )
-          }
-          onChange={({ selectedItem }) => setSelectedCourseUuid(selectedItem?.uuid ?? null)}
+          courses={sortedCourses}
+          value={selectedCourse ?? null}
+          onChange={(course) => setSelectedCourseUuid(course?.uuid ?? null)}
         />
       </Layer>
       {content}
@@ -250,50 +238,86 @@ const CourseStatistics: React.FC<{ courseAnalytics: CourseAnalytics }> = ({ cour
   );
 };
 
-/** The answers students gave on their first try at each multiple choice and true or false exercise. */
+/**
+ * How students answered on their first try: how often each answer was given to a multiple choice or true or false
+ * question, and how many had each question of an exercise with several right.
+ */
 const AnswerDistributions: React.FC<{ moduleStatistics: Array<ModuleStatistics> }> = ({ moduleStatistics }) => {
   const { t } = useTranslation();
-  const exercises = moduleStatistics.filter((stat) => stat.answerDistribution?.length > 0);
+  const exercises = moduleStatistics.filter(
+    (stat) => stat.answerDistribution?.length > 0 || stat.questions?.length > 0,
+  );
   const title = t('firstTryAnswers', 'Answers on the first try');
 
   if (exercises.length === 0) {
     return null;
   }
 
+  return (
+    <SectionCard title={title} padded>
+      {exercises.map((stat) => (
+        <section key={stat.moduleUuid} className={styles.answerDistribution}>
+          <h3 dir="auto">{stat.name}</h3>
+          {stat.answerDistribution && (
+            <AnswerTable
+              ariaLabel={stat.name}
+              answers={stat.answerDistribution}
+              studentsAnswered={stat.studentsAnswered}
+            />
+          )}
+          {stat.questions?.map((question, index) => (
+            <section key={question.id} className={styles.answerDistribution}>
+              <h4>
+                {t('questionRightOnFirstTry', 'Question {{number}}: {{rate}} right on the first try', {
+                  number: index + 1,
+                  rate: formatPercentage(question.firstTryPassRate),
+                })}
+              </h4>
+              {question.answerDistribution && (
+                <AnswerTable
+                  ariaLabel={t('questionNumber', 'Question {{number}}', { number: index + 1 })}
+                  answers={question.answerDistribution}
+                  studentsAnswered={stat.studentsAnswered}
+                />
+              )}
+            </section>
+          ))}
+        </section>
+      ))}
+    </SectionCard>
+  );
+};
+
+interface AnswerTableProps {
+  ariaLabel: string;
+  answers: Array<AnswerCount>;
+  /** Whom the shares are of. They add up to more than 100% where a student can give several answers. */
+  studentsAnswered: number;
+}
+
+const AnswerTable: React.FC<AnswerTableProps> = ({ ariaLabel, answers, studentsAnswered }) => {
+  const { t } = useTranslation();
   const headers = [
     { key: 'answer', header: t('answerHeader', 'Answer') },
     { key: 'students', header: t('students', 'Students') },
     { key: 'share', header: t('share', 'Share') },
   ];
-
-  return (
-    <SectionCard title={title} padded>
-      {exercises.map((stat) => {
-        const total = stat.answerDistribution.reduce((sum, answer) => sum + answer.count, 0);
-        const rows = stat.answerDistribution.map((answer) => ({
-          id: answer.answer,
-          answer: (
-            <span className={styles.textWithTags}>
-              {answer.label ?? (answer.answer === 'true' ? t('true', 'True') : t('false', 'False'))}
-              {answer.correct && (
-                <Tag type="green" size="sm">
-                  {t('correctAnswerTag', 'Correct answer')}
-                </Tag>
-              )}
-            </span>
-          ),
-          students: answer.count,
-          share: total > 0 ? formatPercentage((answer.count * 100) / total) : '-',
-        }));
-        return (
-          <section key={stat.moduleUuid} className={styles.answerDistribution}>
-            <h3 dir="auto">{stat.name}</h3>
-            <DataTableWrapper ariaLabel={stat.name} rows={rows} headers={headers} />
-          </section>
-        );
-      })}
-    </SectionCard>
-  );
+  const rows = answers.map((answer) => ({
+    id: answer.answer,
+    answer: (
+      <span className={styles.textWithTags}>
+        {answer.label ?? (answer.answer === 'true' ? t('true', 'True') : t('false', 'False'))}
+        {answer.correct && (
+          <Tag type="green" size="sm">
+            {t('correctAnswerTag', 'Correct answer')}
+          </Tag>
+        )}
+      </span>
+    ),
+    students: answer.count,
+    share: studentsAnswered > 0 ? formatPercentage((answer.count * 100) / studentsAnswered) : '-',
+  }));
+  return <DataTableWrapper ariaLabel={ariaLabel} rows={rows} headers={headers} />;
 };
 
 export default CourseAnalyticsPanel;

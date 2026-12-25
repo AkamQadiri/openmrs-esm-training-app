@@ -196,6 +196,13 @@ const StudentCourseModal: React.FC<StudentCourseModalProps> = ({ detail, student
                   : t('attemptWrong', '{{number}}: wrong', { number: index + 1 })}
               </Tag>
             ))}
+            {attempts.at(-1)?.problems.length > 0 && (
+              <ul aria-label={t('lastCheckFound', 'What the last check found')} className={styles.problems}>
+                {attempts.at(-1).problems.map((problem) => (
+                  <li key={problem}>{problem}</li>
+                ))}
+              </ul>
+            )}
           </span>
         ) : (
           ''

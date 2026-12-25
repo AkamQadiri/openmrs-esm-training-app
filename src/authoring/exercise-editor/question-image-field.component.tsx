@@ -2,9 +2,9 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@carbon/react';
 import { type ExerciseImage } from '../../types';
-import { hasEnglish, isWebAddress } from '../../utils/helpers';
+import { hasEnglish } from '../../utils/helpers';
 import LocalizedTextInput from '../localized-text-input.component';
-import MediaField from '../lesson-editor/media-field.component';
+import MediaField, { hasMedia } from '../lesson-editor/media-field.component';
 import { useEnglishTextError } from './exercise-content';
 import styles from '../editor-page.scss';
 
@@ -12,6 +12,7 @@ import styles from '../editor-page.scss';
 type DraftImage = Partial<ExerciseImage>;
 
 interface QuestionImageFieldProps {
+  id: string;
   image: DraftImage | undefined;
   onChange: (image: DraftImage | undefined) => void;
   onUploadingChange: (isUploading: boolean) => void;
@@ -21,38 +22,40 @@ interface QuestionImageFieldProps {
 
 /** Whether the image, if there is one, has the file and the English text the server requires. */
 export function isQuestionImageComplete(image: DraftImage | undefined): boolean {
-  return !image || (hasFile(image) && hasEnglish(image.alt));
-}
-
-/** Whether the image has an uploaded file, or a link to one at a web address, the only kind the server takes. */
-function hasFile(image: DraftImage): boolean {
-  return Boolean(image.uuid) || isWebAddress(image.url);
+  return !image || (hasMedia(image) && hasEnglish(image.alt));
 }
 
 /** An optional image shown with the question, uploaded or linked, with what it shows for those who cannot see it. */
-const QuestionImageField: React.FC<QuestionImageFieldProps> = ({ image, onChange, onUploadingChange, showErrors }) => {
+const QuestionImageField: React.FC<QuestionImageFieldProps> = ({
+  id,
+  image,
+  onChange,
+  onUploadingChange,
+  showErrors,
+}) => {
   const { t } = useTranslation();
   const englishTextError = useEnglishTextError(showErrors);
   // Emptied of its file and its text, the image is gone.
-  const change = (changed: DraftImage) => onChange(changed.uuid || changed.url || changed.alt ? changed : undefined);
+  const change = (changed: DraftImage) =>
+    onChange(changed.uuid || changed.url || changed.alt || changed.languages ? changed : undefined);
 
   return (
     <fieldset className={styles.fieldGroup}>
       <legend className="cds--label">{t('questionImageOptional', 'Image with the question (optional)')}</legend>
       <MediaField
-        id="exercise-image"
+        id={`${id}-image`}
         kind="image"
         properties={image ?? {}}
         onChange={change}
         onUploadingChange={onUploadingChange}
         invalidText={
-          showErrors && image && !hasFile(image) ? t('uploadOrLinkImage', 'Upload or link an image') : undefined
+          showErrors && image && !hasMedia(image) ? t('uploadOrLinkImage', 'Upload or link an image') : undefined
         }
       />
       {image && (
         <>
           <LocalizedTextInput
-            id="exercise-image-alt"
+            id={`${id}-image-alt`}
             labelText={t('altText', 'Text for screen readers')}
             helperText={t('altTextHelper', 'Describes the image for those who cannot see it.')}
             value={image.alt}

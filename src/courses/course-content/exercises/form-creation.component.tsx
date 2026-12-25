@@ -4,22 +4,15 @@ import { Accordion, AccordionItem, Button, Link } from '@carbon/react';
 import { useSession } from '@openmrs/esm-framework';
 import { type FormCreationContent, type FormCreationResponse, type LocalizedText } from '../../../types';
 import { useContentLanguage } from '../../../utils/content-language';
-import { getLocalizedText, withUsername } from '../../../utils/helpers';
+import { formatYesNo, getLocalizedText, withUsername } from '../../../utils/helpers';
+import { type AnswerInputProps } from './answer-input';
 import RequirementField from './requirement-field.component';
 import UuidInput from './uuid-input.component';
 import requirementStyles from './requirements.scss';
 import styles from './form-creation.scss';
 
-interface FormCreationProps {
-  content: FormCreationContent;
-  onResponseChange: (response: FormCreationResponse | null) => void;
-  /** The answer the student submitted last, which the inputs start from. */
-  initialResponse?: FormCreationResponse;
-  readOnly?: boolean;
-}
-
 /* Pages, sections and questions have no ids and do not change while shown, so they are keyed by index. */
-const FormCreation: React.FC<FormCreationProps> = ({
+const FormCreation: React.FC<AnswerInputProps<FormCreationContent, FormCreationResponse>> = ({
   content,
   onResponseChange,
   initialResponse,
@@ -30,8 +23,6 @@ const FormCreation: React.FC<FormCreationProps> = ({
   const session = useSession();
   const { requirements } = content;
   const localize = (text: LocalizedText) => getLocalizedText(language, text);
-  // A yes-or-no requirement left out means no, which is graded too.
-  const yesOrNo = (value: boolean) => (value ? t('yes', 'Yes') : t('no', 'No'));
 
   return (
     <>
@@ -49,7 +40,7 @@ const FormCreation: React.FC<FormCreationProps> = ({
         />
         <RequirementField
           label={t('published', 'Published')}
-          value={yesOrNo(requirements.published ?? false)}
+          value={formatYesNo(t, requirements.published ?? false)}
           copyable={false}
         />
       </dl>
@@ -76,7 +67,7 @@ const FormCreation: React.FC<FormCreationProps> = ({
                         />
                         <RequirementField
                           label={t('keepSectionExpanded', 'Keep section expanded')}
-                          value={yesOrNo(section.isExpanded ?? false)}
+                          value={formatYesNo(t, section.isExpanded ?? false)}
                           copyable={false}
                         />
                       </dl>
@@ -111,7 +102,7 @@ const FormCreation: React.FC<FormCreationProps> = ({
                                 <RequirementField
                                   className={styles.questionField}
                                   label={t('requiredQuestion', 'Required')}
-                                  value={yesOrNo(question.required ?? false)}
+                                  value={formatYesNo(t, question.required ?? false)}
                                   copyable={false}
                                 />
                                 {(localize(question.questionOptions.concept.name) ||
@@ -234,7 +225,7 @@ const FormCreation: React.FC<FormCreationProps> = ({
         id="form-uuid-input"
         labelText={t('formUuidOptional', 'Or enter the UUID of your form')}
         initialValue={initialResponse?.formUuid}
-        onChange={(uuid) => onResponseChange(uuid === null ? null : uuid ? { formUuid: uuid } : {})}
+        onChange={(uuid) => onResponseChange(uuid ? { formUuid: uuid } : {}, uuid !== null)}
         readOnly={readOnly}
       />
     </>

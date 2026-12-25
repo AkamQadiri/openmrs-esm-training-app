@@ -5,12 +5,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { useSession } from '@openmrs/esm-framework';
 import {
   type ConceptCreationContent,
-  type Exercise,
   type FillInBlankContent,
   type FormCreationContent,
   type MatchingContent,
   type MultipleChoiceContent,
   type OrderingContent,
+  type Question,
   type TrueFalseContent,
 } from '../../../types';
 import ConceptCreation from './concept-creation.component';
@@ -20,6 +20,7 @@ import FormCreation from './form-creation.component';
 import Matching from './matching.component';
 import MultipleChoice from './multiple-choice.component';
 import Ordering from './ordering.component';
+import { type SingleQuestion } from './question-inputs.component';
 import RequirementField from './requirement-field.component';
 import TrueFalse from './true-false.component';
 
@@ -65,11 +66,12 @@ describe('the answer a retry starts from', () => {
     [
       'multiple choice',
       <MultipleChoice
+        shuffleSeed="attempt"
         content={multipleChoiceContent}
         onResponseChange={vi.fn()}
-        initialResponse={{ selectedOption: 'b' }}
+        initialResponse={{ selectedOptions: ['b'] }}
       />,
-      { selectedOption: 'b' },
+      { selectedOptions: ['b'] },
     ],
     [
       'true/false',
@@ -103,16 +105,42 @@ describe('the answer a retry starts from', () => {
     const onResponseChange = vi.fn();
     render(React.cloneElement(element, { onResponseChange }));
 
-    expect(onResponseChange).toHaveBeenLastCalledWith(response);
+    expect(onResponseChange).toHaveBeenLastCalledWith(response, true);
+  });
+
+  it('is empty when the author has changed the question so that the answer no longer fits', () => {
+    const onResponseChange = vi.fn();
+    render(
+      <>
+        <MultipleChoice
+          shuffleSeed="attempt"
+          content={multipleChoiceContent}
+          onResponseChange={onResponseChange}
+          initialResponse={{ selectedOptions: ['a', 'b'] }}
+        />
+        <TrueFalse
+          content={trueFalseContent}
+          onResponseChange={onResponseChange}
+          initialResponse={{ selectedOptions: ['a'] } as never}
+        />
+        <Ordering content={orderingContent} onResponseChange={onResponseChange} initialResponse={{ order: ['old'] }} />
+      </>,
+    );
+
+    for (const radio of screen.getAllByRole('radio')) {
+      expect(radio).not.toBeChecked();
+    }
+    expect(onResponseChange).not.toHaveBeenCalled();
   });
 
   it('leaves out an option that is no longer in the exercise', () => {
     const onResponseChange = vi.fn();
     render(
       <MultipleChoice
+        shuffleSeed="attempt"
         content={multipleChoiceContent}
         onResponseChange={onResponseChange}
-        initialResponse={{ selectedOption: 'removed' }}
+        initialResponse={{ selectedOptions: ['removed'] }}
       />,
     );
 
@@ -142,19 +170,18 @@ describe('the answer a retry starts from', () => {
       />,
     );
 
-    expect(onResponseChange).toHaveBeenLastCalledWith({ order: ['2', '1', '3'] });
+    expect(onResponseChange).toHaveBeenLastCalledWith({ order: ['2', '1', '3'] }, true);
   });
 });
 
 describe('CorrectAnswer', () => {
-  const exerciseOf = (exerciseType: Exercise['exerciseType'], content: object) =>
-    ({ uuid: 'e', name: 'Exercise', exerciseType, content }) as Exercise;
+  const questionOf = (type: Question['type'], content: object) => ({ type, content }) as SingleQuestion;
 
   it('names the right option of a multiple choice question', () => {
     render(
       <CorrectAnswer
-        exercise={exerciseOf('MULTIPLE_CHOICE', multipleChoiceContent)}
-        answer={{ selectedOption: 'b' }}
+        question={questionOf('MULTIPLE_CHOICE', multipleChoiceContent)}
+        answer={{ selectedOptions: ['b'] }}
       />,
     );
 
@@ -163,7 +190,7 @@ describe('CorrectAnswer', () => {
 
   it('fills each blank with its answer', () => {
     const { container } = render(
-      <CorrectAnswer exercise={exerciseOf('FILL_IN_BLANK', fillInBlankContent)} answer={{ 1: 'OpenMRS', 2: 'Java' }} />,
+      <CorrectAnswer question={questionOf('FILL_IN_BLANK', fillInBlankContent)} answer={{ 1: 'OpenMRS', 2: 'Java' }} />,
     );
 
     expect(container).toHaveTextContent('OpenMRS is written in Java.');
@@ -172,7 +199,7 @@ describe('CorrectAnswer', () => {
   it('shows the option of an answer written in other case or with spaces around it', () => {
     const { container } = render(
       <CorrectAnswer
-        exercise={exerciseOf('FILL_IN_BLANK', fillInBlankContent)}
+        question={questionOf('FILL_IN_BLANK', fillInBlankContent)}
         answer={{ 1: 'openmrs ', 2: 'JAVA' }}
       />,
     );
@@ -183,7 +210,7 @@ describe('CorrectAnswer', () => {
   it('pairs each item with its match', () => {
     render(
       <CorrectAnswer
-        exercise={exerciseOf('MATCHING', matchingContent)}
+        question={questionOf('MATCHING', matchingContent)}
         answer={{ name: 'amina', birth: 'date', phone: 'number' }}
       />,
     );
@@ -195,7 +222,7 @@ describe('CorrectAnswer', () => {
   });
 
   it('lists the items in the right order', () => {
-    render(<CorrectAnswer exercise={exerciseOf('ORDERING', orderingContent)} answer={{ order: ['2', '1', '3'] }} />);
+    render(<CorrectAnswer question={questionOf('ORDERING', orderingContent)} answer={{ order: ['2', '1', '3'] }} />);
 
     expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       'Start a visit',
@@ -226,7 +253,7 @@ describe('Ordering', () => {
 
     await user.click(screen.getAllByRole('button', { name: 'Move {{item}} down' })[0]);
 
-    expect(onResponseChange).toHaveBeenLastCalledWith({ order: ['2', '1', '3'] });
+    expect(onResponseChange).toHaveBeenLastCalledWith({ order: ['2', '1', '3'] }, true);
   });
 
   it('shows the order the learner submitted', () => {
@@ -369,7 +396,7 @@ describe('TrueFalse', () => {
 
     await user.click(screen.getByRole('radio', { name: 'False' }));
 
-    expect(onResponseChange).toHaveBeenLastCalledWith({ answer: false });
+    expect(onResponseChange).toHaveBeenLastCalledWith({ answer: false }, true);
   });
 
   it('shows the answer the learner submitted', () => {
@@ -395,12 +422,12 @@ describe('FillInBlank', () => {
     await user.tab();
     expect(firstBlank).toHaveFocus();
     await user.selectOptions(firstBlank, 'OpenMRS');
-    expect(onResponseChange).toHaveBeenLastCalledWith(null);
+    expect(onResponseChange).toHaveBeenLastCalledWith({ 1: 'OpenMRS' }, false);
 
     await user.tab();
     expect(secondBlank).toHaveFocus();
     await user.selectOptions(secondBlank, 'Java');
-    expect(onResponseChange).toHaveBeenLastCalledWith({ 1: 'OpenMRS', 2: 'Java' });
+    expect(onResponseChange).toHaveBeenLastCalledWith({ 1: 'OpenMRS', 2: 'Java' }, true);
   });
 
   it('offers each option for one blank at most', async () => {
@@ -415,32 +442,6 @@ describe('FillInBlank', () => {
         .getAllByRole('option')
         .map((option) => option.textContent),
     ).toEqual(['Choose an answer', 'Java', 'Python']);
-  });
-
-  it('shows an option the learner submitted in another language', () => {
-    render(
-      <FillInBlank
-        content={{ text: { en: 'Ask the {1}.' }, options: [{ en: 'Doctor', fr: 'Médecin' }, { en: 'Nurse' }] }}
-        onResponseChange={vi.fn()}
-        initialResponse={{ 1: 'Médecin' }}
-        readOnly
-      />,
-    );
-
-    expect((screen.getByRole('combobox') as HTMLSelectElement).selectedOptions[0]).toHaveTextContent('Doctor');
-  });
-
-  it('restores an English answer to its option before one whose other language has that text', () => {
-    render(
-      <FillInBlank
-        content={{ text: { en: 'Check the {1}.' }, options: [{ en: 'Date', fr: 'Type' }, { en: 'Type' }] }}
-        onResponseChange={vi.fn()}
-        initialResponse={{ 1: 'Type' }}
-        readOnly
-      />,
-    );
-
-    expect((screen.getByRole('combobox') as HTMLSelectElement).selectedOptions[0]).toHaveTextContent('Type');
   });
 
   it('shows the options the learner submitted', () => {
@@ -613,5 +614,49 @@ describe('RequirementField', () => {
     expect(
       await screen.findByRole('button', { name: 'Could not copy. Select the text and copy it.' }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('MultipleChoice', () => {
+  const options = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, text: { en: `Option ${id}` } }));
+
+  it('takes several options, and no answer once none is left', async () => {
+    const user = userEvent.setup();
+    const onResponseChange = vi.fn();
+    render(
+      <MultipleChoice
+        content={{ question: { en: 'Which?' }, options, multipleAnswers: true }}
+        shuffleSeed="attempt"
+        onResponseChange={onResponseChange}
+      />,
+    );
+
+    await user.click(screen.getByRole('checkbox', { name: 'Option b' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Option d' }));
+    expect(onResponseChange).toHaveBeenLastCalledWith({ selectedOptions: ['b', 'd'] }, true);
+
+    await user.click(screen.getByRole('checkbox', { name: 'Option b' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Option d' }));
+    expect(onResponseChange).toHaveBeenLastCalledWith({ selectedOptions: [] }, false);
+  });
+
+  it('shuffles the options by the attempt, the same each time it is shown', () => {
+    const shownOrder = (shuffleSeed: string) => {
+      const { unmount } = render(
+        <MultipleChoice
+          content={{ question: { en: 'Which?' }, options, shuffleOptions: true }}
+          shuffleSeed={shuffleSeed}
+          onResponseChange={vi.fn()}
+        />,
+      );
+      const order = screen.getAllByRole('radio').map((radio: HTMLInputElement) => radio.value);
+      unmount();
+      return order.join('');
+    };
+
+    const orders = ['first', 'second', 'third', 'fourth'].map(shownOrder);
+    expect(orders.map((order) => [...order].sort().join(''))).toEqual(Array(4).fill('abcde'));
+    expect(new Set(orders).size).toBeGreaterThan(1);
+    expect(shownOrder('first')).toBe(orders[0]);
   });
 });

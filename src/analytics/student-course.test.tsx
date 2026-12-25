@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { userHasAccess } from '@openmrs/esm-framework';
@@ -27,7 +27,12 @@ const modules = [
 ] as Array<CourseModule>;
 const detail = { enrollmentUuid: 'n1', courseUuid: 'c1', courseName: 'Forms', assigned: false } as CourseDetail;
 
-function showStudentCourse(privileges: Array<string>, changes: Partial<CourseDetail> = {}, courseModules = modules) {
+function showStudentCourse(
+  privileges: Array<string>,
+  changes: Partial<CourseDetail> = {},
+  courseModules = modules,
+  lastAttempts = [],
+) {
   vi.mocked(userHasAccess).mockImplementation((privilege) => privileges.includes(privilege as string));
   vi.mocked(useCourseStructure).mockReturnValue({
     courseStructure: { name: 'Forms', modules: courseModules } as CourseStructure,
@@ -36,8 +41,9 @@ function showStudentCourse(privileges: Array<string>, changes: Partial<CourseDet
   vi.mocked(useStudentModuleRecords).mockReturnValue({
     progressByModule: new Map([['m1', { uuid: 'p1', courseModule: { uuid: 'm1' }, completed: true }]]),
     attemptsByExercise: () => [
-      { uuid: 'a1', correct: false },
-      { uuid: 'a2', correct: true },
+      { uuid: 'a1', correct: false, problems: [] },
+      { uuid: 'a2', correct: true, problems: [] },
+      ...lastAttempts,
     ],
     isLoading: false,
     mutate: vi.fn().mockResolvedValue([]),
@@ -59,6 +65,16 @@ describe('StudentCourseModal', () => {
     expect(screen.getByText('{{number}}: correct')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reset: {{module}}' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reset course' })).not.toBeInTheDocument();
+  });
+
+  it('says what the last check of a practical task found', () => {
+    showStudentCourse(['View Training Analytics'], {}, modules, [
+      { uuid: 'a3', correct: false, problems: ['No concept named "Fever" was found.'] },
+    ]);
+
+    expect(
+      within(screen.getByRole('list', { name: 'What the last check found' })).getByRole('listitem'),
+    ).toHaveTextContent('No concept named "Fever" was found.');
   });
 
   it('resets a module the student started once the manager confirms it', async () => {

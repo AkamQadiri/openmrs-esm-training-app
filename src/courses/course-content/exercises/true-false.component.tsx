@@ -1,42 +1,42 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RadioButton, RadioButtonGroup } from '@carbon/react';
 import { type TrueFalseContent, type TrueFalseResponse } from '../../../types';
 import { useContentLanguage, useTextLanguageAttributes } from '../../../utils/content-language';
 import { getLocalizedText } from '../../../utils/helpers';
+import { type AnswerInputProps } from './answer-input';
 
-interface TrueFalseProps {
-  content: TrueFalseContent;
-  onResponseChange: (response: TrueFalseResponse) => void;
-  /** The answer the student submitted last, which the inputs start from. */
-  initialResponse?: TrueFalseResponse;
-  readOnly?: boolean;
-}
-
-const TrueFalse: React.FC<TrueFalseProps> = ({ content, onResponseChange, initialResponse, readOnly = false }) => {
+const TrueFalse: React.FC<AnswerInputProps<TrueFalseContent, TrueFalseResponse>> = ({
+  content,
+  onResponseChange,
+  initialResponse,
+  readOnly = false,
+}) => {
   const { t } = useTranslation();
+  const id = useId();
   const language = useContentLanguage();
   const languageOf = useTextLanguageAttributes();
-  const [selectedAnswer, setSelectedAnswer] = useState(initialResponse ? String(initialResponse.answer) : '');
+  // An answer from before the author made this a true/false question has no such value.
+  const initialAnswer = initialResponse?.answer;
+  const [selectedAnswer, setSelectedAnswer] = useState(initialAnswer == null ? '' : String(initialAnswer));
 
-  // A retry starts from the last answer, which can be submitted again unchanged.
   useEffect(() => {
-    if (initialResponse) {
-      onResponseChange({ answer: initialResponse.answer });
+    if (initialAnswer != null) {
+      onResponseChange({ answer: initialAnswer }, true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleChange = (value: string) => {
     setSelectedAnswer(value);
-    onResponseChange({ answer: value === 'true' });
+    onResponseChange({ answer: value === 'true' }, true);
   };
 
   return (
     <RadioButtonGroup
       // The question names the group, so a screen reader reads it with each option.
       legendText={<h2 {...languageOf(content.statement)}>{getLocalizedText(language, content.statement)}</h2>}
-      name="true-false-options"
+      name={`${id}-options`}
       valueSelected={selectedAnswer}
       onChange={handleChange}
       orientation="vertical"
@@ -45,8 +45,8 @@ const TrueFalse: React.FC<TrueFalseProps> = ({ content, onResponseChange, initia
       role="radiogroup"
       aria-readonly={readOnly}
     >
-      <RadioButton id="option-true" labelText={t('true', 'True')} value="true" />
-      <RadioButton id="option-false" labelText={t('false', 'False')} value="false" />
+      <RadioButton id={`${id}-true`} labelText={t('true', 'True')} value="true" />
+      <RadioButton id={`${id}-false`} labelText={t('false', 'False')} value="false" />
     </RadioButtonGroup>
   );
 };

@@ -1,10 +1,16 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { type OrderingContent } from '../../types';
+import { type OrderingContent, type QuestionSetContent } from '../../types';
 import ListEditor from '../list-editor.component';
-import { type EditableExercise } from '../authoring.resource';
+import {} from '../authoring.resource';
 import LocalizedTextInput from '../localized-text-input.component';
-import { type ExerciseTypeFormProps, randomNumberId, useEnglishTextError } from './exercise-content';
+import {
+  type ExerciseContent,
+  type ExerciseTypeFormProps,
+  getQuestions,
+  randomNumberId,
+  useEnglishTextError,
+} from './exercise-content';
 
 type OrderingFormProps = ExerciseTypeFormProps<OrderingContent, { correctOrder: string[] }>;
 
@@ -12,7 +18,15 @@ type OrderingFormProps = ExerciseTypeFormProps<OrderingContent, { correctOrder: 
  * Puts the items of an ordering exercise in the order of its answer, which the form shows them in. An exercise made
  * elsewhere, such as through REST, can store them in another order.
  */
-export function withItemsInAnswerOrder(exercise: EditableExercise): EditableExercise {
+export function withItemsInAnswerOrder<E extends ExerciseContent>(exercise: E): E {
+  if (exercise.exerciseType === 'QUESTION_SET') {
+    const questions = getQuestions(exercise).map(({ id, type, content, validation }) => ({
+      id,
+      type,
+      content: withItemsInAnswerOrder({ exerciseType: type, content, validation }).content,
+    }));
+    return { ...exercise, content: { ...exercise.content, questions } as QuestionSetContent };
+  }
   if (exercise.exerciseType !== 'ORDERING') {
     return exercise;
   }

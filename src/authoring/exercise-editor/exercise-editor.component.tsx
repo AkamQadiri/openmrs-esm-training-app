@@ -4,21 +4,12 @@ import { useParams } from 'react-router-dom';
 import { type TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Button, Checkbox, NumberInput, Select, SelectItem } from '@carbon/react';
-import { ErrorState, getLocale, navigate, showSnackbar } from '@openmrs/esm-framework';
+import { ErrorState, navigate, showSnackbar } from '@openmrs/esm-framework';
 import { InlineLoading, InlineNotification, SectionCard } from '../../components';
-import { ExercisePreview } from '../../courses/course-content/exercises/exercise-viewer.component';
-import {
-  type BaseExerciseContent,
-  type ConceptCreationContent,
-  type Exercise,
-  type ExerciseType,
-  type FillInBlankContent,
-  type FormCreationContent,
-  type MatchingContent,
-  type MultipleChoiceContent,
-} from '../../types';
+import { isPractical } from '../../courses/course-content/exercises/exercise-inputs.component';
+import ExercisePreview from '../../courses/course-content/exercises/exercise-preview.component';
+import { type BaseExerciseContent, type Exercise, type ExerciseType, type FillInBlankContent } from '../../types';
 import { confirmSaveOverNewerChanges, showConfirmModal } from '../../utils/confirm';
-import { useLanguageName } from '../../utils/content-language';
 import { useExerciseTypeLabels } from '../../utils/exercise-types';
 import {
   formatList,
@@ -42,20 +33,23 @@ import {
 } from '../authoring.resource';
 import EditorPage from '../editor-page.component';
 import LocalizedTextInput from '../localized-text-input.component';
-import ConceptCreationForm, { hasCompleteMappings, hasValidLimits } from './concept-creation-form.component';
-import QuestionImageField, { isQuestionImageComplete } from './question-image-field.component';
-import { createExerciseContent, getPreviewContent, hasEnglishTexts, useEnglishTextError } from './exercise-content';
-import FillInBlankForm, {
-  getRepeatedOptions,
-  getTranslationsWithOtherBlanks,
-  hasAnswerForEveryBlank,
-  withAnswersForBlanks,
-} from './fill-in-blank-form.component';
-import FormCreationForm, { hasRequiredFormDetails } from './form-creation-form.component';
-import MatchingForm, { hasMatchForEveryLeftItem } from './matching-form.component';
-import MultipleChoiceForm, { hasCorrectOption } from './multiple-choice-form.component';
-import OrderingForm, { withItemsInAnswerOrder } from './ordering-form.component';
-import TrueFalseForm, { hasRightAnswer } from './true-false-form.component';
+import ClinicTaskForm from './clinic-task-form.component';
+import ConceptCreationForm from './concept-creation-form.component';
+import {
+  createExerciseContent,
+  type ExerciseContent,
+  getPreviewContent,
+  getQuestions,
+  type QuestionDraft,
+  useEnglishTextError,
+} from './exercise-content';
+import { withAnswersForBlanks } from './fill-in-blank-form.component';
+import FormCreationForm from './form-creation-form.component';
+import { withItemsInAnswerOrder } from './ordering-form.component';
+import QuestionForm, { FeedbackFields } from './question-form.component';
+import QuestionImageField from './question-image-field.component';
+import QuestionSetForm from './question-set-form.component';
+import { useUnpassableReason } from './use-unpassable-reason';
 import styles from '../editor-page.scss';
 
 /** Creates an exercise at the end of a course, or edits one, which changes it in every course that uses it. */
@@ -96,7 +90,6 @@ interface ExerciseEditorFormProps {
 
 const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, modules, exercise, onRegraded }) => {
   const { t } = useTranslation();
-  const languageName = useLanguageName();
   const exerciseTypeLabels = useExerciseTypeLabels();
   const [draft, setDraft] = useState<EditableExercise>(() =>
     exercise
@@ -107,7 +100,7 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
   const [saved, setSaved] = useState(exercise && draft);
   const hasNewAnswer = Boolean(saved) && getGradingKey(draft) !== getGradingKey(saved);
   // Kept while the content is unchanged, so that a preview opened again shows the same shuffle.
-  const { exerciseType, content, validation } = draft;
+  const { exerciseType, content, validation, feedback } = draft;
   const previewContent = useMemo(
     () => getPreviewContent({ exerciseType, content, validation }, exercise),
     [exerciseType, content, validation, exercise],
@@ -126,79 +119,24 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
     setDraft((current) => ({ ...current, ...changes }));
   };
   const hasEnteredContent = useRef(false);
-  const changeAnswer = (content: unknown, validation: unknown) => {
+  const changeEntered = (changes: Partial<EditableExercise>) => {
     hasEnteredContent.current = true;
-    change({ content: content as EditableExercise['content'], validation: validation as object });
+    change(changes);
   };
   const changeType = (type: ExerciseType) => {
     hasEnteredContent.current = false;
     setBlockedSaves(0);
-    change(createExerciseContent(type));
+    // The messages about options and questions go with them.
+    change({
+      ...createExerciseContent(type),
+      feedback: { correct: draft.feedback?.correct, incorrect: draft.feedback?.incorrect },
+    });
   };
 
-  /** Why no student could get the exercise right, if that is so. */
-  const getUnpassableReason = () => {
-    if (
-      draft.exerciseType === 'MULTIPLE_CHOICE' &&
-      !hasCorrectOption(draft.content as MultipleChoiceContent, draft.validation as never)
-    ) {
-      return t('chooseCorrectOption', 'Choose the correct option.');
-    }
-    if (draft.exerciseType === 'TRUE_FALSE' && !hasRightAnswer(draft.validation as never)) {
-      return t('chooseTrueOrFalse', 'Choose whether the statement is true or false.');
-    }
-    if (
-      draft.exerciseType === 'FILL_IN_BLANK' &&
-      !hasAnswerForEveryBlank(draft.content as FillInBlankContent, draft.validation as never)
-    ) {
-      return t('chooseAnswerForEveryBlank', 'Choose the correct answer for every blank.');
-    }
-    if (
-      draft.exerciseType === 'FILL_IN_BLANK' &&
-      (draft.content as FillInBlankContent).options.some((option) => !option.en?.trim())
-    ) {
-      return t('enterEnglishOfEveryOption', 'Enter the English text of every option, which students answer with.');
-    }
-    if (draft.exerciseType === 'FILL_IN_BLANK' && getRepeatedOptions(draft.content as FillInBlankContent).length > 0) {
-      return t('giveOptionsOwnText', 'Give each option its own English text.');
-    }
-    if (draft.exerciseType === 'FILL_IN_BLANK') {
-      const languages = getTranslationsWithOtherBlanks(draft.content as FillInBlankContent);
-      if (languages.length > 0) {
-        return t('translationBlanksDiffer', 'Use the blanks of the English text in each translation: {{languages}}.', {
-          languages: formatList(languages.map(languageName)),
-          interpolation: { escapeValue: false },
-        });
-      }
-    }
-    if (
-      draft.exerciseType === 'MATCHING' &&
-      !hasMatchForEveryLeftItem(draft.content as MatchingContent, draft.validation as never)
-    ) {
-      return t('chooseMatchForEveryItem', 'Choose the match of every item in the first column.');
-    }
-    if (draft.exerciseType === 'FORM_CREATION' && !hasRequiredFormDetails(draft.content as FormCreationContent)) {
-      return t(
-        'enterFormDetails',
-        'Enter the encounter type, the English description and a version that starts with a digit. Students cannot save a form without them.',
-      );
-    }
-    if (
-      !hasEnglishTexts(draft) ||
-      !isQuestionImageComplete((draft.content as BaseExerciseContent).image) ||
-      (draft.exerciseType === 'CONCEPT_CREATION' &&
-        !(
-          hasCompleteMappings(draft.content as ConceptCreationContent) &&
-          hasValidLimits(draft.content as ConceptCreationContent)
-        ))
-    ) {
-      return t('lessonIncompleteDetail', 'Fix the marked fields, then save again.');
-    }
-    return undefined;
-  };
+  const getUnpassableReason = useUnpassableReason();
 
   // Once a save was refused, the reason stays in the form until the exercise is fixed.
-  const unpassableReason = blockedSaves > 0 ? getUnpassableReason() : undefined;
+  const unpassableReason = blockedSaves > 0 ? getUnpassableReason(draft) : undefined;
   const englishTextError = useEnglishTextError(blockedSaves > 0);
   useEffect(() => {
     if (blockedSaves > 0) {
@@ -207,7 +145,7 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
   }, [blockedSaves]);
 
   const handleSave = () => {
-    if (getUnpassableReason()) {
+    if (getUnpassableReason(draft)) {
       setBlockedSaves((count) => count + 1);
       return;
     }
@@ -289,20 +227,43 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
 
   const formProps = {
     id: 'exercise',
-    content: draft.content as never,
-    validation: draft.validation as never,
-    onChange: changeAnswer,
+    content: content as never,
+    validation: undefined,
+    onChange: (content: unknown) => changeEntered({ content: content as EditableExercise['content'] }),
     showErrors: blockedSaves > 0,
   };
-  const typeForms: Record<ExerciseType, React.ReactNode> = {
-    MULTIPLE_CHOICE: <MultipleChoiceForm {...formProps} />,
-    TRUE_FALSE: <TrueFalseForm {...formProps} />,
-    FILL_IN_BLANK: <FillInBlankForm {...formProps} />,
-    MATCHING: <MatchingForm {...formProps} />,
-    ORDERING: <OrderingForm {...formProps} />,
-    CONCEPT_CREATION: <ConceptCreationForm {...formProps} />,
-    FORM_CREATION: <FormCreationForm {...formProps} />,
+  const renderTypeForm = () => {
+    switch (exerciseType) {
+      case 'CONCEPT_CREATION':
+        return <ConceptCreationForm {...formProps} />;
+      case 'FORM_CREATION':
+        return <FormCreationForm {...formProps} />;
+      case 'CLINIC_TASK':
+        return <ClinicTaskForm {...formProps} />;
+      case 'QUESTION_SET':
+        return (
+          <QuestionSetForm
+            id="exercise"
+            exercise={draft}
+            onChange={changeEntered}
+            onUploadingChange={setIsUploading}
+            showErrors={blockedSaves > 0}
+          />
+        );
+      default:
+        return (
+          <QuestionForm
+            id="exercise"
+            question={{ type: exerciseType, content: content as QuestionDraft['content'], validation, feedback }}
+            onChange={changeEntered}
+            onUploadingChange={setIsUploading}
+            showErrors={blockedSaves > 0}
+          />
+        );
+    }
   };
+  // Every other form has the image with its question.
+  const hasImageField = isPractical(draft);
 
   return (
     <EditorPage
@@ -315,6 +276,7 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
       onSave={handleSave}
       renderPreview={(language) => (
         <ExercisePreview
+          isSaved={Boolean(saved) && !hasChanges}
           exercise={
             {
               uuid: draft.uuid,
@@ -421,30 +383,23 @@ const ExerciseEditorForm: React.FC<ExerciseEditorFormProps> = ({ courseUuid, mod
             />
           </div>
         )}
-        {typeForms[draft.exerciseType]}
-        <QuestionImageField
-          image={(draft.content as BaseExerciseContent).image}
-          onChange={(image) => changeAnswer({ ...(draft.content as BaseExerciseContent), image }, draft.validation)}
-          onUploadingChange={setIsUploading}
-          showErrors={blockedSaves > 0}
-        />
+        {renderTypeForm()}
+        {hasImageField && (
+          <QuestionImageField
+            id="exercise"
+            image={(content as BaseExerciseContent).image}
+            onChange={(image) => changeEntered({ content: { ...content, image } as EditableExercise['content'] })}
+            onUploadingChange={setIsUploading}
+            showErrors={blockedSaves > 0}
+          />
+        )}
       </SectionCard>
       <SectionCard title={t('feedback', 'Feedback')} padded>
-        <LocalizedTextInput
-          id="exercise-correct"
-          labelText={t('feedbackCorrect', 'Message for a correct answer (optional)')}
-          value={draft.feedback?.correct}
-          onChange={(correct) => change({ feedback: { ...draft.feedback, correct } })}
-          invalidText={englishTextError(draft.feedback?.correct, { optional: true })}
-          multiline
-        />
-        <LocalizedTextInput
-          id="exercise-incorrect"
-          labelText={t('feedbackIncorrect', 'Message for a wrong answer (optional)')}
-          value={draft.feedback?.incorrect}
-          onChange={(incorrect) => change({ feedback: { ...draft.feedback, incorrect } })}
-          invalidText={englishTextError(draft.feedback?.incorrect, { optional: true })}
-          multiline
+        <FeedbackFields
+          id="exercise"
+          feedback={feedback}
+          onChange={(feedback) => change({ feedback })}
+          showErrors={blockedSaves > 0}
         />
         <Checkbox
           id="exercise-retry"
@@ -503,8 +458,15 @@ async function regradeAnswers(t: TFunction, exerciseUuid: string) {
   }
 }
 
-/** The answer key as it is saved: a fill-in-blank exercise keeps the answers only of the blanks in its text. */
-function getSavedValidation(exercise: EditableExercise) {
+/** The answer key as it is saved: a text with blanks keeps the answers only of the blanks in it. */
+function getSavedValidation(exercise: ExerciseContent): object | undefined {
+  if (exercise.exerciseType === 'QUESTION_SET') {
+    const keys = getQuestions(exercise).map(({ id, type, content, validation }) => [
+      id,
+      getSavedValidation({ exerciseType: type, content, validation }),
+    ]);
+    return { questions: Object.fromEntries(keys) };
+  }
   return exercise.exerciseType === 'FILL_IN_BLANK'
     ? withAnswersForBlanks(exercise.content as FillInBlankContent, exercise.validation as never)
     : exercise.validation;

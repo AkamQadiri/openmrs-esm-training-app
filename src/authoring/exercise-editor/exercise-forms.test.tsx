@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { getLocale, useOpenmrsFetchAll, useOpenmrsSWR } from '@openmrs/esm-framework';
+import { getLocale, useDebounce, useOpenmrsFetchAll, useOpenmrsSWR } from '@openmrs/esm-framework';
 import {
   type FillInBlankContent,
   type FormCreationContent,
@@ -14,6 +14,7 @@ import { ContentLanguageProvider } from '../../utils/content-language';
 import { type EditableExercise } from '../authoring.resource';
 import DecimalInput from './decimal-input.component';
 import { createExerciseContent, type ExerciseTypeFormProps, hasEnglishTexts } from './exercise-content';
+import ConceptPicker from './concept-picker.component';
 import ConceptReferenceInput from './concept-reference-input.component';
 import FillInBlankForm, {
   getRepeatedOptions,
@@ -136,10 +137,10 @@ describe('exercise forms', () => {
         { id: 'c', text: { en: 'Neither' } },
       ],
     };
-    const latest = showForm(MultipleChoiceForm, content, { correctAnswer: 'b' });
+    const latest = showForm(MultipleChoiceForm, content, { correctAnswers: ['b'] });
 
     await user.click(removeButtons()[1]);
-    expect(latest.validation.correctAnswer).toBeUndefined();
+    expect(latest.validation.correctAnswers).toEqual([]);
 
     await user.click(screen.getByRole('button', { name: /Add option/ }));
     expect(latest.content.options.map((option) => option.id)).toEqual(['a', 'c', 'b']);
@@ -153,7 +154,7 @@ describe('exercise forms', () => {
         { id: 'b', text: { en: 'That' } },
       ],
     };
-    showForm(MultipleChoiceForm, content, { correctAnswer: 'b' });
+    showForm(MultipleChoiceForm, content, { correctAnswers: ['b'] });
 
     // The test translations leave the option's name out of the label, which is the same visible label on every option.
     expect(screen.getAllByRole('radio', { name: 'The correct answer: {{item}}' })).toHaveLength(2);
@@ -303,5 +304,40 @@ describe('exercise forms', () => {
 
     await user.type(screen.getByLabelText('Minimum'), '0,5');
     expect(screen.getByLabelText('Minimum')).toHaveValue('0.5');
+  });
+});
+
+describe('ConceptPicker', () => {
+  it("keeps the concept's uuid and its names in each language, and tells whether its values are concepts", async () => {
+    const user = userEvent.setup();
+    vi.mocked(useDebounce).mockImplementation((value) => value);
+    vi.mocked(useOpenmrsSWR).mockReturnValue({
+      data: {
+        data: {
+          results: [
+            {
+              uuid: 'malaria-test',
+              display: 'Malaria test',
+              datatype: { name: 'Coded' },
+              names: [
+                { name: 'Malaria test', locale: 'en', localePreferred: true },
+                { name: 'MT', locale: 'en', localePreferred: false },
+                { name: 'Test de paludisme', locale: 'fr', localePreferred: true },
+              ],
+            },
+          ],
+        },
+      },
+    } as never);
+    const onChange = vi.fn();
+    render(<ConceptPicker id="concept" labelText="Concept" value={undefined} onChange={onChange} />);
+
+    await user.type(screen.getByRole('combobox', { name: 'Concept' }), 'mal');
+    await user.click(screen.getByRole('option', { name: 'Malaria test' }));
+
+    expect(onChange).toHaveBeenCalledWith(
+      { id: 'malaria-test', name: { en: 'Malaria test', fr: 'Test de paludisme' } },
+      true,
+    );
   });
 });

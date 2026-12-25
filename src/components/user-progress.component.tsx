@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@carbon/react';
 import { ConfigurableLink, DownloadIcon, EmptyCard, useLayoutType } from '@openmrs/esm-framework';
 import { type UserAnalytics } from '../types';
-import { downloadCSV, toCSVDate, toCSVFileName } from '../utils/csv';
-import { formatOptionalDate, formatPassed, formatScore } from '../utils/helpers';
+import { downloadCSV, toCSVDate } from '../utils/csv';
+import { formatOptionalDate, formatPassed, formatScore, formatYesNo } from '../utils/helpers';
 import { openModal } from '../utils/modal';
 import CourseProgress from './course-progress.component';
 import DataTableWrapper from './data-table-wrapper.component';
@@ -65,6 +65,9 @@ const UserProgress: React.FC<UserProgressProps> = ({ userAnalytics, linkCourses 
           toCSVDate(detail.dateLastAccessed),
           toCSVDate(detail.dateCompleted),
           toCSVDate(detail.dateDue),
+          formatYesNo(t, detail.completedLate),
+          toCSVDate(detail.dateExpires),
+          formatYesNo(t, detail.revoked),
         ]),
       ],
     );

@@ -6,30 +6,17 @@ import { ConfigurableLink, ErrorState, showSnackbar } from '@openmrs/esm-framewo
 import { InlineNotification } from '../../../components';
 import { startExerciseAttempt, submitExerciseAttempt, useExerciseAttempts } from '../../../resources/attempt.resource';
 import { useExercise } from '../../../resources/exercise.resource';
+import { type CourseEnrollment, type ExerciseAttempt, type QuestionSetResponse } from '../../../types';
+import { getErrorMessage, isolate } from '../../../utils/helpers';
+import ExerciseInputs, { getSingleQuestion, isPractical } from './exercise-inputs.component';
 import {
-  type BaseExerciseContent,
-  type ConceptCreationResponse,
-  type CourseEnrollment,
-  type Exercise,
-  type ExerciseAttempt,
-  type FillInBlankResponse,
-  type FormCreationResponse,
-  type MatchingResponse,
-  type MultipleChoiceResponse,
-  type OrderingResponse,
-  type TrueFalseResponse,
-} from '../../../types';
-import { useContentLanguage, useTextLanguageAttributes } from '../../../utils/content-language';
-import { getErrorMessage, getLocalizedText, getMediaUrl, isolate } from '../../../utils/helpers';
-import { MediaBlock } from '../lessons/lesson-content-block.component';
-import ConceptCreation from './concept-creation.component';
-import CorrectAnswer from './correct-answer.component';
-import FillInBlank from './fill-in-blank.component';
-import FormCreation from './form-creation.component';
-import Matching from './matching.component';
-import MultipleChoice from './multiple-choice.component';
-import Ordering from './ordering.component';
-import TrueFalse from './true-false.component';
+  CorrectAnswerNotification,
+  EvaluationErrors,
+  GradeNotification,
+  HintNotification,
+} from './grade-notification.component';
+import { Instructions } from './question-inputs.component';
+import { useDraftAutosave } from './use-draft-autosave';
 import styles from './exercise-viewer.scss';
 
 interface ExerciseViewerProps {
@@ -44,6 +31,16 @@ interface ExerciseViewerProps {
 
 const ignoreResponse = () => {};
 
+/** What a student who tries again starts from: the questions they answered right the last time. */
+function getKeptAnswers(attempt: ExerciseAttempt | undefined): QuestionSetResponse | undefined {
+  const right = attempt?.correct === false && attempt.questions?.filter((question) => question.correct);
+  if (!right || right.length === 0) {
+    return undefined;
+  }
+  const { answers } = attempt.response as QuestionSetResponse;
+  return { answers: Object.fromEntries(right.map(({ id }) => [id, answers[id]])) };
+}
+
 const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
   exerciseUuid,
   enrollment,
@@ -53,12 +50,9 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
 }) => {
   const { t } = useTranslation();
   const submitReasonId = useId();
-  const language = useContentLanguage();
-  const languageOf = useTextLanguageAttributes();
-  // The student's answer, or null until it is complete enough to submit.
-  const [response, setResponse] = useState<unknown>(null);
-  // The reply to the last submission, which alone lists why the answer is wrong.
-  const [submission, setSubmission] = useState<ExerciseAttempt | null>(null);
+  // What the student entered so far, or null before they enter anything.
+  const [answer, setAnswer] = useState<{ response: unknown; isComplete: boolean } | null>(null);
+  const handleResponseChange = (response: unknown, isComplete: boolean) => setAnswer({ response, isComplete });
   const [isBusy, setIsBusy] = useState(false);
   // Why the last submission was refused, such as a check that found nothing yet, and the attempt it was for. The
   // refusal does not count, which the student is told beside the button rather than in a toast that soon goes away.
@@ -78,35 +72,52 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
   const {
     attempts,
     mutate: mutateAttempts,
+    updateResponse,
     isLoading: isLoadingAttempts,
     error: attemptsError,
   } = useExerciseAttempts(enrollment.uuid, exerciseUuid);
-  // An author can change the exercise while the student has it open. The answer then starts over, since its
-  // items may no longer exist.
+  // An author can change the exercise while the student has it open. The inputs then start over, from what was saved of
+  // the answer, since its items may no longer exist.
   const contentKey = exercise ? JSON.stringify(exercise.content) : '';
   const [answeredContentKey, setAnsweredContentKey] = useState(contentKey);
   if (contentKey !== answeredContentKey) {
     setAnsweredContentKey(contentKey);
-    setResponse(null);
+    setAnswer(null);
     setSubmitError(null);
   }
   const isLoading = isLoadingExercise || isLoadingAttempts;
   const error = exerciseError ?? attemptsError;
 
-  const openAttemptUuid = attempts.find((attempt) => attempt.status === 'IN_PROGRESS')?.uuid;
+  const openAttempt = attempts.find((attempt) => attempt.status === 'IN_PROGRESS');
+  const openAttemptUuid = openAttempt?.uuid;
+  // Counts the newer drafts loaded from the server, each of which starts the inputs over.
+  const [draftNumber, setDraftNumber] = useState(0);
+  const isDraftSaved = useDraftAutosave({
+    enrollmentUuid: enrollment.uuid,
+    attemptUuid: isBusy ? undefined : openAttemptUuid,
+    response: answer?.response,
+    savedResponse: openAttempt?.response,
+    onSaved: updateResponse,
+    onNewerDraft: () => {
+      setAnswer(null);
+      setDraftNumber((current) => current + 1);
+    },
+  });
   // Shown while the refused attempt is still open, or once another tab or a reset has closed it, but not on a later one.
   const shownSubmitError =
     submitError && (openAttemptUuid === undefined || openAttemptUuid === submitError.attemptUuid) ? submitError : null;
-  const lastCompleted = attempts.find((attempt) => attempt.status === 'COMPLETED');
-  const gradedAttempt = submission?.uuid === lastCompleted?.uuid ? submission : lastCompleted;
+  // The attempts come latest first.
+  const completedAttempts = attempts.filter((attempt) => attempt.status === 'COMPLETED');
+  const gradedAttempt: ExerciseAttempt | undefined = completedAttempts[0];
   const isFinished = gradedAttempt != null && (gradedAttempt.correct || !gradedAttempt.canRetry);
   const hasFailedAttempt = gradedAttempt != null && !gradedAttempt.correct;
   // A retry starts without the last answer's result, but keeps what helps with the next answer: the hint, the lesson
   // to read again and, for a practical task the student fixes outside this page, what it was missing.
   const showsLastResult = hasFailedAttempt && !openAttemptUuid;
   // A right answer after a wrong one does not change the score, which counts the first.
-  const firstAnswerWasWrong =
-    gradedAttempt?.correct && attempts.some((attempt) => attempt.status === 'COMPLETED' && attempt.correct === false);
+  const firstAnswerWasWrong = gradedAttempt?.correct && completedAttempts.at(-1).correct === false;
+  // Once right, the exercise can be done again for practice, which changes neither the score nor the progress.
+  const wasOnceRight = completedAttempts.some((attempt) => attempt.correct);
 
   if (isLoading) {
     return (
@@ -132,15 +143,17 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
     );
   }
 
-  // A practical exercise is checked against what the student created in OpenMRS.
-  const isPractical = exercise.exerciseType === 'CONCEPT_CREATION' || exercise.exerciseType === 'FORM_CREATION';
-  const submitLabels = isPractical
+  const isTask = isPractical(exercise);
+  const hasSeveralQuestions = exercise.exerciseType === 'QUESTION_SET';
+  const singleQuestion = getSingleQuestion(exercise);
+  const canSubmit = answer?.isComplete ?? false;
+  const submitLabels = isTask
     ? { idle: t('checkMyWork', 'Check my work'), busy: t('checking', 'Checking...') }
     : { idle: t('submit', 'Submit'), busy: t('submitting', 'Submitting...') };
 
   const handleStartExercise = async () => {
     setIsBusy(true);
-    setResponse(null);
+    setAnswer(null);
     try {
       await startExerciseAttempt(enrollment.uuid, exercise.uuid);
       await mutateAttempts();
@@ -160,10 +173,9 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
     setIsBusy(true);
     setSubmitError(null);
     try {
-      const { data } = await submitExerciseAttempt(enrollment.uuid, openAttemptUuid, response);
-      setSubmission(data);
-      setResponse(null);
+      await submitExerciseAttempt(enrollment.uuid, openAttemptUuid, answer.response);
       await mutateAttempts();
+      setAnswer(null);
       setFocusTarget('result');
       // A graded answer can complete the module, which the server decides.
       mutateEnrollment();
@@ -177,16 +189,16 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
     }
   };
 
-  const instructions = getLocalizedText(language, exercise.content.instructions);
-  const hint = getLocalizedText(language, exercise.content.hint);
-  const shownAttemptUuid = openAttemptUuid ?? lastCompleted?.uuid;
+  const shownAttemptUuid = openAttemptUuid ?? gradedAttempt?.uuid;
   // What the student should know before answering for the first time.
   const attemptNotes = [
     exercise.allowRetry === false && t('oneAttemptOnly', 'This exercise allows one attempt.'),
     countsTowardScore &&
-      (isPractical
+      (isTask
         ? t('firstCheckCounts', 'The first check that finds your work counts toward your score.')
-        : t('firstAnswerCounts', 'Your first answer counts toward your score.')),
+        : hasSeveralQuestions
+          ? t('firstAnswersCount', 'Each question counts toward your score, by your first answer to it.')
+          : t('firstAnswerCounts', 'Your first answer counts toward your score.')),
   ].filter(Boolean);
 
   return (
@@ -195,13 +207,9 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
         {exercise.name}
       </h1>
 
-      {instructions && (
-        <p className={styles.instructions} {...languageOf(exercise.content.instructions)}>
-          {instructions}
-        </p>
-      )}
+      <Instructions content={exercise.content} />
 
-      {!lastCompleted && attemptNotes.length > 0 && (
+      {!gradedAttempt && attemptNotes.length > 0 && (
         <InlineNotification
           kind="info"
           title={attemptNotes[0]}
@@ -211,20 +219,26 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
         />
       )}
 
+      {openAttemptUuid && wasOnceRight && (
+        <p>{t('practiceNote', 'This is practice. It changes neither your score nor your progress.')}</p>
+      )}
+
       {shownAttemptUuid && (
-        <div className={styles.exerciseSection}>
-          <QuestionImage exercise={exercise} />
-          <ExerciseInputs
-            // Each attempt, its grading, and changed content start the inputs over.
-            key={`${shownAttemptUuid}:${Boolean(openAttemptUuid)}:${contentKey}`}
-            exercise={exercise}
-            // The inputs report the answer they show, which only an open attempt may submit.
-            onResponseChange={openAttemptUuid ? setResponse : ignoreResponse}
-            // A graded attempt shows its answer, and a retry starts from an empty one.
-            initialResponse={openAttemptUuid ? undefined : lastCompleted?.response}
-            readOnly={!openAttemptUuid || isBusy}
-          />
-        </div>
+        <ExerciseInputs
+          // Each attempt, its grading, a newer draft and changed content start the inputs over.
+          key={`${shownAttemptUuid}:${Boolean(openAttemptUuid)}:${draftNumber}:${contentKey}`}
+          exercise={exercise}
+          shuffleSeed={shownAttemptUuid}
+          // The inputs report the answer they show, which only an open attempt may submit.
+          onResponseChange={openAttemptUuid ? handleResponseChange : ignoreResponse}
+          initialResponse={
+            openAttempt ? (openAttempt.response ?? getKeptAnswers(gradedAttempt)) : gradedAttempt.response
+          }
+          // Practice after a right answer starts without the results before it.
+          gradedAttempt={openAttempt && gradedAttempt?.correct ? undefined : gradedAttempt}
+          readOnly={!openAttemptUuid}
+          disabled={isBusy}
+        />
       )}
 
       {openAttemptUuid && (
@@ -233,24 +247,29 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
           <Button
             kind="primary"
             size="md"
-            className={classNames({ 'cds--btn--disabled': !response })}
-            aria-disabled={!response}
-            aria-describedby={response ? undefined : submitReasonId}
-            onClick={response ? handleSubmit : undefined}
+            className={classNames({ 'cds--btn--disabled': !canSubmit })}
+            aria-disabled={!canSubmit}
+            aria-describedby={canSubmit ? undefined : submitReasonId}
+            onClick={canSubmit ? handleSubmit : undefined}
             disabled={isBusy}
           >
             {isBusy ? submitLabels.busy : submitLabels.idle}
           </Button>
-          {!response && (
+          {!canSubmit && (
             <p id={submitReasonId} className={styles.submitReason}>
               {/* A practical exercise lacks an answer only while its UUID is not one. */}
-              {isPractical
+              {isTask
                 ? t('fixUuidToCheck', 'Correct the UUID, or clear it, to check your work.')
                 : exercise.exerciseType === 'ORDERING'
                   ? t('moveToSubmit', 'Move the items into the right order to submit them.')
                   : t('answerToSubmit', 'Answer every part of the exercise to submit it.')}
             </p>
           )}
+          <p role="status" className={styles.submitReason}>
+            {isDraftSaved === true && t('draftSaved', 'What you have entered is saved. You can go on later.')}
+            {isDraftSaved === false &&
+              t('draftNotSaved', 'What you have entered could not be saved. It stays here until you leave this page.')}
+          </p>
         </div>
       )}
 
@@ -259,28 +278,32 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
           <InlineNotification
             kind="error"
             title={
-              isPractical
+              isTask
                 ? t('workNotChecked', 'Your work was not checked')
                 : t('answerNotSubmitted', 'Your answer was not submitted')
             }
             lowContrast
             hideCloseButton
           >
-            <p className={styles.notificationText} dir="auto">
+            <p className={styles.answerText} dir="auto">
               {shownSubmitError.message}
             </p>
           </InlineNotification>
         )}
 
         {showsLastResult && (
-          <InlineNotification kind="error" title={t('wrongAnswer', 'Wrong answer')} lowContrast hideCloseButton>
-            {/* As children rather than the subtitle, which takes only plain text, so that it gets its direction. */}
-            {gradedAttempt.feedback && (
-              <p className={styles.notificationText} dir="auto">
-                {gradedAttempt.feedback}
-              </p>
-            )}
-          </InlineNotification>
+          <GradeNotification
+            title={
+              hasSeveralQuestions
+                ? t('someAnswersWrong', '{{count}} wrong answers', {
+                    count: gradedAttempt.questions?.filter((question) => !question.correct).length,
+                    defaultValue_one: '{{count}} wrong answer',
+                  })
+                : t('wrongAnswer', 'Wrong answer')
+            }
+            grade={gradedAttempt}
+            content={exercise.content}
+          />
         )}
 
         {/* Beside the notification, which takes no links. */}
@@ -293,35 +316,13 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
           </ConfigurableLink>
         )}
 
-        {(showsLastResult || (hasFailedAttempt && isPractical)) && gradedAttempt.evaluationErrors?.length > 0 && (
-          <InlineNotification
-            kind="error"
-            title={t('feedback', 'Feedback')}
-            subtitle={gradedAttempt.evaluationErrors.join('\n')}
-            lowContrast
-            hideCloseButton
-            className={styles.errorWithWhitespace}
-          />
+        {(showsLastResult || (hasFailedAttempt && isTask)) && <EvaluationErrors grade={gradedAttempt} />}
+
+        {showsLastResult && singleQuestion && gradedAttempt.correctAnswer != null && (
+          <CorrectAnswerNotification question={singleQuestion} answer={gradedAttempt.correctAnswer} />
         )}
 
-        {showsLastResult && gradedAttempt.correctAnswer != null && (
-          <InlineNotification
-            kind="info"
-            title={t('theCorrectAnswer', 'The correct answer')}
-            lowContrast
-            hideCloseButton
-          >
-            <CorrectAnswer exercise={exercise} answer={gradedAttempt.correctAnswer} />
-          </InlineNotification>
-        )}
-
-        {hint && hasFailedAttempt && (
-          <InlineNotification kind="info" title={t('hint', 'Hint')} lowContrast hideCloseButton>
-            <p className={styles.notificationText} {...languageOf(exercise.content.hint)}>
-              {hint}
-            </p>
-          </InlineNotification>
-        )}
+        {hasFailedAttempt && <HintNotification hint={exercise.content.hint} />}
 
         {isFinished && showsLastResult && (
           <InlineNotification
@@ -333,19 +334,24 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
           />
         )}
 
-        {gradedAttempt?.correct && (
-          <InlineNotification kind="success" title={t('correctAnswer', 'Correct answer!')} lowContrast hideCloseButton>
-            {gradedAttempt.feedback && (
-              <p className={styles.notificationText} dir="auto">
-                {gradedAttempt.feedback}
-              </p>
-            )}
+        {gradedAttempt?.correct && !openAttemptUuid && (
+          <GradeNotification
+            title={
+              hasSeveralQuestions
+                ? t('allAnswersCorrect', 'Every answer is correct!')
+                : t('correctAnswer', 'Correct answer!')
+            }
+            grade={gradedAttempt}
+            content={exercise.content}
+          >
             {countsTowardScore && firstAnswerWasWrong && (
-              <p className={styles.notificationText}>
-                {t('firstWrongAnswerCounts', 'Your score counts your first answer, which was wrong.')}
+              <p className={styles.answerText}>
+                {hasSeveralQuestions
+                  ? t('firstAnswersCounted', 'Your score counts your first answer to each question.')
+                  : t('firstWrongAnswerCounts', 'Your score counts your first answer, which was wrong.')}
               </p>
             )}
-          </InlineNotification>
+          </GradeNotification>
         )}
       </div>
 
@@ -355,102 +361,13 @@ const ExerciseViewer: React.FC<ExerciseViewerProps> = ({
           {hasFailedAttempt ? t('retryExercise', 'Retry exercise') : t('startExercise', 'Start exercise')}
         </Button>
       )}
-    </article>
-  );
-};
-
-/** The exercise as students see it once they start it, for an author's preview. Nothing is submitted or graded. */
-export const ExercisePreview: React.FC<{ exercise: Exercise }> = ({ exercise }) => {
-  const { t } = useTranslation();
-  const language = useContentLanguage();
-  const languageOf = useTextLanguageAttributes();
-  const instructions = getLocalizedText(language, exercise.content.instructions);
-
-  return (
-    <article className={styles.exerciseContainer}>
-      <h1 dir="auto">{exercise.name}</h1>
-      {instructions && (
-        <p className={styles.instructions} {...languageOf(exercise.content.instructions)}>
-          {instructions}
-        </p>
+      {!openAttemptUuid && gradedAttempt?.correct && !isTask && exercise.allowRetry !== false && (
+        <Button kind="tertiary" size="md" onClick={handleStartExercise} disabled={isBusy}>
+          {t('practiceAgain', 'Practice again')}
+        </Button>
       )}
-      <div className={styles.exerciseSection}>
-        <QuestionImage exercise={exercise} />
-        <ExerciseInputs exercise={exercise} onResponseChange={ignoreResponse} />
-      </div>
-      <p className={styles.previewNote}>{t('previewNotGraded', 'Answers are not checked in the preview.')}</p>
     </article>
   );
-};
-
-/** The image shown with the question, if the exercise has one. */
-const QuestionImage: React.FC<{ exercise: Exercise }> = ({ exercise }) => {
-  const { image } = exercise.content as BaseExerciseContent;
-  const src = image && getMediaUrl(image);
-  // Keyed by the address, so that a new file gets another chance to load.
-  return src ? <MediaBlock key={src} kind="image" properties={image} src={src} /> : null;
-};
-
-interface ExerciseInputsProps {
-  exercise: Exercise;
-  onResponseChange: (response: unknown) => void;
-  /** The answer the student submitted last, in the shape the exercise's type gives, which the inputs start from. */
-  initialResponse?: unknown;
-  /** Shows the answer without letting the student change it. */
-  readOnly?: boolean;
-}
-
-/** Renders the inputs for the exercise's type. */
-const ExerciseInputs: React.FC<ExerciseInputsProps> = ({
-  exercise,
-  onResponseChange,
-  initialResponse,
-  readOnly = false,
-}) => {
-  const { t } = useTranslation();
-  // Kept as a string for exercise types this version does not know, which the API may still return.
-  const exerciseType: string = exercise.exerciseType;
-  const props = { onResponseChange, readOnly };
-
-  switch (exercise.exerciseType) {
-    case 'MULTIPLE_CHOICE':
-      return (
-        <MultipleChoice
-          content={exercise.content}
-          initialResponse={initialResponse as MultipleChoiceResponse}
-          {...props}
-        />
-      );
-    case 'TRUE_FALSE':
-      return <TrueFalse content={exercise.content} initialResponse={initialResponse as TrueFalseResponse} {...props} />;
-    case 'FILL_IN_BLANK':
-      return (
-        <FillInBlank content={exercise.content} initialResponse={initialResponse as FillInBlankResponse} {...props} />
-      );
-    case 'MATCHING':
-      return <Matching content={exercise.content} initialResponse={initialResponse as MatchingResponse} {...props} />;
-    case 'ORDERING':
-      return <Ordering content={exercise.content} initialResponse={initialResponse as OrderingResponse} {...props} />;
-    case 'CONCEPT_CREATION':
-      return (
-        <ConceptCreation
-          content={exercise.content}
-          initialResponse={initialResponse as ConceptCreationResponse}
-          decimalSeparator={exercise.decimalSeparator}
-          {...props}
-        />
-      );
-    case 'FORM_CREATION':
-      return (
-        <FormCreation content={exercise.content} initialResponse={initialResponse as FormCreationResponse} {...props} />
-      );
-    default:
-      return (
-        <p className={styles.unknownType}>
-          {t('unknownExerciseType', 'Unknown exercise type: {{type}}', { type: exerciseType })}
-        </p>
-      );
-  }
 };
 
 export default ExerciseViewer;

@@ -4,6 +4,8 @@ import { Select, SelectItem } from '@carbon/react';
 import { getLocale, useSession } from '@openmrs/esm-framework';
 import { useLanguageName } from '../utils/content-language';
 
+const languageKey = /^[a-z]{2}$/;
+
 /**
  * The two-letter languages the server allows, without regions, English first and the others by their names in the
  * user's language. Course texts are keyed by language, and exercise content must have an English text, which is the
@@ -15,11 +17,9 @@ export function useEditingLanguages() {
   const collator = new Intl.Collator(getLocale());
   const languages = allowedLocales.map((locale) => locale.split(/[-_]/)[0].toLowerCase());
   // The lesson and exercise schemas take two-letter languages only.
-  const others = new Set(languages.filter((language) => language !== 'en' && /^[a-z]{2}$/.test(language)));
+  const others = new Set(languages.filter((language) => language !== 'en' && languageKey.test(language)));
   return ['en', ...[...others].sort((a, b) => collator.compare(languageName(a), languageName(b)))];
 }
-
-const languageKey = /^[a-z]{2}$/;
 
 /**
  * Counts the texts in the draft that have English but not the language. A text is an object keyed by language only,
@@ -56,7 +56,11 @@ function countIn(draft: unknown, language: string, field?: string, parentField?:
 }
 
 function isTypedByStudents(field: string | undefined, parentField: string | undefined) {
-  return field === 'conceptName' || field === 'id' || (field === 'name' && parentField === 'concept');
+  return (
+    field === 'conceptName' ||
+    field === 'id' ||
+    (field === 'name' && ['concept', 'answer', 'severity'].includes(parentField))
+  );
 }
 
 interface LanguageSwitcherProps {

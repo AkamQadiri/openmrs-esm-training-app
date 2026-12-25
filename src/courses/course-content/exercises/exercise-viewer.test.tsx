@@ -3,13 +3,19 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSession } from '@openmrs/esm-framework';
-import { startExerciseAttempt, submitExerciseAttempt, useExerciseAttempts } from '../../../resources/attempt.resource';
+import {
+  saveDraftResponse,
+  startExerciseAttempt,
+  submitExerciseAttempt,
+  useExerciseAttempts,
+} from '../../../resources/attempt.resource';
 import { useExercise } from '../../../resources/exercise.resource';
 import { type CourseEnrollment, type Exercise, type ExerciseAttempt } from '../../../types';
 import ExerciseViewer from './exercise-viewer.component';
 
 vi.mock('../../../resources/exercise.resource', () => ({ useExercise: vi.fn() }));
 vi.mock('../../../resources/attempt.resource', () => ({
+  saveDraftResponse: vi.fn(),
   startExerciseAttempt: vi.fn(),
   submitExerciseAttempt: vi.fn(),
   useExerciseAttempts: vi.fn(),
@@ -30,10 +36,22 @@ const exercise: Exercise = {
   },
 };
 
+const fillInBlank: Exercise = {
+  uuid: 'exercise-uuid',
+  name: 'Written in',
+  exerciseType: 'FILL_IN_BLANK',
+  content: { text: { en: '{1} is written in {2}.' }, options: [{ en: 'OpenMRS' }, { en: 'Java' }] },
+};
+
 const enrollment = { uuid: 'enrollment-uuid' } as CourseEnrollment;
 
 /** The attempts the server has saved, latest first. */
 let savedAttempts: Array<ExerciseAttempt>;
+
+/** Puts a saved draft in the loaded attempts, as the hook does. */
+function updateResponse(attemptUuid: string, response: unknown) {
+  savedAttempts = savedAttempts.map((saved) => (saved.uuid === attemptUuid ? { ...saved, response } : saved));
+}
 
 function attempt(fields: Partial<ExerciseAttempt>) {
   return {
@@ -80,9 +98,10 @@ describe('ExerciseViewer', () => {
     vi.mocked(useSession).mockReturnValue({ user: { username: 'student' } } as ReturnType<typeof useSession>);
     mockUseExercise.mockReturnValue({ exercise, isLoading: false } as ReturnType<typeof useExercise>);
     savedAttempts = [];
+    vi.mocked(saveDraftResponse).mockReset().mockResolvedValue(undefined);
     mockUseExerciseAttempts.mockImplementation(
       () =>
-        ({ attempts: savedAttempts, mutate: vi.fn(), isLoading: false }) as unknown as ReturnType<
+        ({ attempts: savedAttempts, mutate: vi.fn(), updateResponse, isLoading: false }) as unknown as ReturnType<
           typeof useExerciseAttempts
         >,
     );
@@ -614,5 +633,338 @@ describe('ExerciseViewer', () => {
     expect(screen.getByText('Not quite')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Start exercise' })).not.toBeInTheDocument();
     expect(screen.getByText('No attempts left')).toBeInTheDocument();
+  });
+
+  it('saves an unfinished answer a moment after a change, and goes on from it the next time', async () => {
+    const user = userEvent.setup();
+    mockUseExercise.mockReturnValue({ exercise: fillInBlank, isLoading: false } as ReturnType<typeof useExercise>);
+    savedAttempts = [attempt({})];
+    const { unmount } = render(
+      <ExerciseViewer exerciseUuid={exercise.uuid} enrollment={enrollment} mutateEnrollment={vi.fn()} />,
+    );
+
+    await user.selectOptions(screen.getAllByRole('combobox')[0], 'OpenMRS');
+    expect(saveDraftResponse).not.toHaveBeenCalled();
+    expect(
+      await screen.findByText('What you have entered is saved. You can go on later.', {}, { timeout: 2000 }),
+    ).toBeInTheDocument();
+    expect(vi.mocked(saveDraftResponse).mock.calls).toEqual([['enrollment-uuid', 'attempt-uuid', { 1: 'OpenMRS' }]]);
+    expect(screen.getByRole('button', { name: 'Submit' })).toHaveAttribute('aria-disabled', 'true');
+
+    unmount();
+    showExerciseViewer();
+    expect(screen.getAllByRole('combobox')[0]).toHaveDisplayValue('OpenMRS');
+  });
+
+  it('saves a change at once when the student leaves, but none of an answer that was submitted', async () => {
+    const user = userEvent.setup();
+    savedAttempts = [attempt({})];
+    const view = render(
+      <ExerciseViewer exerciseUuid={exercise.uuid} enrollment={enrollment} mutateEnrollment={vi.fn()} />,
+    );
+    await user.click(screen.getByRole('radio', { name: 'True' }));
+    view.unmount();
+    expect(vi.mocked(saveDraftResponse).mock.calls).toEqual([['enrollment-uuid', 'attempt-uuid', { answer: true }]]);
+
+    vi.mocked(saveDraftResponse).mockClear();
+    gradeNextSubmission({ correct: true, canRetry: false });
+    const { unmount } = render(
+      <ExerciseViewer exerciseUuid={exercise.uuid} enrollment={enrollment} mutateEnrollment={vi.fn()} />,
+    );
+    await user.click(screen.getByRole('radio', { name: 'False' }));
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(await screen.findByText('Correct answer!')).toBeInTheDocument();
+    unmount();
+    expect(saveDraftResponse).not.toHaveBeenCalled();
+  });
+
+  it('says when what the student entered could not be saved', async () => {
+    const user = userEvent.setup();
+    vi.mocked(saveDraftResponse).mockRejectedValue(new Error('No connection'));
+    savedAttempts = [attempt({})];
+    showExerciseViewer();
+
+    await user.click(screen.getByRole('radio', { name: 'True' }));
+
+    expect(await screen.findByText(/could not be saved/, {}, { timeout: 2000 })).toBeInTheDocument();
+  });
+
+  it('lets a student practice after a right answer, whose score stays that of the first one', async () => {
+    const user = userEvent.setup();
+    savedAttempts = [attempt({ uuid: 'first', status: 'COMPLETED', correct: true, canRetry: false })];
+    showExerciseViewer(vi.fn(), undefined, true);
+
+    await user.click(screen.getByRole('button', { name: 'Practice again' }));
+    expect(screen.getByText('This is practice. It changes neither your score nor your progress.')).toBeInTheDocument();
+
+    // A wrong answer while practicing does not make the first one wrong.
+    savedAttempts = [
+      attempt({ uuid: 'third', status: 'COMPLETED', correct: true, canRetry: false }),
+      attempt({ uuid: 'second', status: 'COMPLETED', correct: false, canRetry: true }),
+      attempt({ uuid: 'first', status: 'COMPLETED', correct: true, canRetry: false }),
+    ];
+    showExerciseViewer(vi.fn(), undefined, true);
+    expect(screen.queryByText('Your score counts your first answer, which was wrong.')).not.toBeInTheDocument();
+  });
+
+  it('shows the message of the option that the student chose', () => {
+    mockUseExercise.mockReturnValue({
+      exercise: {
+        ...exercise,
+        exerciseType: 'MULTIPLE_CHOICE',
+        content: {
+          question: { en: 'Who?' },
+          options: [
+            { id: 'a', text: { en: 'A clerk' } },
+            { id: 'b', text: { en: 'A nurse' } },
+          ],
+        },
+      },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useExercise>);
+    savedAttempts = [
+      attempt({
+        status: 'COMPLETED',
+        correct: false,
+        canRetry: true,
+        response: { selectedOptions: ['a'] },
+        optionFeedback: { a: 'Clerks only register.' },
+      }),
+    ];
+    showExerciseViewer();
+
+    expect(screen.getByText('Clerks only register.')).toBeInTheDocument();
+  });
+
+  describe('with several questions', () => {
+    const questionSet = {
+      ...exercise,
+      exerciseType: 'QUESTION_SET',
+      content: {
+        questions: [
+          { id: 'q1', type: 'TRUE_FALSE', content: { statement: { en: 'First' } } },
+          { id: 'q2', type: 'TRUE_FALSE', content: { statement: { en: 'Second' }, hint: { en: 'Think again.' } } },
+        ],
+      },
+    } as Exercise;
+    const graded = {
+      uuid: 'first',
+      status: 'COMPLETED',
+      correct: false,
+      response: { answers: { q1: { answer: true }, q2: { answer: true } } },
+      questions: [
+        { id: 'q1', correct: true },
+        { id: 'q2', correct: false, feedback: 'Not this one.' },
+      ],
+    } as Partial<ExerciseAttempt>;
+    const question = (name: string) => within(screen.getByRole('radiogroup', { name }));
+
+    beforeEach(() => {
+      mockUseExercise.mockReturnValue({ exercise: questionSet, isLoading: false } as ReturnType<typeof useExercise>);
+    });
+
+    it('takes an answer to every question', async () => {
+      const user = userEvent.setup();
+      savedAttempts = [attempt({})];
+      gradeNextSubmission({ correct: true, canRetry: false });
+      showExerciseViewer();
+
+      await user.click(question('Second').getByRole('radio', { name: 'False' }));
+      expect(screen.getByRole('button', { name: 'Submit' })).toHaveAttribute('aria-disabled', 'true');
+      await user.click(question('First').getByRole('radio', { name: 'True' }));
+      await user.click(screen.getByRole('button', { name: 'Submit' }));
+
+      expect(mockSubmitExerciseAttempt).toHaveBeenCalledWith('enrollment-uuid', 'attempt-uuid', {
+        answers: { q1: { answer: true }, q2: { answer: false } },
+      });
+    });
+
+    it('says which questions are wrong, and shows their right answers once there are no more attempts', () => {
+      savedAttempts = [
+        attempt({
+          ...graded,
+          canRetry: false,
+          correctAnswer: { answers: { q1: { answer: true }, q2: { answer: false } } },
+        }),
+      ];
+      showExerciseViewer();
+
+      expect(screen.getByText('Not this one.')).toBeInTheDocument();
+      expect(screen.getAllByText('Wrong')).toHaveLength(1);
+      expect(screen.getAllByText('Correct')).toHaveLength(1);
+      // Only the wrong question's.
+      expect(screen.getAllByText('The correct answer')).toHaveLength(1);
+      expect(screen.getByText('Think again.')).toBeInTheDocument();
+    });
+
+    it('asks only the wrong questions again', async () => {
+      const user = userEvent.setup();
+      savedAttempts = [attempt({ ...graded, canRetry: true })];
+      gradeNextSubmission({ correct: true, canRetry: false });
+      showExerciseViewer();
+
+      await user.click(screen.getByRole('button', { name: 'Retry exercise' }));
+
+      expect(screen.getByRole('radiogroup', { name: 'First' })).toHaveAttribute('aria-readonly', 'true');
+      expect(question('First').getByRole('radio', { name: 'True' })).toBeChecked();
+      expect(question('Second').getByRole('radio', { name: 'True' })).not.toBeChecked();
+      await user.click(question('Second').getByRole('radio', { name: 'False' }));
+      await user.click(screen.getByRole('button', { name: 'Submit' }));
+
+      expect(mockSubmitExerciseAttempt).toHaveBeenCalledWith('enrollment-uuid', 'attempt-uuid', {
+        answers: { q1: { answer: true }, q2: { answer: false } },
+      });
+    });
+
+    it('does not show the last results with the new answers while they are being submitted', async () => {
+      const user = userEvent.setup();
+      savedAttempts = [attempt({}), attempt({ ...graded, canRetry: true })];
+      mockSubmitExerciseAttempt.mockReturnValue(new Promise(() => {}));
+      showExerciseViewer();
+
+      await user.click(question('Second').getByRole('radio', { name: 'False' }));
+      await user.click(screen.getByRole('button', { name: 'Submit' }));
+
+      expect(screen.queryByText('Wrong')).not.toBeInTheDocument();
+      expect(question('Second').getByRole('radio', { name: 'True' })).toBeDisabled();
+    });
+
+    it('asks a question again whose right option the author removed since', async () => {
+      const user = userEvent.setup();
+      const option = (id: string) => ({ id, text: { en: `Option ${id}` } });
+      mockUseExercise.mockReturnValue({
+        exercise: {
+          ...questionSet,
+          content: {
+            questions: [
+              {
+                id: 'q1',
+                type: 'MULTIPLE_CHOICE',
+                content: { question: { en: 'First' }, options: [option('b'), option('c')] },
+              },
+              { id: 'q2', type: 'TRUE_FALSE', content: { statement: { en: 'Second' } } },
+            ],
+          },
+        },
+        isLoading: false,
+      } as unknown as ReturnType<typeof useExercise>);
+      savedAttempts = [
+        attempt({}),
+        attempt({
+          ...graded,
+          canRetry: true,
+          response: { answers: { q1: { selectedOptions: ['a'] }, q2: { answer: true } } },
+        }),
+      ];
+      showExerciseViewer();
+
+      await user.click(screen.getByRole('radio', { name: 'Option b' }));
+      // Not locked by the first choice.
+      await user.click(screen.getByRole('radio', { name: 'Option c' }));
+      await user.click(question('Second').getByRole('radio', { name: 'False' }));
+      await user.click(screen.getByRole('button', { name: 'Submit' }));
+
+      expect(mockSubmitExerciseAttempt).toHaveBeenCalledWith('enrollment-uuid', 'attempt-uuid', {
+        answers: { q1: { selectedOptions: ['c'] }, q2: { answer: false } },
+      });
+    });
+
+    it.each([
+      [
+        'ORDERING',
+        {
+          items: [
+            { id: '1', text: { en: 'One' } },
+            { id: '2', text: { en: 'Two' } },
+          ],
+        },
+      ],
+      ['MATCHING', { leftItems: [{ id: '1', text: { en: 'One' } }], rightItems: [{ id: 'a', text: { en: 'Two' } }] }],
+      ['FILL_IN_BLANK', { text: { en: '{1} One' }, options: [{ en: 'Two' }] }],
+    ])('shows a question that the author made %s without the draft from before', (type, content) => {
+      savedAttempts = [attempt({ response: { answers: { q1: { selectedOptions: ['a'] } } } })];
+      mockUseExercise.mockReturnValue({
+        exercise: { ...questionSet, content: { questions: [{ id: 'q1', type, content }] } },
+        isLoading: false,
+      } as unknown as ReturnType<typeof useExercise>);
+      showExerciseViewer();
+
+      expect(screen.getByText(/One/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Submit' })).toHaveAttribute('aria-disabled', 'true');
+    });
+
+    it('goes on from a newer draft that was saved in another tab', async () => {
+      savedAttempts = [attempt({ response: { answers: { q1: { answer: true } } } })];
+      const viewer = () => (
+        <ExerciseViewer exerciseUuid={exercise.uuid} enrollment={enrollment} mutateEnrollment={vi.fn()} />
+      );
+      const { rerender } = render(viewer());
+
+      savedAttempts = [attempt({ response: { answers: { q1: { answer: false }, q2: { answer: true } } } })];
+      rerender(viewer());
+
+      expect(question('First').getByRole('radio', { name: 'False' })).toBeChecked();
+      expect(question('Second').getByRole('radio', { name: 'True' })).toBeChecked();
+    });
+  });
+
+  it('lists what a clinic task asks for, and checks it with nothing to enter', async () => {
+    const user = userEvent.setup();
+    const concept = (name: string) => ({ id: `${name}-uuid`, name: { en: name } });
+    mockUseExercise.mockReturnValue({
+      exercise: {
+        ...exercise,
+        exerciseType: 'CLINIC_TASK',
+        content: {
+          requirements: {
+            patient: { givenName: 'Amina', familyName: 'Diallo', gender: 'F', birthdate: '1990-05-17' },
+            visitType: 'Facility Visit',
+            observations: [
+              { concept: concept('Pulse'), value: '72' },
+              { concept: concept('Malaria test'), answer: concept('Negative') },
+            ],
+            allergies: [
+              {
+                concept: concept('Penicillin'),
+                severity: concept('Severe'),
+                reactions: [{ concept: concept('Rash') }],
+              },
+            ],
+            conditions: [{ concept: concept('Asthma'), status: 'ACTIVE' }],
+          },
+        },
+      },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useExercise>);
+    savedAttempts = [attempt({})];
+    gradeNextSubmission({
+      correct: false,
+      canRetry: true,
+      response: { patientUuid: 'patient-uuid' },
+      evaluationErrors: ['You have not recorded "Pulse" for the patient.'],
+    });
+    showExerciseViewer();
+
+    for (const text of [
+      'Amina',
+      'Female',
+      'Facility Visit',
+      '72',
+      'Negative',
+      'Penicillin',
+      'Severe',
+      'Rash',
+      'Active',
+    ]) {
+      expect(screen.getByText(text)).toBeInTheDocument();
+    }
+    await user.click(screen.getByRole('button', { name: 'Check my work' }));
+
+    expect(mockSubmitExerciseAttempt).toHaveBeenCalledWith('enrollment-uuid', 'attempt-uuid', {});
+    expect(screen.getByText('You have not recorded "Pulse" for the patient.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open the chart of the patient that was checked' })).toHaveAttribute(
+      'href',
+      '/spa/patient/patient-uuid/chart',
+    );
   });
 });

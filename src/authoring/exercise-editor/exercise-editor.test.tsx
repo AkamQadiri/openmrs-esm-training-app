@@ -3,7 +3,7 @@ import { MemoryRouter, useParams } from 'react-router-dom';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { showModal, showSnackbar, useOpenmrsFetchAll } from '@openmrs/esm-framework';
+import { showModal, showSnackbar, useOpenmrsFetchAll, useOpenmrsSWR } from '@openmrs/esm-framework';
 import { type ConfirmModalProps } from '../../components/confirm.modal';
 import { regradeExercise, saveExercise, useEditableCourse, useEditableExercise } from '../authoring.resource';
 import ExerciseEditor from './exercise-editor.component';
@@ -23,6 +23,7 @@ vi.mock('../authoring.resource', async (importOriginal) => ({
 
 beforeEach(() => {
   vi.mocked(useOpenmrsFetchAll).mockReturnValue({ data: undefined } as never);
+  vi.mocked(useOpenmrsSWR).mockReturnValue({ data: undefined } as never);
 });
 
 describe('ExerciseEditor', () => {
@@ -678,5 +679,168 @@ describe('ExerciseEditor', () => {
 
     expect(saveExercise).not.toHaveBeenCalled();
     expect(screen.getAllByText('Enter the text in English')).toHaveLength(1);
+  });
+
+  describe('with several questions', () => {
+    const questionSet = {
+      uuid: 'e1',
+      version: 1,
+      names: { en: 'Quiz' },
+      exerciseType: 'QUESTION_SET',
+      content: {
+        questions: [
+          { id: 'q1', type: 'TRUE_FALSE', content: { statement: { en: 'First' } } },
+          {
+            id: 'q2',
+            type: 'MULTIPLE_CHOICE',
+            content: { question: { en: 'Second' }, options: ['a', 'b', 'c'].map((id) => ({ id, text: { en: id } })) },
+          },
+          { id: 'q3', type: 'TRUE_FALSE', content: { statement: { en: 'Third' } } },
+        ],
+      },
+      validation: {
+        questions: { q1: { correctAnswer: true }, q2: { correctAnswers: ['b'] }, q3: { correctAnswer: false } },
+      },
+      feedback: { questions: { q2: { options: { a: { en: 'No' }, b: { en: 'Yes' } } } } },
+    };
+    const showEditor = (exercise: object) => {
+      vi.mocked(useParams).mockReturnValue({ courseUuid: 'c1', exerciseUuid: 'e1' });
+      vi.mocked(useEditableExercise).mockReturnValue({ exercise, mutate: vi.fn() } as never);
+      vi.mocked(useEditableCourse).mockReturnValue({ course: { modules: [] }, mutate: vi.fn() } as never);
+      vi.mocked(saveExercise).mockResolvedValue({ data: { uuid: 'e1', version: 2 } } as never);
+      render(
+        <MemoryRouter>
+          <ExerciseEditor />
+        </MemoryRouter>,
+      );
+    };
+    const removeButtons = () => screen.getAllByRole('button', { name: 'Remove {{item}}' });
+
+    it('drops what belongs to a removed question or option, whose id a new one can get', async () => {
+      const user = userEvent.setup();
+      showEditor(questionSet);
+
+      // The options of the second question come before its own button, and the first question's button before them.
+      await user.click(removeButtons()[1]);
+      await user.click(removeButtons()[0]);
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+
+      const [saved] = vi.mocked(saveExercise).mock.lastCall;
+      expect((saved.content as { questions: Array<{ id: string }> }).questions.map(({ id }) => id)).toEqual([
+        'q2',
+        'q3',
+      ]);
+      expect(saved.validation).toEqual({ questions: { q2: { correctAnswers: ['b'] }, q3: { correctAnswer: false } } });
+      expect(saved.feedback.questions).toEqual({ q2: { options: { b: { en: 'Yes' } } } });
+    });
+
+    it('asks before a change of type clears what was entered for a question', async () => {
+      const user = userEvent.setup();
+      showEditor(questionSet);
+
+      await user.selectOptions(screen.getAllByRole('combobox', { name: '{{question}}: type' })[0], 'ORDERING');
+      expect(screen.getByDisplayValue('First')).toBeInTheDocument();
+
+      const [, { onConfirm }, onClose] = vi.mocked(showModal).mock.lastCall as unknown as [
+        string,
+        ConfirmModalProps,
+        () => void,
+      ];
+      onClose();
+      await act(async () => onConfirm());
+      expect(screen.queryByDisplayValue('First')).not.toBeInTheDocument();
+    });
+
+    it('names the question that no student could get right', async () => {
+      const user = userEvent.setup();
+      showEditor({
+        ...questionSet,
+        validation: { questions: { ...questionSet.validation.questions, q2: { correctAnswers: [] } } },
+      });
+
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+
+      expect(saveExercise).not.toHaveBeenCalled();
+      expect(screen.getByText('Question {{number}}: {{problem}}')).toBeInTheDocument();
+    });
+
+    it('keeps the questions once students have answered them, but lets the answers be corrected', async () => {
+      const user = userEvent.setup();
+      showEditor({ ...questionSet, answered: true });
+
+      expect(screen.queryByRole('button', { name: /Add question/ })).not.toBeInTheDocument();
+      expect(screen.getByText(/its questions stay the same ones/)).toBeInTheDocument();
+      // Only the options of the second question.
+      expect(removeButtons()).toHaveLength(3);
+      await user.click(screen.getAllByRole('radio', { name: 'False' })[0]);
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+
+      const [, { onConfirm }, onClose] = vi.mocked(showModal).mock.lastCall as unknown as [
+        string,
+        ConfirmModalProps,
+        () => void,
+      ];
+      onClose();
+      await act(async () => onConfirm());
+      expect(vi.mocked(saveExercise).mock.lastCall[0].validation).toMatchObject({
+        questions: { q1: { correctAnswer: false } },
+      });
+    });
+  });
+
+  it('previews a clinic task whose concepts are not chosen yet', async () => {
+    const user = userEvent.setup();
+    vi.mocked(useParams).mockReturnValue({ courseUuid: 'c1', exerciseUuid: 'e1' });
+    vi.mocked(useEditableExercise).mockReturnValue({
+      exercise: {
+        uuid: 'e1',
+        names: { en: 'Register Amina' },
+        exerciseType: 'CLINIC_TASK',
+        content: { requirements: { patient: { givenName: 'Amina', familyName: 'Diallo' } } },
+      },
+      mutate: vi.fn(),
+    } as never);
+    vi.mocked(useEditableCourse).mockReturnValue({ course: { modules: [] }, mutate: vi.fn() } as never);
+    render(
+      <MemoryRouter>
+        <ExerciseEditor />
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Add observation/ }));
+    await user.click(screen.getByRole('button', { name: /Add allergy/ }));
+    await user.click(screen.getByRole('button', { name: /Add condition/ }));
+    await user.click(screen.getByRole('button', { name: /Preview/ }));
+
+    expect(await screen.findByText('Record a condition')).toBeInTheDocument();
+  });
+
+  it('saves a clinic task with only what is filled in', async () => {
+    const user = userEvent.setup();
+    vi.mocked(useParams).mockReturnValue({ courseUuid: 'c1', exerciseUuid: 'new' });
+    vi.mocked(useEditableExercise).mockReturnValue({ exercise: undefined, mutate: vi.fn() } as never);
+    vi.mocked(useEditableCourse).mockReturnValue({ course: { modules: [] }, mutate: vi.fn() } as never);
+    vi.mocked(saveExercise).mockResolvedValue({ data: { uuid: 'e1', version: 1 } } as never);
+    render(
+      <MemoryRouter>
+        <ExerciseEditor />
+      </MemoryRouter>,
+    );
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Exercise type' }), 'CLINIC_TASK');
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Register Amina');
+    await user.type(screen.getByRole('textbox', { name: 'First name' }), 'Amina');
+    await user.click(screen.getByRole('button', { name: /Add condition/ }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    // The family name, and the concept of the condition.
+    expect(screen.getAllByText('Fill in this field')).toHaveLength(2);
+
+    await user.type(screen.getByRole('textbox', { name: 'Family name' }), 'Diallo');
+    await user.click(screen.getByRole('button', { name: 'Remove {{item}}' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    const { content } = vi.mocked(saveExercise).mock.lastCall[0];
+    expect(JSON.parse(JSON.stringify(content))).toEqual({
+      requirements: { patient: { givenName: 'Amina', familyName: 'Diallo' }, conditions: [] },
+    });
   });
 });

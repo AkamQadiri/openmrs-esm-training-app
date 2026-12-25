@@ -5,6 +5,7 @@ import { blankPattern } from '../../courses/course-content/exercises/fill-in-bla
 import { type FillInBlankContent, type LocalizedText } from '../../types';
 import { isSameAnswer } from '../../utils/helpers';
 import ListEditor from '../list-editor.component';
+import { HintField, InstructionsField } from './text-fields.component';
 import LocalizedTextInput from '../localized-text-input.component';
 import { type ExerciseTypeFormProps, useEnglishTextError } from './exercise-content';
 
@@ -88,12 +89,11 @@ const FillInBlankForm: React.FC<FillInBlankFormProps> = ({ id, content, validati
 
   return (
     <>
-      <LocalizedTextInput
-        id={`${id}-instructions`}
-        labelText={t('instructionsOptional', 'Instructions (optional)')}
+      <InstructionsField
+        id={id}
         value={content.instructions}
         onChange={(instructions) => update({ ...content, instructions }, validation.correctAnswers)}
-        invalidText={englishTextError(content.instructions, { optional: true })}
+        showErrors={showErrors}
       />
       <LocalizedTextInput
         id={`${id}-text`}
@@ -152,12 +152,11 @@ const FillInBlankForm: React.FC<FillInBlankFormProps> = ({ id, content, validati
           ))}
         </Select>
       ))}
-      <LocalizedTextInput
-        id={`${id}-hint`}
-        labelText={t('hintOptional', 'Hint (optional)')}
+      <HintField
+        id={id}
         value={content.hint}
         onChange={(hint) => update({ ...content, hint }, validation.correctAnswers)}
-        invalidText={englishTextError(content.hint, { optional: true })}
+        showErrors={showErrors}
       />
     </>
   );

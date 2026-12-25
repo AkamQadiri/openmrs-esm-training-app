@@ -1,6 +1,6 @@
-import { type User } from './common';
+import { type User, type UserWithPerson } from './common';
 import { type ModuleType } from './course';
-import { type ExerciseType } from './exercise';
+import { type ExerciseType, type QuestionType } from './exercise';
 
 export interface CourseAnalytics {
   totalEnrollments: number;
@@ -53,6 +53,15 @@ export interface ModuleStatistics {
   averageAttempts?: number;
   medianTimeSpentMinutes?: number;
   /** How many students gave each answer on their first try, for a multiple choice or true or false exercise. */
+  answerDistribution?: AnswerCount[];
+  /** How students answered each question of an exercise with several on their first try. */
+  questions?: QuestionStatistics[];
+}
+
+export interface QuestionStatistics {
+  id: string;
+  type: QuestionType;
+  firstTryPassRate: number;
   answerDistribution?: AnswerCount[];
 }
 

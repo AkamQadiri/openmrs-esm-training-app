@@ -9,6 +9,7 @@ import {
   type FormSection,
 } from '../../types';
 import ListEditor from '../list-editor.component';
+import { HintField } from './text-fields.component';
 import LocalizedTextInput from '../localized-text-input.component';
 import ConceptReferenceInput from './concept-reference-input.component';
 import { emptyEnglishText, type ExerciseTypeFormProps, useEnglishTextError } from './exercise-content';
@@ -202,12 +203,11 @@ const FormCreationForm: React.FC<FormCreationFormProps> = ({ id, content, onChan
         invalidText={englishTextError(content.instructions, { optional: true })}
         multiline
       />
-      <LocalizedTextInput
-        id={`${id}-hint`}
-        labelText={t('hintOptional', 'Hint (optional)')}
+      <HintField
+        id={id}
         value={content.hint}
         onChange={(hint) => onChange({ ...content, hint }, undefined)}
-        invalidText={englishTextError(content.hint, { optional: true })}
+        showErrors={showErrors}
       />
       <p className="cds--label">
         {t(

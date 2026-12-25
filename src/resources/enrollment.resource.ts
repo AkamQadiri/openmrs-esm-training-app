@@ -42,16 +42,11 @@ export function useEnrollment(courseUuid: string) {
   );
 
   const startedModuleUuids = new Set((progress ?? []).map((entry) => entry.courseModule.uuid));
-  const unscoredModuleUuids = new Set(
-    (progress ?? []).filter((entry) => entry.countedInScore === false).map((entry) => entry.courseModule.uuid),
-  );
 
   return {
     enrollment,
     completedModuleUuids,
     startedModuleUuids,
-    /** The modules whose exercise the completed course's score left out. */
-    unscoredModuleUuids,
     isLoading: isLoading || isLoadingProgress,
     error: error ?? progressError,
     mutate: () => Promise.all([mutate(), mutateProgress()]),
@@ -156,7 +151,7 @@ function updateEnrollment(
   return openmrsFetch<CourseEnrollment>(`${enrollmentUrl}/${enrollmentUuid}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: { reset: true },
+    body,
   });
 }
 
@@ -167,14 +162,16 @@ export function resetModule(enrollmentUuid: string, progressUuid: string) {
 
 /**
  * Fetches another user's progress in each module of a course, by course module uuid, and their graded attempts at each
- * exercise, oldest first. Needs the analytics privilege.
+ * exercise, oldest first, with what checking a practical task found wrong. Needs the analytics privilege.
  */
 export function useStudentModuleRecords(enrollmentUuid: string) {
   const progressUrl = `${enrollmentUrl}/${enrollmentUuid}/progress?v=custom:(uuid,courseModule:(uuid),completed)`;
-  const attemptUrl = `${enrollmentUrl}/${enrollmentUuid}/attempt?v=custom:(uuid,exercise:(uuid),attemptNumber,correct)`;
+  const attemptUrl = `${enrollmentUrl}/${enrollmentUuid}/attempt?v=custom:(uuid,exercise:(uuid),attemptNumber,correct,evaluationErrors,questions)`;
   const progress = useOpenmrsFetchAll<ModuleProgress>(progressUrl);
   const attempts = useOpenmrsFetchAll<
-    Pick<ExerciseAttempt, 'uuid' | 'exercise' | 'correct'> & { attemptNumber: number }
+    Pick<ExerciseAttempt, 'uuid' | 'exercise' | 'correct' | 'evaluationErrors' | 'questions'> & {
+      attemptNumber: number;
+    }
   >(attemptUrl);
 
   const graded = (attempts.data ?? [])
@@ -185,7 +182,13 @@ export function useStudentModuleRecords(enrollmentUuid: string) {
     attemptsByExercise: (exerciseUuid: string) =>
       graded
         .filter((attempt) => attempt.exercise.uuid === exerciseUuid)
-        .map(({ uuid, correct }) => ({ uuid, correct })),
+        .map(({ uuid, correct, evaluationErrors, questions }) => ({
+          uuid,
+          correct,
+          problems: [evaluationErrors, ...(questions ?? []).map((question) => question.evaluationErrors)].flatMap(
+            (errors) => errors ?? [],
+          ),
+        })),
     isLoading: progress.isLoading || attempts.isLoading,
     error: progress.error ?? attempts.error,
     mutate: () => Promise.all([progress.mutate(), attempts.mutate()]),

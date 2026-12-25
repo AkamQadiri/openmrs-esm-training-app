@@ -15,8 +15,8 @@ import {
 } from '../components';
 import { fetchAllCourseStudents, useCourseStudents } from '../resources/analytics.resource';
 import { type UserWithPerson } from '../types';
-import { downloadCSV, toCSVDate, toCSVFileName } from '../utils/csv';
-import { formatOptionalDate, formatPassed, formatScore, getErrorMessage } from '../utils/helpers';
+import { downloadCSV, toCSVDate } from '../utils/csv';
+import { formatOptionalDate, formatPassed, formatScore, formatYesNo, getErrorMessage } from '../utils/helpers';
 import StudentLink from './student-link.component';
 import styles from './course-students.scss';
 
@@ -103,6 +103,9 @@ const ExportStudentsButton: React.FC<{ courseUuid: string; courseName: string }>
             formatPassed(t, student.passed) ?? '',
             student.assigned ? t('yes', 'Yes') : t('no', 'No'),
             toCSVDate(student.dateDue),
+            formatYesNo(t, student.completedLate),
+            toCSVDate(student.dateExpires),
+            formatYesNo(t, student.revoked),
           ]),
         ],
       );

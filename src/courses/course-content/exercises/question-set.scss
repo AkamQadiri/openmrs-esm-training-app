@@ -1,0 +1,25 @@
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+.questions {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-07;
+}
+
+.question {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-05;
+
+  & + & {
+    padding-block-start: layout.$spacing-07;
+    border-block-start: 1px solid $ui-03;
+  }
+}
+
+.questionNumber {
+  @include type.type-style('heading-compact-01');
+  color: $text-02;
+}

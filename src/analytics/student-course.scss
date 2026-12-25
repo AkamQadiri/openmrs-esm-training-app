@@ -15,3 +15,10 @@
 .warning {
   margin-block-start: layout.$spacing-03;
 }
+.problems {
+  @include type.type-style('label-01');
+  // On a line of its own below the attempts.
+  flex-basis: 100%;
+  list-style: disc;
+  padding-inline-start: layout.$spacing-05;
+}

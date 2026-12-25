@@ -9,7 +9,7 @@ interface ServerNameInputProps {
   helperText?: string;
   invalidText?: string;
   /** The REST resource whose names are suggested. */
-  resource: 'conceptclass' | 'conceptsource' | 'encountertype';
+  resource: 'conceptclass' | 'conceptsource' | 'encountertype' | 'visittype';
   value: string;
   onChange: (value: string) => void;
 }

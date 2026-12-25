@@ -31,6 +31,8 @@
   display: flex;
   flex-direction: column;
   gap: layout.$spacing-05;
+  // A fieldset otherwise grows as wide as its longest line.
+  min-inline-size: 0;
 }
 
 .submit {
@@ -59,17 +61,13 @@
   white-space: pre-wrap;
 }
 
-.notificationText {
-  @include type.type-style('body-compact-01');
-}
-
 .answerText {
   @include type.type-style('body-compact-01');
 }
 
 // A notification puts its text beside the title, and a list goes below it.
 .answerPairs,
-.answerOrder {
+.answerList {
   @include type.type-style('body-compact-01');
   flex-basis: 100%;
   margin-block-start: layout.$spacing-02;
@@ -87,9 +85,16 @@
   }
 }
 
-.answerOrder {
+.answerList {
   padding-inline-start: layout.$spacing-05;
+}
+
+ol.answerList {
   list-style: decimal;
+}
+
+ul.answerList {
+  list-style: disc;
 }
 
 .unknownType {
@@ -99,6 +104,10 @@
 .previewNote {
   @include type.type-style('helper-text-01');
   color: $text-02;
+}
+
+.checkButton {
+  align-self: flex-start;
 }
 
 .reviewLink {

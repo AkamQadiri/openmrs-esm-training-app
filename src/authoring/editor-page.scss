@@ -95,14 +95,16 @@
 .fieldGroup {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: layout.$spacing-05;
-
-  > * {
-    align-self: stretch;
-  }
 
   > :global(.cds--btn) {
     align-self: flex-start;
   }
+}
+
+// The questions of an exercise with several, once they stay the same ones.
+.questions {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-07;
 }

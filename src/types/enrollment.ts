@@ -64,6 +64,4 @@ export interface ModuleProgress {
   uuid: string;
   courseModule: OpenmrsResource;
   completed: boolean;
-  /** Whether the course score counted the exercise; null until the course is completed. */
-  countedInScore?: boolean | null;
 }

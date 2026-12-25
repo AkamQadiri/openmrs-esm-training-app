@@ -1,3 +1,4 @@
+import { type LocalizedMedia } from './lesson';
 import { type LocalizedText } from './localization';
 
 interface ExerciseBase {
@@ -18,32 +19,65 @@ export type Exercise =
   | (ExerciseBase & { exerciseType: 'MATCHING'; content: MatchingContent })
   | (ExerciseBase & { exerciseType: 'ORDERING'; content: OrderingContent })
   | (ExerciseBase & { exerciseType: 'CONCEPT_CREATION'; content: ConceptCreationContent })
-  | (ExerciseBase & { exerciseType: 'FORM_CREATION'; content: FormCreationContent });
+  | (ExerciseBase & { exerciseType: 'FORM_CREATION'; content: FormCreationContent })
+  | (ExerciseBase & { exerciseType: 'QUESTION_SET'; content: QuestionSetContent })
+  | (ExerciseBase & { exerciseType: 'CLINIC_TASK'; content: ClinicTaskContent });
 
 export type ExerciseType = Exercise['exerciseType'];
 
+/** The types a question of an exercise with several questions can have. */
+export type QuestionType = 'MULTIPLE_CHOICE' | 'TRUE_FALSE' | 'FILL_IN_BLANK' | 'MATCHING' | 'ORDERING';
+
+/** One question of an exercise with several, whose content has the shape its type gives. */
+export type Question = { id: string } & (
+  | { type: 'MULTIPLE_CHOICE'; content: MultipleChoiceContent }
+  | { type: 'TRUE_FALSE'; content: TrueFalseContent }
+  | { type: 'FILL_IN_BLANK'; content: FillInBlankContent }
+  | { type: 'MATCHING'; content: MatchingContent }
+  | { type: 'ORDERING'; content: OrderingContent }
+);
+
 /** The messages a student sees after a correct or an incorrect answer. */
-export interface ExerciseFeedback {
+export interface QuestionFeedback {
   correct?: LocalizedText;
   incorrect?: LocalizedText;
+  /** What to say about each option of a multiple choice that the student chose, by option id. */
+  options?: Record<string, LocalizedText>;
 }
 
-export interface ExerciseAttempt {
+export interface ExerciseFeedback extends QuestionFeedback {
+  /** The messages of each question of an exercise with several, by question id. */
+  questions?: Record<string, QuestionFeedback>;
+}
+
+/** A grade with its messages in the user's language, for an exercise or for one question of it. */
+export interface Grade {
+  correct?: boolean;
+  /** The message for a correct or incorrect answer. */
+  feedback?: string | null;
+  /** The message of each option of a multiple choice that the answer chose, by option id. */
+  optionFeedback?: Record<string, string> | null;
+  /** Why the answer is wrong. */
+  evaluationErrors?: string[] | null;
+}
+
+/** An answer's grade, and that of each question of an exercise with several. */
+export interface ExerciseGrade extends Grade {
+  questions?: Array<Grade & { id: string }> | null;
+}
+
+/** A student's try at an exercise, with its grade once it is completed. */
+export interface ExerciseAttempt extends ExerciseGrade {
   uuid: string;
   exercise: Pick<Exercise, 'uuid'>;
-  correct?: boolean;
   status: ExerciseAttemptStatus;
-  /** The exercise's message for a correct or incorrect answer, once the attempt is completed. */
-  feedback?: string;
   /** Whether the student can try again after this attempt. */
   canRetry: boolean;
-  /** Why the answer is wrong, only in the reply to a submission. */
-  evaluationErrors?: string[];
-  /** The student's answer, in the shape its exercise type gives, once the attempt is completed. */
+  /** The student's answer, in the shape its exercise type gives, or what they have entered of it so far. */
   response?: unknown;
   /**
    * The right answer in the shape of a response, once the student cannot get the exercise wrong again: the attempt was
-   * correct, or the exercise allows no retries. Null before then, and for concept and form creation.
+   * correct, or the exercise allows no retries. Null before then, and for tasks done in OpenMRS.
    */
   correctAnswer?: unknown;
 }
@@ -57,16 +91,18 @@ export interface BaseExerciseContent {
   image?: ExerciseImage;
 }
 
-/** An uploaded image, by its uuid, or one linked by its address, with what it shows for those who cannot see it. */
-export interface ExerciseImage {
-  uuid?: string;
-  url?: string;
+/** An image with what it shows for those who cannot see it. */
+export interface ExerciseImage extends LocalizedMedia {
   alt: LocalizedText;
 }
 
 export interface MultipleChoiceContent extends BaseExerciseContent {
   question: LocalizedText;
   options: MultipleChoiceOption[];
+  /** Whether students can choose several options, and must choose every right one. */
+  multipleAnswers?: boolean;
+  /** Whether each student sees the options in an order of their own. */
+  shuffleOptions?: boolean;
 }
 
 export interface MultipleChoiceOption {
@@ -94,7 +130,7 @@ export interface MatchingItem {
 }
 
 export interface MultipleChoiceResponse {
-  selectedOption: string;
+  selectedOptions: string[];
 }
 
 export interface TrueFalseResponse {
@@ -119,6 +155,59 @@ export interface ConceptCreationResponse {
 /** Without a uuid, the form the student created with the required name is checked. */
 export interface FormCreationResponse {
   formUuid?: string;
+}
+
+/** The answer to each question, by question id, in the shape its type gives. */
+export interface QuestionSetResponse {
+  answers: Record<string, unknown>;
+}
+
+export interface QuestionSetContent extends BaseExerciseContent {
+  questions: Question[];
+}
+
+/** What to register and record for a made-up patient in O3. */
+export interface ClinicTaskContent extends BaseExerciseContent {
+  requirements: ClinicTaskRequirements;
+}
+
+/** A concept by its uuid, with the name that students look for. */
+export interface NamedConcept {
+  id: string;
+  name: LocalizedText;
+}
+
+export interface ClinicTaskRequirements {
+  patient: {
+    givenName: string;
+    familyName: string;
+    gender?: 'M' | 'F' | 'O' | 'U';
+    /** A day, such as "1990-05-17". */
+    birthdate?: string;
+  };
+  /** The name of the type of the visit to start. */
+  visitType?: string;
+  observations?: ClinicObservation[];
+  allergies?: ClinicAllergy[];
+  conditions?: ClinicCondition[];
+}
+
+/** An observation with a number or text, or with a coded answer. */
+export interface ClinicObservation {
+  concept: NamedConcept;
+  value?: string;
+  answer?: NamedConcept;
+}
+
+export interface ClinicAllergy {
+  concept: NamedConcept;
+  severity?: NamedConcept;
+  reactions?: Array<{ concept: NamedConcept }>;
+}
+
+export interface ClinicCondition {
+  concept: NamedConcept;
+  status?: 'ACTIVE' | 'INACTIVE';
 }
 
 export interface OrderingContent extends BaseExerciseContent {
@@ -213,3 +302,6 @@ export interface FormQuestionOptions {
   min: string;
   max: string;
 }
+
+/** The server finds the patient by the name in the task, and adds the patient's uuid to the answer it graded. */
+export type ClinicTaskResponse = { patientUuid?: string };

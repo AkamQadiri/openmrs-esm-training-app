@@ -5,17 +5,13 @@ import { useSession } from '@openmrs/esm-framework';
 import { type ConceptCreationContent, type ConceptCreationResponse, type LocalizedText } from '../../../types';
 import { useContentLanguage } from '../../../utils/content-language';
 import { useNumericLimits } from '../../../utils/exercise-types';
-import { getDecimalSeparator, getLocalizedText, withUsername } from '../../../utils/helpers';
+import { formatYesNo, getDecimalSeparator, getLocalizedText, withUsername } from '../../../utils/helpers';
+import { type AnswerInputProps } from './answer-input';
 import RequirementField from './requirement-field.component';
 import UuidInput from './uuid-input.component';
 import styles from './requirements.scss';
 
-interface ConceptCreationProps {
-  content: ConceptCreationContent;
-  onResponseChange: (response: ConceptCreationResponse | null) => void;
-  /** The answer the student submitted last, which the inputs start from. */
-  initialResponse?: ConceptCreationResponse;
-  readOnly?: boolean;
+interface ConceptCreationProps extends AnswerInputProps<ConceptCreationContent, ConceptCreationResponse> {
   /** The character that the concept page takes before the decimals of a number, which a preview does not know. */
   decimalSeparator?: string;
 }
@@ -35,8 +31,6 @@ const ConceptCreation: React.FC<ConceptCreationProps> = ({
   const numericProperties = requirements.numericProperties;
   const numericLimits = useNumericLimits();
   const localize = (text: LocalizedText) => getLocalizedText(language, text);
-  // A yes-or-no requirement left out means no, which is graded too.
-  const yesOrNo = (value: boolean) => (value ? t('yes', 'Yes') : t('no', 'No'));
 
   return (
     <>
@@ -82,7 +76,11 @@ const ConceptCreation: React.FC<ConceptCreationProps> = ({
           copyable={false}
         />
 
-        <RequirementField label={t('isSet', 'Is set')} value={yesOrNo(requirements.isSet ?? false)} copyable={false} />
+        <RequirementField
+          label={t('isSet', 'Is set')}
+          value={formatYesNo(t, requirements.isSet ?? false)}
+          copyable={false}
+        />
 
         {requirements.setMembers?.map((member, index) => (
           <RequirementField
@@ -116,7 +114,7 @@ const ConceptCreation: React.FC<ConceptCreationProps> = ({
             )}
             <RequirementField
               label={t('allowDecimal', 'Allow decimal')}
-              value={yesOrNo(numericProperties?.allowDecimal ?? false)}
+              value={formatYesNo(t, numericProperties?.allowDecimal ?? false)}
               copyable={false}
             />
             {numericProperties?.displayPrecision !== undefined && (
@@ -241,7 +239,7 @@ const ConceptCreation: React.FC<ConceptCreationProps> = ({
         id="concept-uuid-input"
         labelText={t('conceptUuidOptional', 'Or enter the UUID of your concept')}
         initialValue={initialResponse?.conceptUuid}
-        onChange={(uuid) => onResponseChange(uuid === null ? null : uuid ? { conceptUuid: uuid } : {})}
+        onChange={(uuid) => onResponseChange(uuid ? { conceptUuid: uuid } : {}, uuid !== null)}
         readOnly={readOnly}
       />
     </>

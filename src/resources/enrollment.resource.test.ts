@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { useOpenmrsFetchAll, useSession } from '@openmrs/esm-framework';
-import { useEnrollment, useEnrollments, useFirstTryResults } from './enrollment.resource';
+import { useEnrollment, useEnrollments, useFirstTryResults, useStudentModuleRecords } from './enrollment.resource';
 import { requestedFields } from './representation.test-utils';
 
 const mockUseOpenmrsFetchAll = vi.mocked(useOpenmrsFetchAll);
@@ -39,5 +39,41 @@ describe('enrollment requests', () => {
         ['e2', true],
       ]),
     );
+  });
+
+  it('gathers the problems of an attempt from its questions, which the server sends as null for other types', () => {
+    mockUseOpenmrsFetchAll.mockImplementation(
+      (url: string) =>
+        ({
+          data: url.includes('/attempt')
+            ? [
+                {
+                  uuid: 'a1',
+                  exercise: { uuid: 'e1' },
+                  attemptNumber: 1,
+                  correct: false,
+                  evaluationErrors: null,
+                  questions: null,
+                },
+                {
+                  uuid: 'a2',
+                  exercise: { uuid: 'e2' },
+                  attemptNumber: 1,
+                  correct: false,
+                  evaluationErrors: ['One'],
+                  questions: [
+                    { id: 'q1', evaluationErrors: null },
+                    { id: 'q2', evaluationErrors: ['Two'] },
+                  ],
+                },
+              ]
+            : [],
+        }) as ReturnType<typeof useOpenmrsFetchAll>,
+    );
+
+    const { attemptsByExercise } = renderHook(() => useStudentModuleRecords('enrollment-uuid')).result.current;
+
+    expect(attemptsByExercise('e1')).toEqual([{ uuid: 'a1', correct: false, problems: [] }]);
+    expect(attemptsByExercise('e2')).toEqual([{ uuid: 'a2', correct: false, problems: ['One', 'Two'] }]);
   });
 });

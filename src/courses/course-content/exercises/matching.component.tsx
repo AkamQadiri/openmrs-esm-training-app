@@ -4,23 +4,20 @@ import { useTranslation } from 'react-i18next';
 import { type MatchingContent, type MatchingResponse } from '../../../types';
 import { useContentLanguage, useTextLanguageAttributes } from '../../../utils/content-language';
 import { getLocalizedText, isolate } from '../../../utils/helpers';
+import { type AnswerInputProps } from './answer-input';
 import styles from './matching.scss';
-
-interface MatchingProps {
-  content: MatchingContent;
-  /** Receives the right item id matched to each left item id, or null until every left item is matched. */
-  onResponseChange: (response: MatchingResponse | null) => void;
-  /** The answer the student submitted last, which the inputs start from. */
-  initialResponse?: MatchingResponse;
-  readOnly?: boolean;
-}
 
 interface Position {
   x: number;
   y: number;
 }
 
-const Matching: React.FC<MatchingProps> = ({ content, onResponseChange, initialResponse, readOnly = false }) => {
+const Matching: React.FC<AnswerInputProps<MatchingContent, MatchingResponse>> = ({
+  content,
+  onResponseChange,
+  initialResponse,
+  readOnly = false,
+}) => {
   const { t, i18n } = useTranslation();
   const language = useContentLanguage();
   const languageOf = useTextLanguageAttributes();
@@ -85,11 +82,9 @@ const Matching: React.FC<MatchingProps> = ({ content, onResponseChange, initialR
   }, [updatePositions, i18n.language]);
 
   const reportMatches = (newMatches: MatchingResponse) => {
-    const isComplete = Object.keys(newMatches).length === content.leftItems.length;
-    onResponseChange(isComplete ? newMatches : null);
+    onResponseChange(newMatches, Object.keys(newMatches).length === content.leftItems.length);
   };
 
-  // A retry starts from the last answer, which can be submitted again unchanged.
   useEffect(() => {
     reportMatches(matches);
     // eslint-disable-next-line react-hooks/exhaustive-deps

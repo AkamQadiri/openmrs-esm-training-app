@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import {
   type BaseExerciseContent,
+  type ClinicTaskContent,
   type ConceptCreationContent,
+  type ExerciseFeedback,
   type ExerciseType,
   type FillInBlankContent,
   type FormCreationContent,
@@ -9,6 +11,10 @@ import {
   type MatchingContent,
   type MultipleChoiceContent,
   type OrderingContent,
+  type Question,
+  type QuestionFeedback,
+  type QuestionSetContent,
+  type QuestionType,
   type TrueFalseContent,
 } from '../../types';
 import { hasEnglish } from '../../utils/helpers';
@@ -19,10 +25,33 @@ export interface ExerciseTypeFormProps<C, V = undefined> {
   id: string;
   content: C;
   validation: V;
-  onChange: (content: C, validation: V) => void;
+  /** Receives the messages too when they change with the content, as those about the options do. */
+  onChange: (content: C, validation: V, feedback?: QuestionFeedback) => void;
   /** Marks the texts that need English and have none, after a save was refused. */
   showErrors?: boolean;
 }
+
+/** An exercise with one question, or a question of an exercise with several, while it is edited. */
+export interface QuestionDraft {
+  type: QuestionType;
+  content: Question['content'];
+  validation: object;
+  feedback?: QuestionFeedback;
+}
+
+/** The answer key of an exercise with several questions, by question id. */
+export type QuestionSetValidation = { questions: Record<string, object> };
+
+/** The questions of an exercise with several, each with its answer key and messages. */
+export function getQuestions({ content, validation, feedback }: ExerciseDraft): Array<QuestionDraft & { id: string }> {
+  return (content as QuestionSetContent).questions.map((question) => ({
+    ...question,
+    validation: (validation as QuestionSetValidation).questions[question.id],
+    feedback: feedback?.questions?.[question.id],
+  }));
+}
+
+type ExerciseDraft = Pick<EditableExercise, 'content' | 'validation' | 'feedback'>;
 
 /**
  * Whether the name, every text the exercise's type requires and every optional text that was entered have English,
@@ -33,8 +62,17 @@ export function hasEnglishTexts({ names, exerciseType, content, feedback }: Edit
   return (
     hasEnglish(names) &&
     required.every(hasEnglish) &&
-    [...optional, feedback?.correct, feedback?.incorrect].every(isOptionalTextComplete)
+    [...optional, ...getFeedbackTexts(feedback)].every(isOptionalTextComplete)
   );
+}
+
+function getFeedbackTexts(feedback: ExerciseFeedback | undefined): Array<LocalizedText | undefined> {
+  return [
+    feedback?.correct,
+    feedback?.incorrect,
+    ...Object.values(feedback?.options ?? {}),
+    ...Object.values(feedback?.questions ?? {}).flatMap(getFeedbackTexts),
+  ];
 }
 
 /**
@@ -125,6 +163,18 @@ function getTexts(exerciseType: ExerciseType, content: unknown): Texts {
         optional: [instructions, hint, ...concepts.map((concept) => concept.name)],
       };
     }
+    case 'QUESTION_SET': {
+      const texts = (content as QuestionSetContent).questions.map((question) =>
+        getTexts(question.type, question.content),
+      );
+      return {
+        required: texts.flatMap((question) => question.required),
+        optional: [instructions, hint, ...texts.flatMap((question) => question.optional)],
+      };
+    }
+    // The names of its concepts come from the dictionary.
+    case 'CLINIC_TASK':
+      return { required: [], optional: [instructions, hint] };
   }
 }
 
@@ -134,10 +184,7 @@ function getTexts(exerciseType: ExerciseType, content: unknown): Texts {
  * preview shows a saved exercise's order. While the items or the answer have unsaved changes, it shuffles the ordering
  * items so that none is in its answer position, and the right items as the server does.
  */
-export function getPreviewContent(
-  draft: Pick<EditableExercise, 'exerciseType' | 'content' | 'validation'>,
-  saved: EditableExercise | undefined,
-): unknown {
+export function getPreviewContent(draft: ExerciseContent, saved: ExerciseContent | undefined): unknown {
   const hasSavedAnswer =
     saved?.exerciseType === draft.exerciseType && JSON.stringify(saved.validation) === JSON.stringify(draft.validation);
   if (draft.exerciseType === 'ORDERING') {
@@ -160,6 +207,23 @@ export function getPreviewContent(
           content.leftItems.map((item) => correctMatches[item.id]),
         );
     return { ...content, rightItems: ids.map((id) => content.rightItems.find((item) => item.id === id)) };
+  }
+  if (draft.exerciseType === 'QUESTION_SET') {
+    const savedQuestions = saved?.exerciseType === 'QUESTION_SET' ? getQuestions(saved) : [];
+    return {
+      ...draft.content,
+      questions: getQuestions(draft).map(({ id, type, content, validation }) => {
+        const savedQuestion = savedQuestions.find((question) => question.id === id);
+        return {
+          id,
+          type,
+          content: getPreviewContent(
+            { exerciseType: type, content, validation },
+            savedQuestion && { ...savedQuestion, exerciseType: savedQuestion.type },
+          ),
+        };
+      }),
+    };
   }
   return draft.content;
 }
@@ -210,10 +274,10 @@ function offTheirRows(rightIds: Array<string>, rowMatches: Array<string | undefi
   return ids;
 }
 
+export type ExerciseContent = Pick<EditableExercise, 'exerciseType' | 'content' | 'validation'>;
+
 /** The content and correct answer of a new exercise of the type, in the shapes the exercise schemas require. */
-export function createExerciseContent(
-  exerciseType: ExerciseType,
-): Pick<EditableExercise, 'exerciseType' | 'content' | 'validation'> {
+export function createExerciseContent(exerciseType: ExerciseType): ExerciseContent {
   switch (exerciseType) {
     case 'MULTIPLE_CHOICE':
       return {
@@ -226,7 +290,7 @@ export function createExerciseContent(
           ],
         },
         // No answer is chosen for the author, who might otherwise save an exercise graded against an answer they never picked.
-        validation: {},
+        validation: { correctAnswers: [] },
       };
     case 'TRUE_FALSE':
       return { exerciseType, content: { statement: {} }, validation: {} };
@@ -262,6 +326,25 @@ export function createExerciseContent(
           requirements: { name: {}, description: {}, version: '1.0', encounterType: '', pages: [] },
         },
       };
+    case 'QUESTION_SET': {
+      const { content, validation } = createExerciseContent('MULTIPLE_CHOICE');
+      const question = { type: 'MULTIPLE_CHOICE', content } as Omit<Question, 'id'>;
+      return {
+        exerciseType,
+        content: {
+          questions: [
+            { ...question, id: 'q1' },
+            { ...question, id: 'q2' },
+          ] as Array<Question>,
+        },
+        validation: { questions: { q1: validation, q2: validation } },
+      };
+    }
+    case 'CLINIC_TASK':
+      return {
+        exerciseType,
+        content: { requirements: { patient: { givenName: '', familyName: '' } } } satisfies ClinicTaskContent,
+      };
   }
 }
 
@@ -277,13 +360,16 @@ export function randomNumberId(ids: string[]) {
   return id;
 }
 
-/** The smallest number, as text, that none of the ids is. Left matching items have these ids. */
-export function nextNumberId(ids: string[]) {
-  let id = 1;
-  while (ids.includes(String(id))) {
-    id++;
+/**
+ * The prefix with the smallest number that makes an id of its own. Left matching items have the plain number, and the
+ * questions of an exercise with several one like "q1".
+ */
+export function nextNumberId(ids: string[], prefix = '') {
+  let number = 1;
+  while (ids.includes(`${prefix}${number}`)) {
+    number++;
   }
-  return String(id);
+  return `${prefix}${number}`;
 }
 
 /**

@@ -102,7 +102,7 @@ const VerifyCertificate: React.FC = () => {
           {/* The username under the name, which students can share. */}
           <StatisticTile
             label={t('student', 'Student')}
-            value={<span dir="auto">{completion.user.person?.display ?? completion.user.display}</span>}
+            value={<span dir="auto">{getPersonName(completion.user)}</span>}
             detail={completion.user.person ? completion.user.display : undefined}
           />
           <StatisticTile label={t('course', 'Course')} value={<span dir="auto">{completion.course.display}</span>} />

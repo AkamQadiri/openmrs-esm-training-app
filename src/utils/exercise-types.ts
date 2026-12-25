@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { type ExerciseType } from '../types';
+import { type ClinicCondition, type ClinicTaskRequirements, type ExerciseType } from '../types';
 
 /** The name of each exercise type, in the user's language. */
 export function useExerciseTypeLabels(): Record<ExerciseType, string> {
@@ -12,6 +12,8 @@ export function useExerciseTypeLabels(): Record<ExerciseType, string> {
     ORDERING: t('ordering', 'Ordering'),
     CONCEPT_CREATION: t('conceptCreation', 'Concept creation'),
     FORM_CREATION: t('formCreation', 'Form creation'),
+    QUESTION_SET: t('questionSet', 'Several questions'),
+    CLINIC_TASK: t('clinicTask', 'Clinic task'),
   };
 }
 
@@ -28,4 +30,21 @@ export function useNumericLimits(): Array<{ key: NumericLimit; label: string }> 
     { key: 'lowCritical', label: t('criticalLow', 'Critical low') },
     { key: 'lowAbsolute', label: t('absoluteLow', 'Absolute low') },
   ];
+}
+
+/** The names of the sexes and clinical statuses that a clinic task can ask for, as O3 names them. */
+export function useClinicTaskLabels(): {
+  genders: Record<ClinicTaskRequirements['patient']['gender'], string>;
+  statuses: Record<ClinicCondition['status'], string>;
+} {
+  const { t } = useTranslation();
+  return {
+    genders: {
+      F: t('female', 'Female'),
+      M: t('male', 'Male'),
+      O: t('otherSex', 'Other'),
+      U: t('unknownSex', 'Unknown'),
+    },
+    statuses: { ACTIVE: t('active', 'Active'), INACTIVE: t('inactive', 'Inactive') },
+  };
 }
